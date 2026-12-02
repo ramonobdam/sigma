@@ -126,7 +126,8 @@ namespace {
         y1[ "monteCarlo" ] = monteCarlo;
 
         QJsonObject project {};
-        project[ "Sigma version" ] = "1.6.1";
+        // Any version (not loaded and not compared by the monitor)
+        project[ "Sigma version" ] = "1.0.0";
         project[ "inputParameters" ] =
             QJsonArray { input( sX1, "X1" ), input( sX2, "X2" ) };
         project[ "correlations" ] =

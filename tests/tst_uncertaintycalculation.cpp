@@ -834,13 +834,14 @@ void tst_uncertaintycalculation::parseProjectJson_checksTheStructure_data() {
     QTest::addColumn<QByteArray>( "data" );
     QTest::addColumn<bool>( "valid" );
 
-    // All fields are optional
+    // All fields are optional. The value of 'Sigma version' isn't checked
+    // (any version can be used).
     QTest::newRow( "empty object" ) << QByteArray( "{}" ) << true;
     QTest::newRow( "version only" )
-        << QByteArray( R"({ "Sigma version": "1.6.1" })" ) << true;
+        << QByteArray( R"({ "Sigma version": "1.0.0" })" ) << true;
     QTest::newRow( "all fields" )
         << QByteArray(
-               R"({ "Sigma version": "1.6.1", "inputParameters": [ {} ], )"
+               R"({ "Sigma version": "1.0.0", "inputParameters": [ {} ], )"
                R"("correlations": [], "outputParameters": [ {} ] })"
            )
         << true;
