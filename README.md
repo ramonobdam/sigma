@@ -246,7 +246,7 @@ A *Sigma* project JSON object contains the *Sigma* version and three arrays:
 
 ```json
 {
-    "Sigma version":    "1.6.1",
+    "Sigma version":    "1.6.0",
     "inputParameters":  [ ... ],
     "correlations":     [ ... ],
     "outputParameters": [ ... ]
@@ -255,7 +255,7 @@ A *Sigma* project JSON object contains the *Sigma* version and three arrays:
 
 | Field              | Type   | Required | Description                                                  |
 |--------------------|--------|----------|--------------------------------------------------------------|
-| `Sigma version`    | string | no       | Version of *Sigma* that created the JSON. Written by *Sigma*, ignored when loading. |
+| `Sigma version`    | string | no       | Version of *Sigma* that created the JSON (the version in the examples is arbitrary). Written by *Sigma*, ignored when loading, so files of other versions can be loaded. |
 | `inputParameters`  | array  | no       | Input parameters (see below)                                 |
 | `correlations`     | array  | no       | Correlations between input parameters (see below)            |
 | `outputParameters` | array  | no       | Output parameters (see below)                                |
