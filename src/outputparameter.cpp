@@ -1097,6 +1097,7 @@ void OutputParameter::applyDiff( const JsonDiff &diff ) {
             "OutputParameter::applyDiff",
             "After empty - Parameter could not be removed"
         );
+        Q_UNUSED( parameterRemoved )    // Only checked in debug builds
     } else if ( diff.before.isEmpty() ) {
         // Before state is empty — insert in the previous position
         OutputParameter parameter { fromJson( diff.after, false ) };
@@ -1106,6 +1107,7 @@ void OutputParameter::applyDiff( const JsonDiff &diff ) {
             "OutputParameter::applyDiff",
             "Before empty - Parameter could not be inserted"
         );
+        Q_UNUSED( parameterInserted )    // Only checked in debug builds
     } else {
         // Update the existing parameter in the model
         OutputParameter afterParam { *( getById( diff.objectId ) ) };
@@ -1116,6 +1118,7 @@ void OutputParameter::applyDiff( const JsonDiff &diff ) {
             "OutputParameter::applyDiff",
             "Update - Parameter could not be updated"
         );
+        Q_UNUSED( parameterUpdated )    // Only checked in debug builds
     }
 }
 

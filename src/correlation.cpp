@@ -571,6 +571,7 @@ void Correlation::applyDiff( const JsonDiff &diff ) {
             "Correlation::applyDiff",
             "After empty - Correlation could not be removed"
         );
+        Q_UNUSED( correlationRemoved )    // Only checked in debug builds
     } else if ( diff.before.isEmpty() ) {
         // Before state is empty — insert in the previous position
         Correlation correlation { fromJson( diff.after, false ) };
@@ -580,6 +581,7 @@ void Correlation::applyDiff( const JsonDiff &diff ) {
             "Correlation::applyDiff",
             "Before empty - Correlation could not be inserted"
         );
+        Q_UNUSED( correlationInserted )    // Only checked in debug builds
     } else {
         // Update the existing correlation in the model
         Correlation afterCorrelation { *( getById( diff.objectId ) ) };
@@ -590,6 +592,7 @@ void Correlation::applyDiff( const JsonDiff &diff ) {
             "Correlation::applyDiff",
             "Update - Correlation could not be updated"
         );
+        Q_UNUSED( correlationUpdated )    // Only checked in debug builds
 
     }
 }

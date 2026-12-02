@@ -590,6 +590,7 @@ void InputParameter::applyDiff( const JsonDiff &diff ) {
             "InputParameter::applyDiff",
             "After empty - Parameter could not be removed"
         );
+        Q_UNUSED( parameterRemoved )    // Only checked in debug builds
     } else if ( diff.before.isEmpty() ) {
         // Before state is empty — insert in the previous position
         InputParameter parameter { fromJson( diff.after, false ) };
@@ -599,6 +600,7 @@ void InputParameter::applyDiff( const JsonDiff &diff ) {
             "InputParameter::applyDiff",
             "Before empty - Parameter could not be inserted"
         );
+        Q_UNUSED( parameterInserted )    // Only checked in debug builds
     } else {
         // Remove symbol with before name, add new one with after name and
         // and update the model
@@ -610,6 +612,7 @@ void InputParameter::applyDiff( const JsonDiff &diff ) {
             "InputParameter::applyDiff",
             "Update - Parameter could not be updated"
         );
+        Q_UNUSED( parameterUpdated )    // Only checked in debug builds
     }
 }
 
