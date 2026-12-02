@@ -21,6 +21,10 @@ namespace Distribution {
         none
     };
 
+    // Distribution of a new input parameter, also used for an unrecognized
+    // distribution string
+    constexpr Type defaultType { Type::normal };
+
     using InvCDF = std::function<double( double )>;
 
     InvCDF getInvCDF(

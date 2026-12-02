@@ -20,7 +20,7 @@ ModelControl<InputParameter *> InputParameter::mInputModel = {};
 InputParameter::InputParameter( QObject *parent )
     :   Parameter { parent },
         mStdUncertainty { 1. },
-        mDistribution { Distribution::Type::normal },
+        mDistribution { Distribution::defaultType },
         mDOFInfinite { true },
         mDOF { 1 },
         mSymbolValue {}
@@ -297,7 +297,7 @@ void InputParameter::setDistribution(
     const QString &distributionString,
     bool logErrors
 ) {
-    // An unknown distribution leaves the distribution unchanged
+    // An unknown distribution sets the default distribution
     if (
         !Distribution::stringToDistribution( distributionString, mDistribution )
         && logErrors

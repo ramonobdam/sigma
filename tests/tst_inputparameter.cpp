@@ -122,17 +122,17 @@ void tst_inputparameter::setDistribution_string_validAndInvalid() {
     QCOMPARE( parameter.getDistribution(), Distribution::Type::uniform );
     QCOMPARE( parameter.getDistributionAsString(), QString( "uniform" ) );
 
-    // An unrecognized distribution string resets the distribution to 'none'
+    // An unrecognized distribution string sets the distribution to 'normal'
     // (and logs a critical warning)
     QTest::ignoreMessage(
         QtCriticalMsg,
         QRegularExpression(
             "Distribution type 'not-a-distribution' not recognized and set to "
-            "'none'"
+            "'normal'"
          )
     );
     parameter.setDistribution( "not-a-distribution" );
-    QCOMPARE( parameter.getDistribution(), Distribution::Type::none );
+    QCOMPARE( parameter.getDistribution(), Distribution::Type::normal );
 }
 
 

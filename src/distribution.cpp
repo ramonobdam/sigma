@@ -49,14 +49,16 @@ namespace Distribution {
         Type &distribution
     ) {
         // Set the distribution type based on distributionString if it matches
-        // an existing distribution and return true if succesful
+        // an existing distribution and return true if succesful. Otherwise,
+        // the distribution is set to the default distribution (not to 'none',
+        // which would make the input parameter a constant).
         for ( auto it { map.cbegin() }; it != map.cend(); ++it ) {
             if ( it.value() == distributionString.trimmed() ) {
                 distribution = it.key();
                 return true;
             }
         }
-        distribution = Type::none;
+        distribution = defaultType;
         return false;
     }
 

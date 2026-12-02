@@ -292,7 +292,7 @@ Each input parameter defines a quantity with an associated probability distribut
 | `unit`           | string  | no       | `""`       | Unit of measurement                              |
 | `nominalValue`   | number  | no       | `0`        | Input estimate (best estimate of the quantity)   |
 | `stdUncertainty` | number  | no       | `1`        | Standard uncertainty (≥0). A negative value is replaced by its absolute value. |
-| `distribution`   | string  | no       | `"normal"` | Probability distribution (see below). An unrecognized value is replaced by `"none"`. |
+| `distribution`   | string  | no       | `"normal"` | Probability distribution (see below). An unrecognized value is replaced by `"normal"`. |
 | `DOFInfinite`    | boolean | no       | `true`     | `true` if the degrees of freedom are infinite.    |
 | `DOF`            | integer | no       | `1`        | Degrees of freedom in the range `[1, 1e6]`, used when `DOFInfinite` is `false`. Values outside the range are limited to the range. |
 
