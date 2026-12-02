@@ -238,6 +238,13 @@ install( TARGETS Sigma
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
 )
 
+# Files that aren't compiled, listed so they can be edited in IDEs (e.g. Qt
+# Creator). Nothing is built for this target.
+add_custom_target( SigmaFiles SOURCES
+    README.md
+    third_party_licenses/THIRD_PARTY_NOTICES.txt
+)
+
 # Qt Test based unit tests for the Core and Orchestration layers, and regression
 # tests for the demo projects. Disable with -DSIGMA_BUILD_TESTS=OFF if a Qt Test
 # module is not available.
