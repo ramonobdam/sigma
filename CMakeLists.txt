@@ -242,6 +242,8 @@ install( TARGETS Sigma
 # Creator). Nothing is built for this target.
 add_custom_target( SigmaFiles SOURCES
     README.md
+    third_party_licenses/LGPL-3.0.txt
+    third_party_licenses/SIL_Open_Font_License.txt
     third_party_licenses/THIRD_PARTY_NOTICES.txt
 )
 
