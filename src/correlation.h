@@ -14,6 +14,7 @@
 #include <QLatin1StringView>
 #include <QList>
 #include <QObject>
+#include <QSet>
 #include <QVariant>
 #include <QString>
 #include <QStringList>
@@ -88,6 +89,16 @@ public:
         bool appendToModel = true,
         QObject *parent = nullptr
     );
+    // Returns the JSON of the correlations of jsonArray that the loader
+    // accepts (in the same way as insertIntoModel()) when the input
+    // parameters with inputIds are present, without changing the model. The
+    // 'Id' is left out when an element has none (a random one is created when
+    // loading).
+    static QJsonArray acceptedFromJson(
+        const QJsonArray &jsonArray,
+        const QSet<QUuid> &inputIds,
+        bool logErrors
+    );
     static ModelControl<Correlation *> *getCorrelationModel();
     static QJsonArray correlationsToJson();
     static QJsonObject currentJson( const QUuid &id );
@@ -103,6 +114,14 @@ public:
     );
     static bool remove(  const QUuid &id );
     static bool update( const QUuid &id, Correlation *correlation );
+    // Both input parameters must be different and present in inputIds, and
+    // the correlation coefficient must be between -1 and 1
+    static bool valid(
+        const QUuid &inputParameterAId,
+        const QUuid &inputParameterBId,
+        double correlation,
+        const QSet<QUuid> &inputIds
+    );
     static int getRowIndex( const QUuid &id );
     static void applyDiff( const JsonDiff &diff );
     static void clearModel();
@@ -127,6 +146,12 @@ private:
     static bool sameInputParameters(
         const Correlation *corrA,
         const Correlation *corrB
+    );
+    static bool sameInputParameters(
+        const QUuid &corrAInputAId,
+        const QUuid &corrAInputBId,
+        const QUuid &corrBInputAId,
+        const QUuid &corrBInputBId
     );
     static double getMaxCorrelation();
     static double getMinCorrelation();

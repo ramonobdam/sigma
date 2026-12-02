@@ -9,6 +9,7 @@
 #include "stringutils.h"
 #include <third_party/Eigen/Dense>
 #include <QRegularExpression>
+#include <QSet>
 #include <QUuid>
 #include <QtAssert>
 #include <QtLogging>
@@ -597,6 +598,14 @@ void OutputParameter::stopMonteCarlo() {
 
 
 void OutputParameter::updateFromJson( const QJsonObject &json ) {
+    updateFromJson( json, true );
+}
+
+
+void OutputParameter::updateFromJson(
+    const QJsonObject &json,
+    bool logErrors
+) {
     if ( const QJsonValue v = json[ sIdString ]; v.isString() ) {
         setId( QUuid::fromString( v.toString() ) );
     }
@@ -610,7 +619,7 @@ void OutputParameter::updateFromJson( const QJsonObject &json ) {
         setFormula( v.toString() );
     }
     if ( const QJsonValue v = json[ sConfidenceString ]; v.isDouble() ) {
-        setConfidence( v.toDouble() );
+        setConfidence( v.toDouble(), logErrors );
     }
     if ( const QJsonValue v = json[ sMonteCarloString ]; v.isObject() ) {
         MonteCarlo monteCarlo { MonteCarlo::fromJson( v.toObject() ) };
@@ -816,25 +825,16 @@ void OutputParameter::compile( bool resetMonteCarlo ) {
 }
 
 
-void OutputParameter::setConfidence( double confidence ) {
-    bool valid { true };
-    if ( confidence < sMinConfidence ) {
-        valid = false;
-        mConfidence = sMinConfidence;
-    }
-    else if ( confidence > sMaxConfidence ) {
-        valid = false;
-        mConfidence = sMaxConfidence;
-    }
-    if ( !valid ) {
+void OutputParameter::setConfidence( double confidence, bool logErrors ) {
+    bool wasCorrected { false };
+    mConfidence = correctedConfidence( confidence, wasCorrected );
+    if ( wasCorrected && logErrors ) {
         int precison { Settings::getDefaultDisplayPrecision() };
         qCritical().noquote() << sInvalidConfidenceString.arg(
             StringUtils::doubleToString( confidence, precison ),
             StringUtils::doubleToString( mConfidence, precison )
         );
-        return;
     }
-    mConfidence = confidence;
 }
 
 
@@ -859,10 +859,11 @@ ModelControl<OutputParameter *> * OutputParameter::getOutputModel() {
 OutputParameter OutputParameter::fromJson(
     const QJsonObject &json,
     bool appendToModel,
-    QObject *parent
+    QObject *parent,
+    bool logErrors
 ) {
     OutputParameter parameter { OutputParameter( parent ) };
-    parameter.updateFromJson( json );
+    parameter.updateFromJson( json, logErrors );
 
     if ( appendToModel ) {
         parameter.compile( false );
@@ -870,6 +871,38 @@ OutputParameter OutputParameter::fromJson(
     }
 
     return parameter;
+}
+
+
+QJsonArray OutputParameter::acceptedFromJson(
+    const QJsonArray &jsonArray,
+    bool logErrors
+) {
+    // Uses the same check as insertIntoModel(), with the names of the
+    // accepted output parameters instead of the names in the model
+    QSet<QString> acceptedNames {};     // Lower case
+    QJsonArray accepted {};
+    for ( const QJsonValue &value : jsonArray ) {
+        const QJsonObject json { value.toObject() };
+        const OutputParameter parameter {
+            fromJson( json, false, nullptr, logErrors )
+        };
+        const QString name { parameter.getName() };
+        if ( !nameIsValid( name, acceptedNames.contains( name.toLower() ) ) ) {
+            if ( logErrors ) {
+                qCritical().noquote() << sInsertErrorString.arg( name );
+            }
+            continue;
+        }
+        acceptedNames.insert( name.toLower() );
+
+        QJsonObject acceptedJson { parameter.toJson() };
+        if ( !json[ sIdString ].isString() ) {
+            acceptedJson.remove( sIdString );
+        }
+        accepted.append( acceptedJson );
+    }
+    return accepted;
 }
 
 
@@ -1041,7 +1074,7 @@ bool OutputParameter::validName(
     if ( checkCurrentSelection && mOutputModel.nameIsSelected( name ) ) {
         return true;
     }
-    return !mOutputModel.nameIsPresent( name ) && name.size() > 0;
+    return nameIsValid( name, mOutputModel.nameIsPresent( name ) );
 }
 
 
@@ -1228,6 +1261,23 @@ void OutputParameter::createConnections() {
 }
 
 
+double OutputParameter::correctedConfidence(
+    double confidence,
+    bool &wasCorrected
+) {
+    // The level of confidence is limited to [sMinConfidence, sMaxConfidence]
+    wasCorrected = true;
+    if ( confidence < sMinConfidence ) {
+        return sMinConfidence;
+    }
+    if ( confidence > sMaxConfidence ) {
+        return sMaxConfidence;
+    }
+    wasCorrected = false;
+    return confidence;
+}
+
+
 double OutputParameter::getMaxConfidence() {
     return sMaxConfidence;
 }
@@ -1235,4 +1285,9 @@ double OutputParameter::getMaxConfidence() {
 
 double OutputParameter::getMinConfidence() {
     return sMinConfidence;
+}
+
+
+bool OutputParameter::nameIsValid( const QString &name, bool nameIsPresent ) {
+    return !nameIsPresent && name.size() > 0;
 }

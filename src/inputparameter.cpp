@@ -11,6 +11,7 @@
 #include <QtLogging>
 #include <QtMinMax>
 #include <cmath>
+#include <list>
 
 
 ModelControl<InputParameter *> InputParameter::mInputModel = {};
@@ -223,6 +224,11 @@ void InputParameter::setSymbolValue( double value ) {
 
 
 void InputParameter::updateFromJson( const QJsonObject &json ) {
+    updateFromJson( json, true );
+}
+
+
+void InputParameter::updateFromJson( const QJsonObject &json, bool logErrors ) {
     if ( const QJsonValue v = json[ sIdString ]; v.isString() ) {
         setId( QUuid::fromString( v.toString() ) );
     }
@@ -236,16 +242,16 @@ void InputParameter::updateFromJson( const QJsonObject &json ) {
         setNominalValue( v.toDouble() );
     }
     if ( const QJsonValue v = json[ sStdUncertaintyString ]; v.isDouble() ) {
-        setStdUncertainty( v.toDouble() );
+        setStdUncertainty( v.toDouble(), logErrors );
     }
     if ( const QJsonValue v = json[ sDOFInfiniteString ]; v.isBool() ) {
         setDOFInfinite( v.toBool() );
     }
     if ( const QJsonValue v = json[ sDOFString ]; v.isDouble() ) {
-        setDOF( v.toInt() );
+        setDOF( v.toInt(), logErrors );
     }
     if ( const QJsonValue v = json[ sDistributionString ]; v.isString() ) {
-        setDistribution( v.toString() );
+        setDistribution( v.toString(), logErrors );
     }
 }
 
@@ -270,25 +276,15 @@ int InputParameter::getDOF() const {
 }
 
 
-void InputParameter::setDOF( int DOF ) {
-    bool valid { true };
-    if ( DOF < sMinDOF ) {
-        valid = false;
-        mDOF = sMinDOF;
-
-    }
-    else if ( DOF > sMaxDOF ) {
-        valid = false;
-        mDOF = sMaxDOF;
-    }
-    if ( !valid ) {
+void InputParameter::setDOF( int DOF, bool logErrors ) {
+    bool wasCorrected { false };
+    mDOF = correctedDOF( DOF, wasCorrected );
+    if ( wasCorrected && logErrors ) {
         qCritical().noquote() << sInvalidDOFString.arg(
             QString::number( DOF, 'f', 0 ),
             QString::number( mDOF, 'f', 0 )
         );
-        return;
     }
-    mDOF = DOF;
 }
 
 
@@ -297,9 +293,14 @@ void InputParameter::setDOFInfinite( bool DOFInfinite ) {
 }
 
 
-void InputParameter::setDistribution( const QString &distributionString ) {
+void InputParameter::setDistribution(
+    const QString &distributionString,
+    bool logErrors
+) {
+    // An unknown distribution leaves the distribution unchanged
     if (
         !Distribution::stringToDistribution( distributionString, mDistribution )
+        && logErrors
     ) {
         qCritical().noquote() << sInvalidDistributionString.arg(
             distributionString.trimmed(),
@@ -309,18 +310,20 @@ void InputParameter::setDistribution( const QString &distributionString ) {
 }
 
 
-void InputParameter::setStdUncertainty( double stdUncertainty ) {
-    if ( stdUncertainty < sMinStdUncertainty ) {
-        mStdUncertainty = std::abs( stdUncertainty );
+void InputParameter::setStdUncertainty(
+    double stdUncertainty,
+    bool logErrors
+) {
+    bool wasCorrected { false };
+    mStdUncertainty = correctedStdUncertainty( stdUncertainty, wasCorrected );
+    if ( wasCorrected && logErrors ) {
         qCritical().noquote() << sNegativeStdUncertaintyString.arg(
             StringUtils::doubleToString(
                 stdUncertainty,
                 Settings::getDefaultDisplayPrecision()
             )
         );
-        return;
     }
-    mStdUncertainty = stdUncertainty;
 }
 
 
@@ -335,16 +338,61 @@ void InputParameter::setToSelected() {
 InputParameter InputParameter::fromJson(
     const QJsonObject &json,
     bool appendToModel,
-    QObject *parent
+    QObject *parent,
+    bool logErrors
 ) {
     InputParameter parameter { InputParameter( parent ) };
-    parameter.updateFromJson( json );
+    parameter.updateFromJson( json, logErrors );
 
     if ( appendToModel ) {
         parameter.appendToModel();
     }
 
     return parameter;
+}
+
+
+QJsonArray InputParameter::acceptedFromJson(
+    const QJsonArray &jsonArray,
+    bool logErrors,
+    QSet<QUuid> &acceptedIds
+) {
+    // Uses the same checks as insertIntoModel(), but with its own symbol table
+    // (with the same constants as the global one after clearModel()), so the
+    // model and the global symbol table are left untouched
+    symbol_table_t symbolTable {};
+    symbolTable.add_constants();
+    // The symbol table refers to the values of its variables, std::list keeps
+    // their addresses valid
+    std::list<double> symbolValues {};
+
+    QJsonArray accepted {};
+    for ( const QJsonValue &value : jsonArray ) {
+        const QJsonObject json { value.toObject() };
+        const InputParameter parameter {
+            fromJson( json, false, nullptr, logErrors )
+        };
+        if ( !validName( parameter.getName(), false, symbolTable ) ) {
+            if ( logErrors ) {
+                qCritical().noquote() <<
+                    sInsertErrorString.arg( parameter.getName() );
+            }
+            continue;
+        }
+        symbolValues.push_back( 0. );
+        symbolTable.add_variable(
+            parameter.getNameStdWString(),
+            symbolValues.back()
+        );
+        acceptedIds.insert( parameter.getId() );
+
+        QJsonObject acceptedJson { parameter.toJson() };
+        if ( !json[ sIdString ].isString() ) {
+            acceptedJson.remove( sIdString );
+        }
+        accepted.append( acceptedJson );
+    }
+    return accepted;
 }
 
 
@@ -503,12 +551,15 @@ bool InputParameter::update( const QUuid &id, InputParameter *parameter ) {
 
 bool InputParameter::validName(
     const QString &name,
-    bool checkCurrentSelection
+    bool checkCurrentSelection,
+    symbol_table_t &symbolTable
 ) {
     if ( checkCurrentSelection && mInputModel.nameIsSelected( name ) ) {
         return true;
     }
-    return ( !symbolExists( name ) && validSymbol( name ) );
+    return (
+        !symbolExists( name, symbolTable ) && validSymbol( name, symbolTable )
+    );
 }
 
 
@@ -629,13 +680,36 @@ bool InputParameter::removeSymbol( const QString &name ) {
 }
 
 
-bool InputParameter::symbolExists( const QString &name ) {
-    return getSymbolTable().symbol_exists( name.toStdWString() );
+bool InputParameter::symbolExists(
+    const QString &name,
+    symbol_table_t &symbolTable
+) {
+    return symbolTable.symbol_exists( name.toStdWString() );
 }
 
 
-bool InputParameter::validSymbol( const QString &name ) {
-    return getSymbolTable().valid_symbol( name.toLower().toStdWString() );
+bool InputParameter::validSymbol(
+    const QString &name,
+    symbol_table_t &symbolTable
+) {
+    return symbolTable.valid_symbol( name.toLower().toStdWString() );
+}
+
+
+double InputParameter::correctedStdUncertainty(
+    double stdUncertainty,
+    bool &wasCorrected
+) {
+    // A negative standard uncertainty is set to its absolute value
+    wasCorrected = stdUncertainty < sMinStdUncertainty;
+    return wasCorrected ? std::abs( stdUncertainty ) : stdUncertainty;
+}
+
+
+int InputParameter::correctedDOF( int DOF, bool &wasCorrected ) {
+    // The degrees of freedom are limited to [sMinDOF, sMaxDOF]
+    wasCorrected = DOF < sMinDOF || DOF > sMaxDOF;
+    return qBound( sMinDOF, DOF, sMaxDOF );
 }
 
 

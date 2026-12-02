@@ -33,8 +33,16 @@ BaseWindow {
 
     function save() {
         if ( control.allValid ) {
-            // When Auto Save is switched on, save any unsaved changes
-            if ( autoSaveCheckBox.checked && Properties.unsavedChanges ) {
+            // When Auto Save is switched on in this window (it was off when
+            // the window opened), save any unsaved changes, like 'Project >
+            // Auto Save'. Saving the other settings doesn't save the project
+            // (e.g. while Auto Save is paused after the project file was
+            // changed or removed outside of Sigma).
+            if (
+                !autoSaveCheckBox.initial &&
+                autoSaveCheckBox.checked &&
+                Properties.unsavedChanges
+            ) {
                 calculation.saveProject()
             }
             control.hide();

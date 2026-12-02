@@ -115,6 +115,7 @@ sigma_add_test( tst_mixedcopulasampler )
 sigma_add_test( tst_montecarlo )
 sigma_add_test( tst_diffutil )
 sigma_add_test( tst_uncertaintycalculation )
+sigma_add_test( tst_projectfilemonitor )
 
 # The end-to-end regression tests on all demo projects
 add_executable( tst_demoprojects

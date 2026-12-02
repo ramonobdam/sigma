@@ -99,6 +99,7 @@ qt_add_qml_module( Sigma
         qml/PrimaryButton.qml
         qml/ProjectDialog.qml
         qml/ProjectFailed.qml
+        qml/ProjectFileChanged.qml
         qml/Properties.qml
         qml/RoundedRectangle.qml
         qml/SamplesDialog.qml

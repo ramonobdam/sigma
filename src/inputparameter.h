@@ -16,6 +16,7 @@
 #include <QLatin1StringView>
 #include <QList>
 #include <QObject>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QUuid>
@@ -55,15 +56,24 @@ public:
     void setDistribution( Distribution::Type distribution );
     void setSymbolValue( double value );
     void updateFromJson( const QJsonObject &json ) override;
+    // logErrors = false: corrected values (e.g. a negative standard
+    // uncertainty) are not logged
+    void updateFromJson( const QJsonObject &json, bool logErrors );
 
     Q_INVOKABLE QString getDistributionAsString() const;
     Q_INVOKABLE bool getDOFInfinite() const;
     Q_INVOKABLE double getStdUncertainty() const;
     Q_INVOKABLE int getDOF() const;
-    Q_INVOKABLE void setDOF( int DOF );
+    Q_INVOKABLE void setDOF( int DOF, bool logErrors = true );
     Q_INVOKABLE void setDOFInfinite( bool DOFInfinite );
-    Q_INVOKABLE void setDistribution( const QString &distributionString );
-    Q_INVOKABLE void setStdUncertainty( double stdUncertainty );
+    Q_INVOKABLE void setDistribution(
+        const QString &distributionString,
+        bool logErrors = true
+    );
+    Q_INVOKABLE void setStdUncertainty(
+        double stdUncertainty,
+        bool logErrors = true
+    );
     Q_INVOKABLE void setToSelected();
 
     Q_PROPERTY(
@@ -85,7 +95,19 @@ public:
     static InputParameter fromJson(
         const QJsonObject &json,
         bool appendToModel = true,
-        QObject *parent = nullptr
+        QObject *parent = nullptr,
+        bool logErrors = true
+    );
+    // Returns the JSON of the input parameters of jsonArray that the loader
+    // accepts (in the same way as insertIntoModel(), after the corrections of
+    // the setters), without changing the model or the global symbol table.
+    // The 'Id' is left out when an element has none (a random one is created
+    // when loading). The ids of the accepted parameters are added to
+    // acceptedIds.
+    static QJsonArray acceptedFromJson(
+        const QJsonArray &jsonArray,
+        bool logErrors,
+        QSet<QUuid> &acceptedIds
     );
     static InputParameter *getByName( const QString &name );
     static InputParameter *getById( const QUuid &id );
@@ -99,9 +121,12 @@ public:
     static bool inputParameterIsConstant( const QString &name );
     static bool remove( const QUuid &id );
     static bool update( const QUuid &id, InputParameter *parameter );
+    // The name is checked against symbolTable (default: the global symbol
+    // table of the model)
     static bool validName(
         const QString &name,
-        bool checkCurrentSelection = false
+        bool checkCurrentSelection = false,
+        symbol_table_t &symbolTable = getSymbolTable()
     );
     static int getRowIndex( const QUuid &id );
     static symbol_table_t & getSymbolTable();
@@ -132,8 +157,21 @@ private:
     bool addToSymbolTable();
 
     static bool removeSymbol( const QString &name );
-    static bool symbolExists( const QString &name );
-    static bool validSymbol( const QString &name );
+    static bool symbolExists(
+        const QString &name,
+        symbol_table_t &symbolTable = getSymbolTable()
+    );
+    static bool validSymbol(
+        const QString &name,
+        symbol_table_t &symbolTable = getSymbolTable()
+    );
+    // The corrections of the setters. wasCorrected is set to true when the
+    // value is corrected.
+    static double correctedStdUncertainty(
+        double stdUncertainty,
+        bool &wasCorrected
+    );
+    static int correctedDOF( int DOF, bool &wasCorrected );
     static double getMinStdUncertainty();
     static int getMaxDOF();
     static int getMinDOF();

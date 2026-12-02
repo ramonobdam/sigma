@@ -59,6 +59,7 @@ private slots:
 
     void runMonteCarlo_updatesSelectedOutputAndIsUndoable();
     void undoRedoRestoreState_whileMonteCarloRuns_areIgnored();
+    void loadSaveNewProject_whileMonteCarloRuns_areIgnored();
 
     void newProject_clearsEverything();
     void newProject_autoSave_keepsOpenProjectFile();
@@ -71,7 +72,7 @@ private slots:
     void unsavedChanges_savedStateInTruncatedRedoHistory_isUnreachable();
     void unsavedChanges_newProject_isSaved();
     void unsavedChanges_loadProject_isSaved();
-    void unsavedChanges_projectFileEditedOutsideApp_isIgnored();
+    void unsavedChanges_projectFileEditedOutsideApp_isUnsaved();
     void unsavedChanges_monteCarlo_followsUndoSystem();
 
     void userClearProject_clearsEverythingAndIsUndoable();
@@ -1145,6 +1146,77 @@ void tst_uncertaintycalculation::undoRedoRestoreState_whileMonteCarloRuns_areIgn
 }
 
 
+void tst_uncertaintycalculation::loadSaveNewProject_whileMonteCarloRuns_areIgnored(
+) {
+    // Loading, saving and a new project would clear the output parameter of
+    // the running simulation or save incomplete results: they do nothing
+    // while it runs
+    QTemporaryDir tempDir {};
+    QVERIFY( tempDir.isValid() );
+    const QUrl url { QUrl::fromLocalFile( tempDir.filePath( "project.sig" ) ) };
+    const QUrl otherUrl {
+        QUrl::fromLocalFile( tempDir.filePath( "other.sig" ) )
+    };
+
+    UncertaintyCalculation calc {};
+    InputParameter x1 {};
+    x1.setName( "X1" );
+    x1.setStdUncertainty( 1. );
+    calc.addInputParameter( &x1 );
+    OutputParameter y1 {};
+    y1.setName( "Y1" );
+    y1.setFormula( "X1" );
+    calc.addOutputParameter( &y1 );
+    QVERIFY( calc.saveProject( url ) );
+
+    // Run a simulation of Y1 that takes long enough to call the functions
+    // while it runs
+    OutputParameter *addedY1 { OutputParameter::getByName( "Y1" ) };
+    QVERIFY( addedY1 );
+    OutputParameter::getOutputModel()->selectRow(
+        OutputParameter::getRowIndex( addedY1->getId() )
+    );
+    QVERIFY( Settings::setMonteCarloDigits( 3 ) );
+    QVERIFY( Settings::setMonteCarloBatchSize( 100000 ) );
+    QVERIFY( Settings::setMonteCarloMaxNumOfBatches( 1000 ) );
+    QSignalSpy finishedSpy {
+        &calc,
+        &UncertaintyCalculation::monteCarloFinished
+    };
+    calc.runMonteCarlo();
+    QTRY_VERIFY_WITH_TIMEOUT(
+        calc.property( "outputLocked" ).toBool(),
+        10000
+    );
+
+    const bool loaded { calc.loadProject( url ) };
+    const bool saved { calc.saveProject( otherUrl ) };
+    const bool newCreated { calc.newProject() };
+    const qsizetype numberOfOutputs { OutputParameter::getAll().size() };
+    const QUrl projectFilePath { calc.property( "projectFilePath" ).toUrl() };
+
+    calc.stopMonteCarlo();
+    const bool finished { finishedSpy.wait( 30000 ) };
+    QVERIFY( Settings::setMonteCarloDigits( 1 ) );
+    QVERIFY( Settings::setMonteCarloBatchSize( 3000 ) );
+    QVERIFY( Settings::setMonteCarloMaxNumOfBatches( 300 ) );
+
+    QVERIFY( !loaded );
+    QVERIFY( !saved );
+    QVERIFY( !newCreated );
+    QVERIFY( !QFile::exists( otherUrl.toLocalFile() ) );
+    QCOMPARE( numberOfOutputs, 1 );
+    QCOMPARE( projectFilePath, url );
+    QVERIFY( finished );
+
+    // Once the simulation has finished, they work again
+    QVERIFY( calc.saveProject( otherUrl ) );
+    QVERIFY( calc.loadProject( url ) );
+    QVERIFY( calc.newProject() );
+    QCOMPARE( OutputParameter::getAll().size(), 0 );
+}
+
+
 void tst_uncertaintycalculation::newProject_clearsEverything() {
     UncertaintyCalculation calc {};
 
@@ -1477,10 +1549,11 @@ void tst_uncertaintycalculation::unsavedChanges_loadProject_isSaved() {
 
 
 void tst_uncertaintycalculation::
-    unsavedChanges_projectFileEditedOutsideApp_isIgnored(
+    unsavedChanges_projectFileEditedOutsideApp_isUnsaved(
 ) {
-    // The unsaved changes state only follows the undo system; edits of the
-    // project file outside of the application are not taken into account
+    // When the project file is edited outside of the application (detected
+    // by the project file monitor), the project has unsaved changes: also
+    // after a change and its undo, until the project is saved
     QTemporaryDir tempDir {};
     QVERIFY( tempDir.isValid() );
     const QString path { tempDir.filePath( "project.sig" ) };
@@ -1496,17 +1569,25 @@ void tst_uncertaintycalculation::
     file.write( "{}" );
     file.close();
 
+    // Not noticed until the file is checked (normally after a file system
+    // notification)
     QVERIFY( !unsaved( calc ) );
+    calc.checkProjectFile();
+    QVERIFY( unsaved( calc ) );
 
-    // A change and its undo returns to the state saved by the application
+    // A change and its undo doesn't return to the saved state
     calc.userClearProject();
     QVERIFY( unsaved( calc ) );
     calc.undo();
-    QVERIFY( !unsaved( calc ) );
+    QVERIFY( unsaved( calc ) );
 
     // The externally edited file is left untouched (no Auto Save)
     QVERIFY( file.open( QIODevice::ReadOnly ) );
     QCOMPARE( file.readAll(), QByteArray( "{}" ) );
+    file.close();
+
+    QVERIFY( calc.saveProject() );
+    QVERIFY( !unsaved( calc ) );
 }
 
 

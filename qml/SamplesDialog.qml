@@ -13,6 +13,9 @@ import QtQuick.Dialogs
 FileDialog {
     id: control
 
+    // The file dialog or the dialog with the export result is open
+    readonly property bool windowOpen: control.visible || resultDialog.visible
+
     fileMode: FileDialog.SaveFile
     title: "Run Monte Carlo simulation and export samples"
     acceptLabel: "Run and export"
