@@ -91,12 +91,16 @@ void tst_distribution::distributionToString_roundTrip() {
 
 
 void tst_distribution::stringToDistribution_invalidString() {
-    Distribution::Type parsed { Distribution::Type::normal };
+    Distribution::Type parsed { Distribution::Type::uniform };
     QVERIFY(
         !Distribution::stringToDistribution( "not-a-distribution", parsed )
     );
-    // On failure the type is reset to 'none'
-    QCOMPARE( parsed, Distribution::Type::none );
+    // On failure the type is set to the default distribution 'normal'
+    QCOMPARE( parsed, Distribution::Type::normal );
+    QCOMPARE(
+        Distribution::stringToDistribution( "not-a-distribution" ),
+        Distribution::Type::normal
+    );
 }
 
 

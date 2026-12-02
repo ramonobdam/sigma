@@ -23,7 +23,10 @@
 // the data equals the last saved (or loaded/new) project. The project has
 // unsaved changes when the cursor differs from the clean index. When the clean
 // state is part of truncated redo history, it can no longer be reached and the
-// clean index becomes -1 (until setClean() or clear() is called).
+// clean index becomes -1 (until setClean() or clear() is called). setUnclean()
+// does the same, e.g. when the project file was changed or removed outside of
+// the application: the data no longer equals the stored project, also after
+// undo/redo.
 class UndoStack : public QObject {
     Q_OBJECT
 
@@ -40,6 +43,7 @@ public:
     void redo();
     void restoreState( int index );
     void setClean();
+    void setUnclean();
     void undo();
 
     static UndoStack &instance();
@@ -69,7 +73,8 @@ private:
     QList<Transaction> mStack;
     int mCursor;
     // Cursor position of the clean (saved) state. -1 when the clean state can
-    // no longer be reached by undo/redo (it was in truncated redo history).
+    // no longer be reached by undo/redo (it was in truncated redo history, or
+    // setUnclean() was called).
     int mCleanIndex;
 };
 

@@ -14,6 +14,9 @@ FileDialog {
     id: control
 
     property string fileName: ""
+    // The file dialog or the dialog of a failed export is open
+    readonly property bool windowOpen: control.visible ||
+                                       csvFailedDialog.visible
 
     fileMode: FileDialog.SaveFile
     title: "Save CSV file"

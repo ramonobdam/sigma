@@ -12,6 +12,7 @@
 #include <QCoreApplication>
 #include <QtLogging>
 #include <QFile>
+#include <QFileInfo>
 #include <QIODeviceBase>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -21,6 +22,7 @@
 #include <QList>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QSet>
 #include <QTextStream>
 
 
@@ -37,7 +39,13 @@ UncertaintyCalculation::UncertaintyCalculation(
         mProjectFilePath {},
         mUnsavedChanges { !UndoStack::instance().isClean() },
         mDiffUtil {},
-        mAppSettings { appSettings }
+        mAppSettings { appSettings },
+        mProjectFileWatcher {},
+        mProjectFileCheckTimer {},
+        mProjectFileBaseline {},
+        mProjectFileModifiedEmitted { false },
+        mProjectFileRemovedEmitted { false },
+        mProjectFileOutOfSync { false }
 {
     mUnitsModel.setStringList( mUnits );
     mUnitsModel.sort( 0 );
@@ -188,42 +196,33 @@ bool UncertaintyCalculation::parseProjectJson(
 
 
 void UncertaintyCalculation::projectFromJson( const QJsonObject &json ) {
-    if ( const QJsonValue v = json[ sInputParametersString ]; v.isArray() ) {
-        // Use copy constructor '()' instead of initializer_list constructor
-        // '{}' — QJsonArray implicitly converts to QJsonValue, so brace-init
-        // would match the initializer_list<QJsonValue> constructor instead,
-        // wrapping the whole array as a single element rather than copying it.
-        const QJsonArray paramArray ( v.toArray() );
-        InputParameter::parametersFromJson( paramArray, this );
-    }
+    insertProject( acceptedProjectJson( json, true ) );
+}
 
-    if ( const QJsonValue v = json[ sCorrelationsString ]; v.isArray() ) {
-        // Use copy constructor '()' instead of initializer_list constructor
-        // '{}' — QJsonArray implicitly converts to QJsonValue, so brace-init
-        // would match the initializer_list<QJsonValue> constructor instead,
-        // wrapping the whole array as a single element rather than copying it.
-        const QJsonArray correlationsArray ( v.toArray() );
-        Correlation::correlationsFromJson( correlationsArray, this );
-    }
 
-    if ( const QJsonValue v = json[ sOutputParametersString ]; v.isArray() ) {
-        // Use copy constructor '()' instead of initializer_list constructor
-        // '{}' — QJsonArray implicitly converts to QJsonValue, so brace-init
-        // would match the initializer_list<QJsonValue> constructor instead,
-        // wrapping the whole array as a single element rather than copying it.
-        const QJsonArray paramArray ( v.toArray() );
-        OutputParameter::parametersFromJson( paramArray, this );
-
-        // Create connections between the new OutputParameters and this object's
-        // signals and slots
-        for ( const OutputParameter *param : OutputParameter::getAll() ) {
-            connectToOutputParameter( param );
-        }
-    }
-
-    updateUnits();
-
-    emitAllResultsChanged();
+QJsonObject UncertaintyCalculation::acceptedProjectJson(
+    const QJsonObject &json,
+    bool logErrors
+) {
+    // The input parameters are decided first: the correlations can only
+    // refer to accepted input parameters. Missing fields give empty arrays.
+    QSet<QUuid> inputIds {};
+    QJsonObject accepted {};
+    accepted[ sInputParametersString ] = InputParameter::acceptedFromJson(
+        json[ sInputParametersString ].toArray(),
+        logErrors,
+        inputIds
+    );
+    accepted[ sCorrelationsString ] = Correlation::acceptedFromJson(
+        json[ sCorrelationsString ].toArray(),
+        inputIds,
+        logErrors
+    );
+    accepted[ sOutputParametersString ] = OutputParameter::acceptedFromJson(
+        json[ sOutputParametersString ].toArray(),
+        logErrors
+    );
+    return accepted;
 }
 
 
@@ -329,6 +328,10 @@ bool UncertaintyCalculation::inputParameterIsConstant(
 
 
 bool UncertaintyCalculation::loadProject( const QUrl &url ) {
+    // Loading would clear the output parameter of the running simulation
+    if ( getOutputLocked() ) {
+        return false;
+    }
     QString path { url.toLocalFile() };
     // Path with native separators for the messages
     const QString displayPath { StringUtils::urlToLocalPath( url ) };
@@ -349,15 +352,18 @@ bool UncertaintyCalculation::loadProject( const QUrl &url ) {
     }
     // Clearing and loading don't create transactions, so the currently open
     // project isn't (Auto) Saved
+    const QJsonObject acceptedProject { acceptedProjectJson( project, true ) };
     clearProject();
-    projectFromJson( project );
+    insertProject( acceptedProject );
     setProjectFilePath( url );
+    setProjectFileBaseline( acceptedProject );
 
     // Remove transactions from the previous project. The loaded project is
     // the clean (saved) state.
     UndoStack::instance().clear();
     updateUnsavedChanges();
 
+    emit projectLoaded();
     return true;
 }
 
@@ -396,6 +402,10 @@ bool UncertaintyCalculation::saveProject() {
 
 
 bool UncertaintyCalculation::saveProject( const QUrl &url ) {
+    // The Monte Carlo results of the running simulation aren't complete yet
+    if ( getOutputLocked() ) {
+        return false;
+    }
     QString path { url.toLocalFile() };
     // Path with native separators for the messages
     const QString displayPath { StringUtils::urlToLocalPath( url ) };
@@ -410,8 +420,8 @@ bool UncertaintyCalculation::saveProject( const QUrl &url ) {
             QString( sSaveFailedString ).arg( displayPath );
         return false;
     }
-    QJsonObject project { projectToJson() };
-    saveFile.write( QJsonDocument( project ).toJson() );
+    const QByteArray data { QJsonDocument( projectToJson() ).toJson() };
+    saveFile.write( data );
     if ( !saveFile.commit() ) {
         // Writing failed (e.g. disk full), the existing file is left untouched
         qCritical().noquote() <<
@@ -419,6 +429,14 @@ bool UncertaintyCalculation::saveProject( const QUrl &url ) {
         return false;
     }
     setProjectFilePath( url );
+    // The written project data is compared with the project file from now on.
+    // It's parsed from the written data (not taken from projectToJson()), so
+    // it's exactly what checkProjectFile() reads back, e.g. infinite and NaN
+    // values are written as null.
+    QJsonObject written {};
+    QString error {};
+    parseProjectJson( data, written, error );
+    setProjectFileBaseline( acceptedProjectJson( written, false ) );
     // The current state of the undo stack is the saved state
     UndoStack::instance().setClean();
     updateUnsavedChanges();
@@ -581,7 +599,60 @@ void UncertaintyCalculation::addUnit( const QString &name ) {
     }
 }
 
-void UncertaintyCalculation::newProject() {
+
+void UncertaintyCalculation::checkProjectFile() {
+    if ( !mProjectFilePath.isLocalFile() ) {
+        return;
+    }
+    // After an atomic replace (temporary file + rename) or a removal, the
+    // watch on the file is gone (or still refers to the replaced file):
+    // renew it
+    const QString path { mProjectFilePath.toLocalFile() };
+    if ( mProjectFileWatcher.files().contains( path ) ) {
+        mProjectFileWatcher.removePath( path );
+    }
+    watchProjectFile();
+
+    if ( !QFileInfo::exists( path ) ) {
+        if ( !mProjectFileRemovedEmitted ) {
+            mProjectFileRemovedEmitted = true;
+            setProjectFileOutOfSync( true );
+            emit projectFileRemoved();
+        }
+        return;
+    }
+
+    QFile file( path );
+    if ( !file.open( QIODevice::ReadOnly ) ) {
+        // E.g. locked while it's written: checked again on the next
+        // notification
+        return;
+    }
+    // Only the project data that Sigma loads is compared (not e.g. the Sigma
+    // version, the formatting or unknown fields). A file that can no longer
+    // be loaded is reported as modified.
+    QJsonObject project {};
+    QString error {};
+    if (
+        parseProjectJson( file.readAll(), project, error ) &&
+        acceptedProjectJson( project, false ) == mProjectFileBaseline
+    ) {
+        return;
+    }
+    if ( !mProjectFileModifiedEmitted ) {
+        mProjectFileModifiedEmitted = true;
+        setProjectFileOutOfSync( true );
+        emit projectFileModified();
+    }
+}
+
+
+bool UncertaintyCalculation::newProject() {
+    // Creating a new project would clear the output parameter of the running
+    // simulation
+    if ( getOutputLocked() ) {
+        return false;
+    }
     // Reset the project file path first: with Auto Save enabled, clearing the
     // project would otherwise save the empty project to the open project file
     resetProjectFilePath();
@@ -591,6 +662,7 @@ void UncertaintyCalculation::newProject() {
     // is the clean state: there is nothing to save until it is changed.
     UndoStack::instance().clear();
     updateUnsavedChanges();
+    return true;
 }
 
 
@@ -1106,6 +1178,11 @@ bool UncertaintyCalculation::getOutputValid() const {
 }
 
 
+bool UncertaintyCalculation::getProjectFileOutOfSync() const {
+    return mProjectFileOutOfSync;
+}
+
+
 bool UncertaintyCalculation::getUnsavedChanges() const {
     return mUnsavedChanges;
 }
@@ -1302,6 +1379,30 @@ void UncertaintyCalculation::createConnections() {
         this,
         &UncertaintyCalculation::resetDisplay
     );
+
+    // Project file monitor: the notifications of the project file and its
+    // folder are combined (debounced), so a file that is written in several
+    // steps is read once
+    mProjectFileCheckTimer.setSingleShot( true );
+    mProjectFileCheckTimer.setInterval( sProjectFileCheckDelay );
+    connect(
+        &mProjectFileWatcher,
+        &QFileSystemWatcher::fileChanged,
+        &mProjectFileCheckTimer,
+        qOverload<>( &QTimer::start )
+    );
+    connect(
+        &mProjectFileWatcher,
+        &QFileSystemWatcher::directoryChanged,
+        &mProjectFileCheckTimer,
+        qOverload<>( &QTimer::start )
+    );
+    connect(
+        &mProjectFileCheckTimer,
+        &QTimer::timeout,
+        this,
+        &UncertaintyCalculation::checkProjectFile
+    );
 }
 
 
@@ -1311,6 +1412,42 @@ void UncertaintyCalculation::emitAllResultsChanged() {
     emit monteCarloResultsListChanged();        // monteCarloResultsList
     emit histogramValuesChanged();              // histogram related properties
     emit monteCarloConvergenceFactorChanged();  // monteCarloConvergenceFactor
+}
+
+
+void UncertaintyCalculation::insertProject(
+    const QJsonObject &acceptedProject
+) {
+    // Inserts the project data accepted by acceptedProjectJson() into the
+    // models. Use copy constructor '()' instead of initializer_list
+    // constructor '{}' — QJsonArray implicitly converts to QJsonValue, so
+    // brace-init would match the initializer_list<QJsonValue> constructor
+    // instead, wrapping the whole array as a single element rather than
+    // copying it.
+    const QJsonArray inputs (
+        acceptedProject[ sInputParametersString ].toArray()
+    );
+    InputParameter::parametersFromJson( inputs, this );
+
+    const QJsonArray correlations (
+        acceptedProject[ sCorrelationsString ].toArray()
+    );
+    Correlation::correlationsFromJson( correlations, this );
+
+    const QJsonArray outputs (
+        acceptedProject[ sOutputParametersString ].toArray()
+    );
+    OutputParameter::parametersFromJson( outputs, this );
+
+    // Create connections between the new OutputParameters and this object's
+    // signals and slots
+    for ( const OutputParameter *param : OutputParameter::getAll() ) {
+        connectToOutputParameter( param );
+    }
+
+    updateUnits();
+
+    emitAllResultsChanged();
 }
 
 
@@ -1408,9 +1545,48 @@ void UncertaintyCalculation::resetDisplay() {
 
 
 void UncertaintyCalculation::resetProjectFilePath() {
+    // No project file: nothing to monitor
+    stopWatchingProjectFile();
+    mProjectFileBaseline = {};
+    mProjectFileModifiedEmitted = false;
+    mProjectFileRemovedEmitted = false;
+    setProjectFileOutOfSync( false );
+
     mProjectFilePath.clear();
     emit projectFilePathChanged();
     Settings::setLastProjectFilePath( mProjectFilePath );
+}
+
+
+void UncertaintyCalculation::setProjectFileBaseline(
+    const QJsonObject &acceptedProject
+) {
+    // Called after the project file has been read or written: the file is
+    // compared with acceptedProject from now on, and a change or removal is
+    // reported again
+    mProjectFileBaseline = acceptedProject;
+    mProjectFileModifiedEmitted = false;
+    mProjectFileRemovedEmitted = false;
+    setProjectFileOutOfSync( false );
+    stopWatchingProjectFile();
+    watchProjectFile();
+}
+
+
+void UncertaintyCalculation::setProjectFileOutOfSync( bool outOfSync ) {
+    // When the project file was changed or removed outside of Sigma, the
+    // project no longer equals the stored project (also after undo/redo) and
+    // Auto Save is paused, so the change isn't overwritten and a removed file
+    // isn't recreated without the user's consent. The unsaved changes are
+    // updated without Auto Save (via onUndoCleanChanged()). Saving, loading
+    // or a new project make the undo state clean again.
+    if ( outOfSync ) {
+        UndoStack::instance().setUnclean();
+    }
+    if ( mProjectFileOutOfSync != outOfSync ) {
+        mProjectFileOutOfSync = outOfSync;
+        emit projectFileOutOfSyncChanged();
+    }
 }
 
 
@@ -1421,27 +1597,46 @@ void UncertaintyCalculation::setProjectFilePath( const QUrl &projectFilePath ) {
 }
 
 
+void UncertaintyCalculation::stopWatchingProjectFile() {
+    mProjectFileCheckTimer.stop();
+    if ( !mProjectFileWatcher.files().isEmpty() ) {
+        mProjectFileWatcher.removePaths( mProjectFileWatcher.files() );
+    }
+    if ( !mProjectFileWatcher.directories().isEmpty() ) {
+        mProjectFileWatcher.removePaths( mProjectFileWatcher.directories() );
+    }
+}
+
+
 void UncertaintyCalculation::updateUnsavedChanges( bool autoSave ) {
     // The unsaved changes state follows the undo system: the project has
     // unsaved changes when the current undo state differs from the clean
     // (saved/loaded/new) state. No-op edits don't create transactions and
     // therefore don't result in unsaved changes. Undoing/redoing back to the
-    // saved state results in no unsaved changes. Note that the contents of
-    // the project file on disk (which may have been edited outside of Sigma)
-    // are deliberately not taken into account.
-    const bool unsavedChanges { !UndoStack::instance().isClean() };
+    // saved state results in no unsaved changes. When the project file is
+    // changed or removed outside of Sigma, the clean state can no longer be
+    // reached (see setProjectFileOutOfSync()): the project then has unsaved
+    // changes until it's saved, loaded or new, and Auto Save is paused.
     if (
         autoSave &&
-        unsavedChanges &&
-        Settings::getAutoSaveProject() &&
-        saveProject()
+        !UndoStack::instance().isClean() &&
+        Settings::getAutoSaveProject()
     ) {
-        // The changes are Auto Saved (saveProject() marks the undo state as
-        // clean and updates the unsaved changes). When saving isn't possible,
-        // e.g. for a project without a project file, the changes remain
-        // unsaved.
-        return;
+        // Check the project file first when a check is pending, so a change
+        // that was just made outside of Sigma isn't overwritten
+        if ( mProjectFileCheckTimer.isActive() ) {
+            mProjectFileCheckTimer.stop();
+            checkProjectFile();
+        }
+        if ( !mProjectFileOutOfSync && saveProject() ) {
+            // The changes are Auto Saved (saveProject() marks the undo state
+            // as clean and updates the unsaved changes). When saving isn't
+            // possible, e.g. for a project without a project file, the
+            // changes remain unsaved.
+            return;
+        }
     }
+    const bool unsavedChanges { !UndoStack::instance().isClean() };
     if ( mUnsavedChanges != unsavedChanges ) {
         mUnsavedChanges = unsavedChanges;
         emit unsavedChangesChanged();
@@ -1456,5 +1651,28 @@ void UncertaintyCalculation::updateUnits() {
     }
     for ( const OutputParameter *parameter : OutputParameter::getAll() ) {
         addUnit( parameter->getUnit() );
+    }
+}
+
+
+void UncertaintyCalculation::watchProjectFile() {
+    // Watch the project file and its folder. The folder is needed to notice a
+    // file that is recreated after a removal or an atomic replace.
+    if ( !mProjectFilePath.isLocalFile() ) {
+        return;
+    }
+    const QString path { mProjectFilePath.toLocalFile() };
+    const QString folder { QFileInfo( path ).absolutePath() };
+    if (
+        QFileInfo::exists( folder ) &&
+        !mProjectFileWatcher.directories().contains( folder )
+    ) {
+        mProjectFileWatcher.addPath( folder );
+    }
+    if (
+        QFileInfo::exists( path ) &&
+        !mProjectFileWatcher.files().contains( path )
+    ) {
+        mProjectFileWatcher.addPath( path );
     }
 }

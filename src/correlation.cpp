@@ -8,6 +8,7 @@
 #include "settings.h"
 #include "stringutils.h"
 #include <QHash>
+#include <QPair>
 #include <QtAssert>
 #include <QtLogging>
 
@@ -146,14 +147,15 @@ QUuid Correlation::getInputParameterBId() const {
 bool Correlation::getValid() const {
     // Both InputParameters must be different and exist in the model. The
     // correlation coefficient must be between -1 and 1
-    return (
-        !mInputParameterAId.isNull() &&
-        !mInputParameterBId.isNull() &&
-        mInputParameterAId != mInputParameterBId &&
-        mCorrelation >= sMinCorrelation &&
-        mCorrelation <= sMaxCorrelation &&
-        InputParameter::getById( mInputParameterAId ) &&
-        InputParameter::getById( mInputParameterBId )
+    QSet<QUuid> inputIds {};
+    for ( const InputParameter *parameter : InputParameter::getAll() ) {
+        inputIds.insert( parameter->getId() );
+    }
+    return valid(
+        mInputParameterAId,
+        mInputParameterBId,
+        mCorrelation,
+        inputIds
     );
 }
 
@@ -357,6 +359,53 @@ Correlation Correlation::fromJson(
 }
 
 
+QJsonArray Correlation::acceptedFromJson(
+    const QJsonArray &jsonArray,
+    const QSet<QUuid> &inputIds,
+    bool logErrors
+) {
+    // Uses the same checks as insertIntoModel(), with inputIds instead of the
+    // input parameters in the model and the accepted correlations instead of
+    // the correlations in the model
+    // The input parameter ids (A, B) of the accepted correlations
+    QList<QPair<QUuid, QUuid>> acceptedInputIds {};
+    QJsonArray accepted {};
+    for ( const QJsonValue &value : jsonArray ) {
+        const QJsonObject json { value.toObject() };
+        const Correlation correlation { fromJson( json, false ) };
+        const QUuid idA { correlation.getInputParameterAId() };
+        const QUuid idB { correlation.getInputParameterBId() };
+        if ( !valid( idA, idB, correlation.getCorrelation(), inputIds ) ) {
+            if ( logErrors ) {
+                qCritical().noquote() << sInvalidCorrelationString;
+            }
+            continue;
+        }
+        bool unique { true };
+        for ( const QPair<QUuid, QUuid> &ids : acceptedInputIds ) {
+            if ( sameInputParameters( idA, idB, ids.first, ids.second ) ) {
+                unique = false;
+                break;
+            }
+        }
+        if ( !unique ) {
+            if ( logErrors ) {
+                qCritical().noquote() << sNonUniqueCorrelationString;
+            }
+            continue;
+        }
+        acceptedInputIds.append( { idA, idB } );
+
+        QJsonObject acceptedJson { correlation.toJson() };
+        if ( !json[ sIdString ].isString() ) {
+            acceptedJson.remove( sIdString );
+        }
+        accepted.append( acceptedJson );
+    }
+    return accepted;
+}
+
+
 ModelControl<Correlation *> * Correlation::getCorrelationModel() {
     return &mCorrelationModel;
 }
@@ -458,6 +507,24 @@ bool Correlation::remove( const QUuid &id ) {
 }
 
 
+bool Correlation::valid(
+    const QUuid &inputParameterAId,
+    const QUuid &inputParameterBId,
+    double correlation,
+    const QSet<QUuid> &inputIds
+) {
+    return (
+        !inputParameterAId.isNull() &&
+        !inputParameterBId.isNull() &&
+        inputParameterAId != inputParameterBId &&
+        correlation >= sMinCorrelation &&
+        correlation <= sMaxCorrelation &&
+        inputIds.contains( inputParameterAId ) &&
+        inputIds.contains( inputParameterBId )
+    );
+}
+
+
 bool Correlation::update( const QUuid &id, Correlation *correlation ) {
     // The new correlation has to be valid and unique, or use the same
     // InputParameters as the original correlation
@@ -504,6 +571,7 @@ void Correlation::applyDiff( const JsonDiff &diff ) {
             "Correlation::applyDiff",
             "After empty - Correlation could not be removed"
         );
+        Q_UNUSED( correlationRemoved )    // Only checked in debug builds
     } else if ( diff.before.isEmpty() ) {
         // Before state is empty — insert in the previous position
         Correlation correlation { fromJson( diff.after, false ) };
@@ -513,6 +581,7 @@ void Correlation::applyDiff( const JsonDiff &diff ) {
             "Correlation::applyDiff",
             "Before empty - Correlation could not be inserted"
         );
+        Q_UNUSED( correlationInserted )    // Only checked in debug builds
     } else {
         // Update the existing correlation in the model
         Correlation afterCorrelation { *( getById( diff.objectId ) ) };
@@ -523,6 +592,7 @@ void Correlation::applyDiff( const JsonDiff &diff ) {
             "Correlation::applyDiff",
             "Update - Correlation could not be updated"
         );
+        Q_UNUSED( correlationUpdated )    // Only checked in debug builds
 
     }
 }
@@ -585,21 +655,27 @@ bool Correlation::sameInputParameters(
     // Do two correlations reference the same InputParameters (in arbitrary
     // order)
     if ( corrA && corrB ) {
-        if (
-            (
-                corrA->getInputParameterAId() == corrB->getInputParameterAId() &&
-                corrA->getInputParameterBId() == corrB->getInputParameterBId()
-            )
-            ||
-            (
-                corrA->getInputParameterAId() == corrB->getInputParameterBId() &&
-                corrA->getInputParameterBId() == corrB->getInputParameterAId()
-            )
-        ) {
-            return true;
-        }
+        return sameInputParameters(
+            corrA->getInputParameterAId(),
+            corrA->getInputParameterBId(),
+            corrB->getInputParameterAId(),
+            corrB->getInputParameterBId()
+        );
     }
     return false;
+}
+
+
+bool Correlation::sameInputParameters(
+    const QUuid &corrAInputAId,
+    const QUuid &corrAInputBId,
+    const QUuid &corrBInputAId,
+    const QUuid &corrBInputBId
+) {
+    return (
+        ( corrAInputAId == corrBInputAId && corrAInputBId == corrBInputBId ) ||
+        ( corrAInputAId == corrBInputBId && corrAInputBId == corrBInputAId )
+    );
 }
 
 

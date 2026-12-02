@@ -134,6 +134,15 @@ void UndoStack::setClean() {
 }
 
 
+void UndoStack::setUnclean() {
+    // The clean state can no longer be reached (e.g. when the project file was
+    // changed outside of the application), until setClean() or clear()
+    const bool wasClean { isClean() };
+    mCleanIndex = -1;
+    emitCleanChangedIfNeeded( wasClean );
+}
+
+
 void UndoStack::undo() {
     if ( !canUndo() ) {
         return;

@@ -4,7 +4,7 @@
 
 cmake_minimum_required( VERSION 3.16 )
 
-project( Sigma VERSION 1.6.1 LANGUAGES CXX )
+project( Sigma VERSION 1.7.0 LANGUAGES CXX )
 
 set( CMAKE_CXX_STANDARD 17 )
 
@@ -99,6 +99,7 @@ qt_add_qml_module( Sigma
         qml/PrimaryButton.qml
         qml/ProjectDialog.qml
         qml/ProjectFailed.qml
+        qml/ProjectFileChanged.qml
         qml/Properties.qml
         qml/RoundedRectangle.qml
         qml/SamplesDialog.qml
@@ -235,6 +236,16 @@ install( TARGETS Sigma
     BUNDLE DESTINATION .
     LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
     RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+)
+
+# Files that aren't compiled, listed so they can be edited in IDEs (e.g. Qt
+# Creator). Nothing is built for this target.
+add_custom_target( SigmaFiles SOURCES
+    LICENSE
+    README.md
+    third_party_licenses/LGPL-3.0.txt
+    third_party_licenses/SIL_Open_Font_License.txt
+    third_party_licenses/THIRD_PARTY_NOTICES.txt
 )
 
 # Qt Test based unit tests for the Core and Orchestration layers, and regression

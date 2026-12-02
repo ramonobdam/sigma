@@ -17,6 +17,82 @@ ApplicationWindow {
     property int titleBarHeight:
         Math.max( SafeArea.margins.top, Properties.minimumTitleBarHeight )
 
+    // Project file monitor: the dialog that is waiting to be shown
+    // (ProjectFileChanged.Mode, None when none)
+    property int pendingProjectFileDialog: ProjectFileChanged.None
+
+    function reloadProject() {
+        const url = Properties.projectFilePath
+        if ( !calculation.loadProject( url ) ) {
+            projectFailed.save = false
+            projectFailed.fileURL = url
+            projectFailed.afterSave = null
+            projectFailed.show()
+        }
+    }
+
+    function otherWindowOpen() {
+        // Any other window or (file) dialog is open
+        return inputParamWindow.visible ||
+               outputParamWindow.visible ||
+               correlationsWindow.windowOpen ||
+               deleteInputParamDialog.visible ||
+               deleteOutputParamDialog.visible ||
+               settingsWindow.visible ||
+               aboutWindow.visible ||
+               undoHistoryWindow.visible ||
+               fileDialog.visible ||
+               clearDialog.visible ||
+               discardUnsavedChanges.visible ||
+               projectFailed.visible ||
+               csvDialog.windowOpen ||
+               samplesDialog.windowOpen
+    }
+
+    function showProjectFileDialog() {
+        // Shows the pending project file dialog, unless it has to be
+        // postponed: while the main window isn't active, a Monte Carlo
+        // simulation runs, or another window or dialog is open. A dialog is
+        // no longer needed when the project file is in sync again (saved,
+        // loaded or new project).
+        if ( !calculation.projectFileOutOfSync ) {
+            window.pendingProjectFileDialog = ProjectFileChanged.None
+        }
+        if (
+            window.pendingProjectFileDialog === ProjectFileChanged.None ||
+            projectFileChanged.visible ||
+            !window.active ||
+            Properties.outputLocked ||
+            otherWindowOpen()
+        ) {
+            return
+        }
+        projectFileChanged.mode = window.pendingProjectFileDialog
+        window.pendingProjectFileDialog = ProjectFileChanged.None
+        projectFileChanged.show()
+    }
+
+    function requestProjectFileDialog( mode ) {
+        // mode: ProjectFileChanged.Changed or ProjectFileChanged.Removed. Not
+        // asked again for the same open project file after Cancel.
+        if (
+            projectFileChanged.isCancelledFor(
+                mode,
+                Properties.projectFilePath
+            )
+        ) {
+            return
+        }
+        window.pendingProjectFileDialog = mode
+        showProjectFileDialog()
+    }
+
+    function resetProjectFileDialogs() {
+        // Another project file, or a project was opened
+        window.pendingProjectFileDialog = ProjectFileChanged.None
+        projectFileChanged.resetCancelled()
+    }
+
     // The optional function afterSave (e.g. closing the window or opening a
     // project) is only called when the project has been saved successfully
     function saveProjectAs( afterSave = null ) {
@@ -57,8 +133,7 @@ ApplicationWindow {
             discardUnsavedChanges.mode = DiscardUnsavedChanges.NewProject
             discardUnsavedChanges.show()
         }
-        else {
-            calculation.newProject()
+        else if ( calculation.newProject() ) {
             saveProjectAs()
         }
     }
@@ -210,6 +285,44 @@ ApplicationWindow {
         // Create native framesless window on Windows
         captionHelper.attachTo( window )
         captionHelper.captionHeight = window.titleBarHeight
+    }
+    onActiveChanged: {
+        if ( window.active ) {
+            // Also notices changes the file system didn't report (e.g. on
+            // network drives), and shows a postponed dialog
+            calculation.checkProjectFile()
+            showProjectFileDialog()
+        }
+    }
+
+    Connections {
+        // Project file monitor
+        target: calculation
+
+        function onProjectFileModified() {
+            window.requestProjectFileDialog( ProjectFileChanged.Changed )
+        }
+        function onProjectFileRemoved() {
+            window.requestProjectFileDialog( ProjectFileChanged.Removed )
+        }
+        function onProjectFilePathChanged() {
+            window.resetProjectFileDialogs()
+        }
+        function onProjectLoaded() {
+            window.resetProjectFileDialogs()
+        }
+        function onOutputLockedChanged() {
+            window.showProjectFileDialog()
+        }
+    }
+
+    Timer {
+        // Retries a postponed project file dialog (e.g. after another window
+        // or dialog has been closed)
+        interval: 500
+        repeat: true
+        running: window.pendingProjectFileDialog !== ProjectFileChanged.None
+        onTriggered: { window.showProjectFileDialog() }
     }
 
     Settings {
@@ -1266,5 +1379,11 @@ ApplicationWindow {
 
     SamplesDialog {
         id: samplesDialog
+    }
+
+    ProjectFileChanged {
+        id: projectFileChanged
+
+        transientParent: window
     }
 }

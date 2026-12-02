@@ -105,6 +105,8 @@ public:
     void startMonteCarlo( const QUrl &sampleExportUrl = {} );
     void stopMonteCarlo();
     void updateFromJson( const QJsonObject &json ) override;
+    // logErrors = false: a corrected level of confidence is not logged
+    void updateFromJson( const QJsonObject &json, bool logErrors );
 
     Q_INVOKABLE QString getConfidenceAsString() const;
     Q_INVOKABLE QString getError( bool csvMode = false ) const;
@@ -112,7 +114,7 @@ public:
     Q_INVOKABLE QString getNominalValueAsString( bool csvMode = false ) const;
     Q_INVOKABLE double getConfidence() const;
     Q_INVOKABLE void compile( bool resetMonteCarlo = true );
-    Q_INVOKABLE void setConfidence( double confidence );
+    Q_INVOKABLE void setConfidence( double confidence, bool logErrors = true );
     Q_INVOKABLE void setFormula( const QString &formula );
     Q_INVOKABLE void setToSelected();
 
@@ -131,7 +133,16 @@ public:
     static OutputParameter fromJson(
         const QJsonObject &json,
         bool appendToModel = true,
-        QObject *parent = nullptr
+        QObject *parent = nullptr,
+        bool logErrors = true
+    );
+    // Returns the JSON of the output parameters of jsonArray that the loader
+    // accepts (in the same way as insertIntoModel(), after the corrections of
+    // the setters), without changing the model. The 'Id' is left out when an
+    // element has none (a random one is created when loading).
+    static QJsonArray acceptedFromJson(
+        const QJsonArray &jsonArray,
+        bool logErrors
     );
     static OutputParameter *getByName( const QString &name );
     static OutputParameter *getById( const QUuid &id );
@@ -207,8 +218,14 @@ private:
     QString getVariables() const;
     void createConnections();
 
+    // The correction of setConfidence(). wasCorrected is set to true when the
+    // value is corrected.
+    static double correctedConfidence( double confidence, bool &wasCorrected );
     static double getMaxConfidence();
     static double getMinConfidence();
+    // A name is valid when it isn't empty and not present yet (compared
+    // case-insensitively by the caller)
+    static bool nameIsValid( const QString &name, bool nameIsPresent );
 
     Eigen::MatrixXd mLatentCorrelation;
     MonteCarlo mMonteCarlo;

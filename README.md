@@ -18,6 +18,7 @@ Arbitrary measurement functions can be evaluated, and both independent and corre
   - [Core layer (C++)](#core-layer-c)
 - [Installation](#installation)
 - [Quick start guide](#quick-start-guide)
+- [Project file changes outside of Sigma](#project-file-changes-outside-of-sigma)
 - [GUM uncertainty framework](#gum-uncertainty-framework)
 - [Monte Carlo simulation](#monte-carlo-simulation)
   - [Exporting Monte Carlo samples](#exporting-monte-carlo-samples)
@@ -109,11 +110,19 @@ The executable is created in the `build` directory (`build/Sigma.exe` on Windows
 3. Optionally, define the correlations between input parameters by clicking 'Correlations' in the Input parameters panel or choosing 'Input parameters > Correlations...' (Ctrl+Shift+C) from the main menu. Click 'New', select input parameters A and B, enter the correlation coefficient (-1 to 1), and click 'Save correlation'.
 4. Create at least one output parameter by clicking 'New' in the Output parameters panel or choosing 'Output parameters > Add new...' (Ctrl+Shift+O) from the main menu. Enter the output name, measurement function, unit and level of confidence, and click 'Save output parameter'. The measurement function of the output parameter defines the mathematical relation between the output value and the input parameters. The level of confidence specifies the required coverage probability of the expanded uncertainty interval. In other words, it gives the fraction of all possible output values that is contained in the expanded uncertainty interval.
 5. The combined uncertainty and the uncertainty components (uncertainty budget) of the selected output parameter are shown in the Combined uncertainty panel on the bottom of the interface.
-6. Select an output parameter and click 'Start' in the Monte Carlo simulation panel, or choose 'Monte Carlo simulation > Start' (Ctrl+R) from the main menu to start the Monte Carlo simulation. A running simulation can be stopped using 'Monte Carlo simulation > Stop' (Ctrl+T). The results can be found in the Monte Carlo simulation panel on the right. To also export the samples of the simulation to a CSV file, choose 'Monte Carlo simulation > Start and export samples...' (see [Exporting Monte Carlo samples](#exporting-monte-carlo-samples)).
+6. Select an output parameter and click 'Start' in the Monte Carlo simulation panel, or choose 'Monte Carlo simulation > Start' (Ctrl+R) from the main menu to start the Monte Carlo simulation. A running simulation can be stopped using 'Monte Carlo simulation > Stop' (Ctrl+T). Editing, opening and saving a project are not possible while a Monte Carlo simulation runs. The results can be found in the Monte Carlo simulation panel on the right. To also export the samples of the simulation to a CSV file, choose 'Monte Carlo simulation > Start and export samples...' (see [Exporting Monte Carlo samples](#exporting-monte-carlo-samples)).
 7. Changes can be undone and redone via the 'Edit' menu. 'Edit > Undo history...' (Ctrl+Shift+H) shows the history of all changes. Edits that don't change any data (e.g. saving an input parameter without modifications) are not added to the history.
-8. To save a project, choose 'Project > Save' (Ctrl+S) or 'Project > Save As...' from the main menu, enter the filename and location, and click 'Save project'. The file extension of *Sigma* projects is 'sig'. When 'Project > Auto Save' is enabled, changes are saved automatically. When 'Project > Restore last project on startup' is enabled, the last project is opened when *Sigma* starts.
+8. To save a project, choose 'Project > Save' (Ctrl+S) or 'Project > Save As...' from the main menu, enter the filename and location, and click 'Save project'. The file extension of *Sigma* projects is 'sig'. When 'Project > Auto Save' is enabled, changes are saved automatically. When 'Project > Restore last project on startup' is enabled, the last project is opened when *Sigma* starts. Changes outside of *Sigma* to the currently open project file are detected (see [Project file changes outside of Sigma](#project-file-changes-outside-of-sigma)).
 9. The calculation results can be exported to CSV (Comma Separated Values) file by choosing 'Project > Export results to CSV file...' (Ctrl+E) from the main menu. Subsequently, enter the filename and location, and click 'Save CSV'. Individual table cell values can also be copied to the clipboard via the right-click context menu.
 10. Application settings (color scheme, project options, significant digits for the interface and CSV export, the truncation of the effective degrees of freedom, and the Monte Carlo convergence significant digits, batch size and maximum number of batches) can be accessed via 'Sigma > Settings...' (Ctrl+,). On macOS use 'Sigma > Preferences...' in the application menu.
+
+## Project file changes outside of Sigma
+- While a project file is open, *Sigma* monitors it. When the project data that *Sigma* loads (the input parameters, correlations and output parameters with their Monte Carlo results) differs from the data *Sigma* last read or wrote, the dialog 'Project file changed' is shown with the options 'Reload project' (the unsaved changes are lost) and 'Cancel'. Other changes are ignored: the Sigma version, the formatting, unknown fields, items that are skipped when loading, and values that are corrected to the same value when loading. A file that can no longer be loaded counts as changed.
+- When the project file is removed (or renamed or moved), the dialog 'Project file has been removed' is shown with the options 'Save project' (at the same location), 'Save project as...' and 'Cancel'.
+- After 'Cancel' (or Escape), *Sigma* doesn't ask again for the same open project file, until a project is opened or the project is saved to another file.
+- The dialogs are postponed while the main window isn't active, a Monte Carlo simulation runs, or another window or dialog is open.
+- After a detected change or removal, the project has unsaved changes ('*' in the title), also after undo, until it's saved, (re)loaded or a new project is created. Auto Save is paused in the meantime: changes are not saved automatically, so the changed file isn't overwritten and a removed file isn't recreated without the user's consent. Auto Save resumes after saving explicitly ('Project > Save', 'Save As...' or the options of the dialogs), loading a project or creating a new project.
+- Switching on Auto Save ('Project > Auto Save' or in the settings window) saves any unsaved changes. Saving other settings in the settings window doesn't save the project.
 
 ## GUM uncertainty framework
 - The GUM uncertainty framework ([JCGM 100:2008](https://doi.org/10.59161/JCGM100-2008E)) uses the law of propagation of uncertainty, based on a first-order (linear) approximation of the measurement function `y = f(x1, ..., xN)` around the input estimates. The estimate of the output parameter is the measurement function evaluated at the input estimates. For strongly nonlinear measurement functions, this approximation may not be adequate; use the Monte Carlo simulation instead.
@@ -237,7 +246,7 @@ A *Sigma* project JSON object contains the *Sigma* version and three arrays:
 
 ```json
 {
-    "Sigma version":    "1.6.1",
+    "Sigma version":    "1.6.0",
     "inputParameters":  [ ... ],
     "correlations":     [ ... ],
     "outputParameters": [ ... ]
@@ -246,7 +255,7 @@ A *Sigma* project JSON object contains the *Sigma* version and three arrays:
 
 | Field              | Type   | Required | Description                                                  |
 |--------------------|--------|----------|--------------------------------------------------------------|
-| `Sigma version`    | string | no       | Version of *Sigma* that created the JSON. Written by *Sigma*, ignored when loading. |
+| `Sigma version`    | string | no       | Version of *Sigma* that created the JSON (the version in the examples is arbitrary). Written by *Sigma*, ignored when loading, so files of other versions can be loaded. |
 | `inputParameters`  | array  | no       | Input parameters (see below)                                 |
 | `correlations`     | array  | no       | Correlations between input parameters (see below)            |
 | `outputParameters` | array  | no       | Output parameters (see below)                                |
@@ -283,7 +292,7 @@ Each input parameter defines a quantity with an associated probability distribut
 | `unit`           | string  | no       | `""`       | Unit of measurement                              |
 | `nominalValue`   | number  | no       | `0`        | Input estimate (best estimate of the quantity)   |
 | `stdUncertainty` | number  | no       | `1`        | Standard uncertainty (≥0). A negative value is replaced by its absolute value. |
-| `distribution`   | string  | no       | `"normal"` | Probability distribution (see below). An unrecognized value is replaced by `"none"`. |
+| `distribution`   | string  | no       | `"normal"` | Probability distribution (see below). An unrecognized value is replaced by `"normal"`. |
 | `DOFInfinite`    | boolean | no       | `true`     | `true` if the degrees of freedom are infinite.    |
 | `DOF`            | integer | no       | `1`        | Degrees of freedom in the range `[1, 1e6]`, used when `DOFInfinite` is `false`. Values outside the range are limited to the range. |
 
@@ -430,11 +439,12 @@ When saving a project or using `--to-json`, *Sigma* adds a `monteCarlo` object w
 | `tst_mixedcopulasampler` | Portable uniform/normal generator (fixed values for a fixed seed on every platform), direct sampling of normal variables, latent correlation, inverse-CDF mapping, correlation matrix factorization (incl. correlations of -1 and 1), invalid correlation matrix |
 | `tst_montecarlo` | Monte Carlo full simulation convergence loop, request stop, reset results, JSON round-trip, sample export, results independent of the thread count, minimum number of batches, perfect and inconsistent correlations |
 | `tst_outputparameter` | Output parameter expression compilation, correlation/error-handling cases, GUM budget calculation validated against the JCGM 100 Annex H.1 demo project's reference numbers, effective degrees of freedom with and without truncation (also for a negative denominator with correlated input parameters) |
+| `tst_projectfilemonitor` | Detecting changes and removal of the open project file (signals emitted once, file system notifications incl. an atomic replace, changes outside the loaded data, skipped items, files that can't be loaded), unsaved changes and Auto Save after a detected change or removal, regression cases comparing the detection with the loaded project |
 | `tst_samplebatch` | Monte Carlo sample batch generation, reproducibility, correlated sampling, invalid-output handling, minimum batch size |
 | `tst_samplewriter` | CSV export of Monte Carlo samples (header, round-trip precision, no file without commit), valid and unique sample file names |
 | `tst_statistics` | Mean/std-dev, coverage-interval bounds, histogram |
 | `tst_stringutils` | Number/CSV formatting helpers, Unicode locale behaviour, URL to local path and file name conversion |
-| `tst_uncertaintycalculation` | Add/remove/update input parameter/output parameter/correlation, delete cascades, JSON round-trip, project load/save (incl. invalid project files and Auto Save), unsaved changes state following the undo/redo system (no-op edits, undo/redo to the saved state, new/loaded projects, external edits of the project file), project export, undo/redo system, units model, output parameter references |
+| `tst_uncertaintycalculation` | Add/remove/update input parameter/output parameter/correlation, delete cascades, JSON round-trip, project load/save (incl. invalid project files and Auto Save), unsaved changes state following the undo/redo system (no-op edits, undo/redo to the saved state, new/loaded projects, external edits of the project file), load/save/new project while a Monte Carlo simulation runs, project export, undo/redo system, units model, output parameter references |
 | `tst_uncertaintycomponent` | Input parameter properties, sensitivity (partial derivative), component/correlation contributions, Welch-Satterthwaite, correlated component uniqueness |
 
 ### Build integration

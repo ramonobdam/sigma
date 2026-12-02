@@ -15,6 +15,7 @@
 #include "undohistorymodel.h"
 #include <QAbstractTableModel>
 #include <QByteArray>
+#include <QFileSystemWatcher>
 #include <QItemSelectionModel>
 #include <QJsonObject>
 #include <QLatin1StringView>
@@ -23,6 +24,7 @@
 #include <QString>
 #include <QStringList>
 #include <QStringListModel>
+#include <QTimer>
 #include <QUrl>
 #include <QUuid>
 
@@ -53,6 +55,17 @@ public:
         QJsonObject &project,
         QString &error
     );
+    // The first step of loading a project: returns the project data (input
+    // parameters, correlations and output parameters) that is accepted and
+    // loaded, after the corrections of the setters. Loading inserts exactly
+    // this data, and the project file monitor compares it with the data that
+    // was last read or written. Fields that aren't loaded (e.g. the Sigma
+    // version or unknown fields) are left out. With logErrors, rejected
+    // elements and corrected values are logged.
+    static QJsonObject acceptedProjectJson(
+        const QJsonObject &json,
+        bool logErrors
+    );
 
     Q_INVOKABLE QList<int> getBudgetColumnWidths() const;
     Q_INVOKABLE QList<int> getCorrelationColumnWidths() const;
@@ -66,7 +79,10 @@ public:
     Q_INVOKABLE QString getSelectedInputParameterReferences() const;
     Q_INVOKABLE QString urlToFileName( const QUrl &url ) const;
     Q_INVOKABLE bool inputParameterIsConstant( const QString &name ) const;
+    // loadProject(), newProject() and saveProject() do nothing and return
+    // false while a Monte Carlo simulation runs
     Q_INVOKABLE bool loadProject( const QUrl &url );
+    Q_INVOKABLE bool newProject();
     Q_INVOKABLE bool saveCSV( const QUrl &url );
     Q_INVOKABLE bool saveProject();
     Q_INVOKABLE bool saveProject( const QUrl &url );
@@ -93,7 +109,12 @@ public:
     Q_INVOKABLE void addInputParameter( const InputParameter *parameter );
     Q_INVOKABLE void addOutputParameter( const OutputParameter *parameter );
     Q_INVOKABLE void addUnit( const QString &name );
-    Q_INVOKABLE void newProject();
+    // Compares the project file with the project data that was last read or
+    // written, and emits projectFileModified() or projectFileRemoved() (once,
+    // until the file is read or written again). Called after the file system
+    // reports a change of the project file or its folder, and can be called
+    // directly (e.g. when the main window becomes active).
+    Q_INVOKABLE void checkProjectFile();
     Q_INVOKABLE void removeCorrelation();
     Q_INVOKABLE void removeInputParameter();
     Q_INVOKABLE void removeOutputParameter();
@@ -170,6 +191,13 @@ public:
         READ getOutputValid
         NOTIFY resultsChanged
     )
+    // True after a change or removal of the project file has been detected,
+    // until the project is saved, loaded or new (Auto Save is paused)
+    Q_PROPERTY(
+        bool projectFileOutOfSync
+        READ getProjectFileOutOfSync
+        NOTIFY projectFileOutOfSyncChanged
+    )
     Q_PROPERTY(
         bool unsavedChanges
         READ getUnsavedChanges
@@ -231,6 +259,13 @@ signals:
     void sampleExportFinished( bool exported, const QString &message );
     void outputLockedChanged();
     void projectFilePathChanged();
+    // The project data in the project file differs from the data that was
+    // last read or written (also when the file can no longer be loaded)
+    void projectFileModified();
+    void projectFileOutOfSyncChanged();
+    void projectFileRemoved();
+    // Emitted after a project has been loaded successfully
+    void projectLoaded();
     void resultsChanged();
     void undoCursorChanged();
     void unsavedChangesChanged();
@@ -252,6 +287,7 @@ private:
     bool canUndo() const;
     bool getOutputLocked() const;
     bool getOutputValid() const;
+    bool getProjectFileOutOfSync() const;
     bool getUnsavedChanges() const;
     double getHistogramXMax() const;
     double getHistogramXMin() const;
@@ -264,6 +300,7 @@ private:
     void connectToOutputParameter( const OutputParameter *parameter);
     void createConnections();
     void emitAllResultsChanged();
+    void insertProject( const QJsonObject &acceptedProject );
     void recompileExpressions(
         DiffUtil &diffUtil,
         const bool recompileInvalidExpressions,
@@ -273,9 +310,13 @@ private:
     void registerDiffUtilDataTypeMethods();
     void resetDisplay();
     void resetProjectFilePath();
+    void setProjectFileBaseline( const QJsonObject &acceptedProject );
+    void setProjectFileOutOfSync( bool outOfSync );
     void setProjectFilePath( const QUrl &projectFilePath );
+    void stopWatchingProjectFile();
     void updateUnsavedChanges( bool autoSave = false );
     void updateUnits();
+    void watchProjectFile();
 
     static constexpr QLatin1StringView sCorrelationsString {
         "correlations"
@@ -312,6 +353,9 @@ private:
     };
     static constexpr QLatin1StringView sVersionString { "Sigma version" };
     static constexpr int sMaxNameAttempts { 100 };
+    // Delay before the project file is checked after a file system
+    // notification, so a file that is written in several steps is read once
+    static constexpr int sProjectFileCheckDelay { 200 };   // [ms]
     inline static const QStringList sDefaultUnits {
         "A",
         "°F",
@@ -357,6 +401,18 @@ private:
     ResultsModel mResultsModel;
     UndoHistoryModel mUndoHistoryModel;
     bool mUnsavedChanges;
+
+    // Project file monitor: the accepted project data that was last read or
+    // written (see acceptedProjectJson()), and whether the change or removal
+    // of the file has been reported since then
+    QFileSystemWatcher mProjectFileWatcher;
+    QTimer mProjectFileCheckTimer;
+    QJsonObject mProjectFileBaseline;
+    bool mProjectFileModifiedEmitted;
+    bool mProjectFileRemovedEmitted;
+    // Set when a change or removal of the project file has been detected:
+    // Auto Save is paused until the project is saved, loaded or new
+    bool mProjectFileOutOfSync;
 };
 
 #endif // UNCERTAINTYCALCULATION_H

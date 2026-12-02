@@ -13,6 +13,10 @@ BaseWindow {
 
     property bool correlationAvailable: correlationsTable.rows > 0
     property TableView tableView
+    // This window or one of its dialogs is open
+    readonly property bool windowOpen: control.visible ||
+                                       editCorrelation.visible ||
+                                       deleteCorrelation.visible
 
     function close() {
         control.hide()

@@ -1,5 +1,5 @@
 {
-    "Sigma version": "1.6.1",
+    "Sigma version": "1.7.0",
     "correlations": [
     ],
     "inputParameters": [
