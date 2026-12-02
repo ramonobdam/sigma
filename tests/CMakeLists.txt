@@ -124,6 +124,9 @@ add_executable( tst_demoprojects
     regressionconfig.h
     resultcomparator.cpp
     resultcomparator.h
+    # The configuration of the demo projects (not compiled, listed so it can
+    # be edited in IDEs, e.g. Qt Creator)
+    demo_projects.json
 )
 
 target_link_libraries( tst_demoprojects PRIVATE Qt6::Test )
