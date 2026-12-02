@@ -241,6 +241,7 @@ install( TARGETS Sigma
 # Files that aren't compiled, listed so they can be edited in IDEs (e.g. Qt
 # Creator). Nothing is built for this target.
 add_custom_target( SigmaFiles SOURCES
+    LICENSE
     README.md
     third_party_licenses/LGPL-3.0.txt
     third_party_licenses/SIL_Open_Font_License.txt
