@@ -139,7 +139,7 @@ target_compile_definitions( tst_qml PRIVATE
 
 add_test( NAME tst_qml COMMAND tst_qml )
 set_tests_properties( tst_qml PROPERTIES
-    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_CONTROLS_HOVER_ENABLED=1"
 )
 
 # The end-to-end regression tests on all demo projects
