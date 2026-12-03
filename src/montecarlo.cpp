@@ -103,7 +103,6 @@ MonteCarlo & MonteCarlo::operator= ( const MonteCarlo &mc ) {
         setHistogramLowerIndex( mc.getHistogramLowerIndex() );
         setHistogramHigherIndex( mc.getHistogramHigherIndex() );
         setRequestStop( mc.getRequestStop() );
-        setParent( mc.parent() );
     }
     return *this;
 }
