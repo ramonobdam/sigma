@@ -41,6 +41,9 @@ public:
     );
 
     QJsonObject projectToJson() const;
+    // The models and selection models that QML uses. Their ownership has to
+    // remain with C++ (QQmlEngine::CppOwnership).
+    QList<QObject *> getQmlModels();
     QString getMonteCarloStatus() const;
     QString getSampleExportMessage() const;
     QString getProjectFileName() const;

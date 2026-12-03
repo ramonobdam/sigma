@@ -5,7 +5,7 @@
 # Sigma Qt Test based test suite containing unit tests and end-to-end regression
 # tests.
 
-find_package( Qt6 REQUIRED COMPONENTS Test Concurrent QmlIntegration )
+find_package( Qt6 REQUIRED COMPONENTS Test Concurrent QmlIntegration QuickTest )
 
 set( SIGMA_SRC_DIR ${CMAKE_SOURCE_DIR}/src )
 
@@ -116,6 +116,31 @@ sigma_add_test( tst_montecarlo )
 sigma_add_test( tst_diffutil )
 sigma_add_test( tst_uncertaintycalculation )
 sigma_add_test( tst_projectfilemonitor )
+
+# Qt Quick tests of the QML components: tst_qml runs all qml/tst_*.qml files
+# (found by the runner itself; they're listed here to show them in IDEs). It
+# uses the QML module 'Sigma' of the application (library SigmaLib) with the
+# real application logic.
+add_executable( tst_qml
+    qml/tst_qml.cpp
+    qml/ParentWindow.qml
+    qml/tst_setup.qml
+)
+
+target_link_libraries( tst_qml PRIVATE
+    SigmaLib
+    SigmaLibplugin
+    Qt6::QuickTest
+)
+
+target_compile_definitions( tst_qml PRIVATE
+    QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml"
+)
+
+add_test( NAME tst_qml COMMAND tst_qml )
+set_tests_properties( tst_qml PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+)
 
 # The end-to-end regression tests on all demo projects
 add_executable( tst_demoprojects

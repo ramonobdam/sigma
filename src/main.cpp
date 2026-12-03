@@ -19,6 +19,10 @@
 #include <QString>
 #include <QUrl>
 #include <QWindow>
+#include <QtQml/qqmlextensionplugin.h>
+
+// The QML module 'Sigma' is a static library (SigmaLib), its plugin is imported
+Q_IMPORT_QML_PLUGIN( SigmaPlugin )
 
 void setApplicationData( QCoreApplication *app ) {
     app->setApplicationName( APP_NAME );
@@ -106,20 +110,7 @@ int main( int argc, char *argv[] ) {
         rootContext->setContextProperty( "captionHelper", &captionHelper );
 
         // QObject ownership should remain with C++
-        QList<QObject *> objects {
-            calculation.inputItemModel(),
-            calculation.outputItemModel(),
-            calculation.correlationItemModel(),
-            calculation.resultsItemModel(),
-            calculation.budgetItemModel(),
-            calculation.distributionsModel(),
-            calculation.unitsModel(),
-            calculation.undoHistoryModel(),
-            calculation.inputSelectionModel(),
-            calculation.outputSelectionModel(),
-            calculation.correlationSelectionModel()
-        };
-        for ( QObject *object : objects ) {
+        for ( QObject *object : calculation.getQmlModels() ) {
             engine.setObjectOwnership( object, QQmlEngine::CppOwnership );
         }
 

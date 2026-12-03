@@ -71,6 +71,23 @@ QJsonObject UncertaintyCalculation::projectToJson() const {
 }
 
 
+QList<QObject *> UncertaintyCalculation::getQmlModels() {
+    return {
+        inputItemModel(),
+        outputItemModel(),
+        correlationItemModel(),
+        resultsItemModel(),
+        budgetItemModel(),
+        distributionsModel(),
+        unitsModel(),
+        undoHistoryModel(),
+        inputSelectionModel(),
+        outputSelectionModel(),
+        correlationSelectionModel()
+    };
+}
+
+
 QString UncertaintyCalculation::getProjectFileName() const {
     return mProjectFilePath.fileName();
 }

@@ -25,19 +25,28 @@ BaseContextMenu {
 
     ContextMenuItem {
         text: "Start Monte Carlo simulation"
-        enabled: calculation.outputValid && !Properties.outputLocked
+        enabled: MenuState.canStartMonteCarlo(
+            calculation.outputValid,
+            Properties.outputLocked
+        )
         onTriggered: { calculation.runMonteCarlo() }
     }
 
     ContextMenuItem {
         text: "Start and export samples..."
-        enabled: calculation.outputValid && !Properties.outputLocked
+        enabled: MenuState.canStartMonteCarlo(
+            calculation.outputValid,
+            Properties.outputLocked
+        )
         onTriggered: { samplesDialog.open() }
     }
 
     ContextMenuItem {
         text: "Stop Monte Carlo simulation"
-        enabled: calculation.outputValid && Properties.outputLocked
+        enabled: MenuState.canStopMonteCarlo(
+            calculation.outputValid,
+            Properties.outputLocked
+        )
         onTriggered: { calculation.stopMonteCarlo() }
     }
 

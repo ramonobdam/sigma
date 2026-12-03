@@ -427,7 +427,7 @@ When saving a project or using `--to-json`, *Sigma* adds a `monteCarlo` object w
 - Leading and trailing whitespace in `name`, `unit`, `distribution`, and `formula` strings is trimmed automatically.
 
 ## Automated tests
-*Sigma* contains a Qt Test based test suite containing unit and regression tests.
+*Sigma* contains a Qt Test based test suite containing unit and regression tests, and Qt Quick tests of the QML components.
 
 | File | Focus |
 |---|---|
@@ -440,6 +440,7 @@ When saving a project or using `--to-json`, *Sigma* adds a `monteCarlo` object w
 | `tst_montecarlo` | Monte Carlo full simulation convergence loop, request stop, reset results, JSON round-trip, sample export, results independent of the thread count, minimum number of batches, perfect and inconsistent correlations |
 | `tst_outputparameter` | Output parameter expression compilation, correlation/error-handling cases, GUM budget calculation validated against the JCGM 100 Annex H.1 demo project's reference numbers, effective degrees of freedom with and without truncation (also for a negative denominator with correlated input parameters) |
 | `tst_projectfilemonitor` | Detecting changes and removal of the open project file (signals emitted once, file system notifications incl. an atomic replace, changes outside the loaded data, skipped items, files that can't be loaded), unsaved changes and Auto Save after a detected change or removal, regression cases comparing the detection with the loaded project |
+| `tst_qml` | Qt Quick tests of the QML components: runs all `tests/qml/tst_*.qml` files with the QML module of the application and the real application logic (`tst_setup.qml`: test setup) |
 | `tst_samplebatch` | Monte Carlo sample batch generation, reproducibility, correlated sampling, invalid-output handling, minimum batch size |
 | `tst_samplewriter` | CSV export of Monte Carlo samples (header, round-trip precision, no file without commit), valid and unique sample file names |
 | `tst_statistics` | Mean/std-dev, coverage-interval bounds, histogram |
@@ -448,7 +449,7 @@ When saving a project or using `--to-json`, *Sigma* adds a `monteCarlo` object w
 | `tst_uncertaintycomponent` | Input parameter properties, sensitivity (partial derivative), component/correlation contributions, Welch-Satterthwaite, correlated component uniqueness |
 
 ### Build integration
-The main *Sigma* CMakeLists.txt contains a `SIGMA_BUILD_TESTS` option, which is enabled by default. When enabled, CMake adds the `tests` subdirectory and registers the test executables with CTest. The tests require the Qt Test module; disable the option with `-DSIGMA_BUILD_TESTS=OFF` if it is not available.
+The main *Sigma* CMakeLists.txt contains a `SIGMA_BUILD_TESTS` option, which is enabled by default. When enabled, CMake adds the `tests` subdirectory and registers the test executables with CTest. The tests require the Qt Test and Qt Quick Test modules; disable the option with `-DSIGMA_BUILD_TESTS=OFF` if they are not available. The application code except `main.cpp` (the QML module `Sigma` with the QML files, all C++ sources and the resources) is the static library `SigmaLib`, which is used by both the application and the Qt Quick tests.
 
 From the project root, configure and build the project with tests enabled, then run the tests. The `build` directory is created in the project root and stores the generated build files and compiled binaries.
 ```bash

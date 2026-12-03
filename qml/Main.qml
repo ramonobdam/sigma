@@ -17,9 +17,21 @@ ApplicationWindow {
     property int titleBarHeight:
         Math.max( SafeArea.margins.top, Properties.minimumTitleBarHeight )
 
-    // Project file monitor: the dialog that is waiting to be shown
-    // (ProjectFileChanged.Mode, None when none)
-    property int pendingProjectFileDialog: ProjectFileChanged.None
+    // Any other window or (file) dialog is open
+    readonly property bool otherWindowOpen: inputParamWindow.visible ||
+                                            outputParamWindow.visible ||
+                                            correlationsWindow.windowOpen ||
+                                            deleteInputParamDialog.visible ||
+                                            deleteOutputParamDialog.visible ||
+                                            settingsWindow.visible ||
+                                            aboutWindow.visible ||
+                                            undoHistoryWindow.visible ||
+                                            fileDialog.visible ||
+                                            clearDialog.visible ||
+                                            discardUnsavedChanges.visible ||
+                                            projectFailed.visible ||
+                                            csvDialog.windowOpen ||
+                                            samplesDialog.windowOpen
 
     function reloadProject() {
         const url = Properties.projectFilePath
@@ -29,68 +41,6 @@ ApplicationWindow {
             projectFailed.afterSave = null
             projectFailed.show()
         }
-    }
-
-    function otherWindowOpen() {
-        // Any other window or (file) dialog is open
-        return inputParamWindow.visible ||
-               outputParamWindow.visible ||
-               correlationsWindow.windowOpen ||
-               deleteInputParamDialog.visible ||
-               deleteOutputParamDialog.visible ||
-               settingsWindow.visible ||
-               aboutWindow.visible ||
-               undoHistoryWindow.visible ||
-               fileDialog.visible ||
-               clearDialog.visible ||
-               discardUnsavedChanges.visible ||
-               projectFailed.visible ||
-               csvDialog.windowOpen ||
-               samplesDialog.windowOpen
-    }
-
-    function showProjectFileDialog() {
-        // Shows the pending project file dialog, unless it has to be
-        // postponed: while the main window isn't active, a Monte Carlo
-        // simulation runs, or another window or dialog is open. A dialog is
-        // no longer needed when the project file is in sync again (saved,
-        // loaded or new project).
-        if ( !calculation.projectFileOutOfSync ) {
-            window.pendingProjectFileDialog = ProjectFileChanged.None
-        }
-        if (
-            window.pendingProjectFileDialog === ProjectFileChanged.None ||
-            projectFileChanged.visible ||
-            !window.active ||
-            Properties.outputLocked ||
-            otherWindowOpen()
-        ) {
-            return
-        }
-        projectFileChanged.mode = window.pendingProjectFileDialog
-        window.pendingProjectFileDialog = ProjectFileChanged.None
-        projectFileChanged.show()
-    }
-
-    function requestProjectFileDialog( mode ) {
-        // mode: ProjectFileChanged.Changed or ProjectFileChanged.Removed. Not
-        // asked again for the same open project file after Cancel.
-        if (
-            projectFileChanged.isCancelledFor(
-                mode,
-                Properties.projectFilePath
-            )
-        ) {
-            return
-        }
-        window.pendingProjectFileDialog = mode
-        showProjectFileDialog()
-    }
-
-    function resetProjectFileDialogs() {
-        // Another project file, or a project was opened
-        window.pendingProjectFileDialog = ProjectFileChanged.None
-        projectFileChanged.resetCancelled()
     }
 
     // The optional function afterSave (e.g. closing the window or opening a
@@ -289,40 +239,39 @@ ApplicationWindow {
     onActiveChanged: {
         if ( window.active ) {
             // Also notices changes the file system didn't report (e.g. on
-            // network drives), and shows a postponed dialog
+            // network drives). A postponed dialog is shown by
+            // projectFileMonitor.
             calculation.checkProjectFile()
-            showProjectFileDialog()
         }
+    }
+
+    ProjectFileMonitor {
+        id: projectFileMonitor
+
+        dialog: projectFileChanged
+        windowActive: window.active
+        outputLocked: Properties.outputLocked
+        otherWindowOpen: window.otherWindowOpen
+        outOfSync: calculation.projectFileOutOfSync
+        projectFilePath: Properties.projectFilePath
     }
 
     Connections {
-        // Project file monitor
+        // Project file changes outside of Sigma
         target: calculation
 
         function onProjectFileModified() {
-            window.requestProjectFileDialog( ProjectFileChanged.Changed )
+            projectFileMonitor.request( ProjectFileChanged.Changed )
         }
         function onProjectFileRemoved() {
-            window.requestProjectFileDialog( ProjectFileChanged.Removed )
+            projectFileMonitor.request( ProjectFileChanged.Removed )
         }
         function onProjectFilePathChanged() {
-            window.resetProjectFileDialogs()
+            projectFileMonitor.reset()
         }
         function onProjectLoaded() {
-            window.resetProjectFileDialogs()
+            projectFileMonitor.reset()
         }
-        function onOutputLockedChanged() {
-            window.showProjectFileDialog()
-        }
-    }
-
-    Timer {
-        // Retries a postponed project file dialog (e.g. after another window
-        // or dialog has been closed)
-        interval: 500
-        repeat: true
-        running: window.pendingProjectFileDialog !== ProjectFileChanged.None
-        onTriggered: { window.showProjectFileDialog() }
     }
 
     Settings {
@@ -464,8 +413,10 @@ ApplicationWindow {
                 SigmaMenuBarMenuItem {
                     text: "Save"
                     shortcut: StandardKey.Save
-                    enabled: !Properties.outputLocked &&
-                             Properties.unsavedChanges
+                    enabled: MenuState.canSave(
+                                 Properties.outputLocked,
+                                 Properties.unsavedChanges
+                             )
                     onTriggered: {
                         Properties.filePathNotEmpty ? saveProject() :
                                                       saveProjectAs()
@@ -578,8 +529,10 @@ ApplicationWindow {
                                    ""
                           )
                           + "..."
-                    enabled: !Properties.outputLocked &&
-                             Properties.inputParamAvailable
+                    enabled: MenuState.canEditParameter(
+                                 Properties.outputLocked,
+                                 Properties.inputParamAvailable
+                             )
                     onTriggered:  { openInputParam( true ) }
                 }
 
@@ -591,8 +544,10 @@ ApplicationWindow {
                                   ""
                           ) +
                           "..."
-                    enabled: !Properties.outputLocked &&
-                             Properties.inputParamAvailable
+                    enabled: MenuState.canEditParameter(
+                                 Properties.outputLocked,
+                                 Properties.inputParamAvailable
+                             )
                     onTriggered: { deleteInputParam() }
                 }
 
@@ -627,8 +582,10 @@ ApplicationWindow {
                                   ""
                           ) +
                           "..."
-                    enabled: !Properties.outputLocked &&
-                             Properties.outputParamAvailable
+                    enabled: MenuState.canEditParameter(
+                                 Properties.outputLocked,
+                                 Properties.outputParamAvailable
+                             )
                     onTriggered: { openOutputParam( true ) }
                 }
 
@@ -640,8 +597,10 @@ ApplicationWindow {
                                   ""
                           )
                           + "..."
-                    enabled: !Properties.outputLocked &&
-                             Properties.outputParamAvailable
+                    enabled: MenuState.canEditParameter(
+                                 Properties.outputLocked,
+                                 Properties.outputParamAvailable
+                             )
                     onTriggered: { deleteOutputParam() }
                 }
             }
@@ -653,20 +612,29 @@ ApplicationWindow {
                 SigmaMenuBarMenuItem {
                     text: "Start"
                     shortcut: "Ctrl+R"
-                    enabled: calculation.outputValid && !Properties.outputLocked
+                    enabled: MenuState.canStartMonteCarlo(
+                        calculation.outputValid,
+                        Properties.outputLocked
+                    )
                     onTriggered: calculation.runMonteCarlo()
                 }
 
                 SigmaMenuBarMenuItem {
                     text: "Start and export samples..."
-                    enabled: calculation.outputValid && !Properties.outputLocked
+                    enabled: MenuState.canStartMonteCarlo(
+                        calculation.outputValid,
+                        Properties.outputLocked
+                    )
                     onTriggered: samplesDialog.open()
                 }
 
                 SigmaMenuBarMenuItem {
                     text: "Stop"
                     shortcut: "Ctrl+T"
-                    enabled: calculation.outputValid && Properties.outputLocked
+                    enabled: MenuState.canStopMonteCarlo(
+                        calculation.outputValid,
+                        Properties.outputLocked
+                    )
                     onTriggered: calculation.stopMonteCarlo()
                 }
             }
