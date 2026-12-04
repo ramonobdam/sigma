@@ -52,4 +52,33 @@ TestCase {
         verify( !dialog.visible )
         tryVerify( () => !dialog.closing )
     }
+
+    Component {
+        id: windowComponent
+
+        AboutWindow {
+            transientParent: parentWindow
+            persistentPosition: false   // don't use the real settings
+        }
+    }
+
+    // The geometry of a window (and bindings to it, like 'position' of
+    // BaseWindow) only follows changes once the window is shown: on some
+    // platforms a hidden window doesn't notify geometry changes. Show the
+    // window first, then change its geometry and wait until the bindings have
+    // followed.
+    function test_window_position() {
+        const w = createTemporaryObject( windowComponent, testCase )
+        w.show()
+        tryVerify( () => w.visible )
+
+        const s = Qt.application.screens[ 0 ]
+        w.x = s.virtualX + 20
+        w.y = s.virtualY + 30
+        tryVerify( () => w.position[ 0 ] === s.virtualX + 20 &&
+                         w.position[ 1 ] === s.virtualY + 30 )
+
+        w.close()
+        tryVerify( () => !w.visible )
+    }
 }
