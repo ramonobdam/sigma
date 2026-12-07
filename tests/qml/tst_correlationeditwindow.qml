@@ -16,6 +16,13 @@ TestCase {
     name: "CorrelationEditWindow"
     when: windowShown
 
+    // The helpers shared by the test files
+    TestHelpers {
+        id: helpers
+
+        test: testCase
+    }
+
     // The transient parent of the window (like the correlations window in the
     // application)
     ParentWindow {
@@ -70,35 +77,6 @@ TestCase {
         return w
     }
 
-    function openWindow( w, edit ) {
-        w.open( edit )
-        tryVerify( () => w.visible && w.active && w.activeFocusItem !== null )
-    }
-
-    function item( w, objectName ) {
-        const i = findChild( w, objectName )
-        verify( i, objectName )
-        return i
-    }
-
-    function replaceText( target, text ) {
-        // Replace the text of a text input like a user: click it, remove the
-        // text and type the new text. Backspace and Delete remove the text on
-        // both sides of the cursor, wherever the click put it (no End: on
-        // macOS it doesn't move the cursor to the end of the line).
-        mouseClick( target )
-        tryVerify( () => target.activeFocus )
-        const length = target.text.length
-        for ( let i = 0; i < length; ++i ) {
-            keyClick( Qt.Key_Backspace )
-            keyClick( Qt.Key_Delete )
-        }
-        for ( let c of text ) {
-            keyClick( c )
-        }
-        compare( target.text, text )
-    }
-
     function savedCorrelation( row ) {
         const model = calculation.correlationItemModel()
         calculation.correlationSelectionModel().setCurrentIndex(
@@ -125,14 +103,14 @@ TestCase {
 
     function test_coefficient( data ) {
         const w = createWindow()
-        openWindow( w, false )
+        helpers.openWindow( w, false )
         compare( w.paramA, "A1" )
         compare( w.paramB, "A2" )
-        const coefField = item( w, "coefField" )
-        replaceText( coefField, data.text )
+        const coefField = helpers.item( w, "coefField" )
+        helpers.replaceText( coefField, data.text )
         verify( coefField.acceptableInput )
         verify( w.allAcceptableInputs )
-        mouseClick( item( w, "saveButton" ) )
+        mouseClick( helpers.item( w, "saveButton" ) )
         tryVerify( () => !w.visible )
         compare( calculation.correlationItemModel().rowCount(), 1 )
         const correlation = savedCorrelation( 0 )
@@ -146,21 +124,21 @@ TestCase {
     function test_chooseParameter_unacceptableCoefficient() {
         failOnWarning( /Error/ )
         const w = createWindow()
-        openWindow( w, false )
-        const coefField = item( w, "coefField" )
-        replaceText( coefField, "1e" )
+        helpers.openWindow( w, false )
+        const coefField = helpers.item( w, "coefField" )
+        helpers.replaceText( coefField, "1e" )
         verify( !coefField.acceptableInput )
         verify( !w.allAcceptableInputs )
 
         // Choose the third input parameter as parameter B
-        const paramBCombo = item( w, "paramBCombo" )
+        const paramBCombo = helpers.item( w, "paramBCombo" )
         paramBCombo.forceActiveFocus()
         tryVerify( () => paramBCombo.activeFocus )
         keyClick( Qt.Key_Down )
         compare( w.paramB, "A3" )
 
         // The correlation still can't be saved
-        mouseClick( item( w, "saveButton" ) )
+        mouseClick( helpers.item( w, "saveButton" ) )
         verify( w.visible )
         compare( calculation.correlationItemModel().rowCount(), 0 )
     }

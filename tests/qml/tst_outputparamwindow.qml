@@ -24,6 +24,13 @@ TestCase {
     name: "OutputParamWindow"
     when: windowShown
 
+    // The helpers shared by the test files
+    TestHelpers {
+        id: helpers
+
+        test: testCase
+    }
+
     // The transient parent of the window (like the main window in the
     // application) with a stand-in for the output parameter table of the main
     // window, using the real model and selection model of the calculation
@@ -119,44 +126,9 @@ TestCase {
         return w
     }
 
-    function openWindow( w, edit ) {
-        if ( edit === undefined ) {
-            w.open()
-        }
-        else {
-            w.open( edit )
-        }
-        tryVerify( () => w.visible && w.active && w.activeFocusItem !== null )
-    }
-
-    function closeWindow( w ) {
-        w.close()
-        tryVerify( () => !w.visible )
-    }
-
-    function item( w, objectName ) {
-        const i = findChild( w, objectName )
-        verify( i, objectName )
-        return i
-    }
-
-    function replaceText( target, text, shown = text ) {
-        // Replace the text of a text input like a user: click it, remove the
-        // text and type the new text. Backspace and Delete remove the text on
-        // both sides of the cursor, wherever the click put it (no End: on
-        // macOS it doesn't move the cursor to the end of the line). shown:
-        // the text when the validator rejects some of the typed characters.
-        mouseClick( target )
-        tryVerify( () => target.activeFocus )
-        const length = target.text.length
-        for ( let i = 0; i < length; ++i ) {
-            keyClick( Qt.Key_Backspace )
-            keyClick( Qt.Key_Delete )
-        }
-        for ( let c of text ) {
-            keyClick( c )
-        }
-        compare( target.text, shown )
+    function replaceFormula( w, formula ) {
+        helpers.replaceText( helpers.item( w, "formulaField" ).textField,
+                             formula )
     }
 
     function selectedParameter() {
@@ -169,15 +141,6 @@ TestCase {
         probe.setFormula( formula )
         probe.compile( false )
         return probe.getNominalValueAsString()
-    }
-
-    function units() {
-        const model = calculation.unitsModel()
-        let list = []
-        for ( let i = 0; i < model.rowCount(); ++i ) {
-            list.push( model.data( model.index( i, 0 ) ) )
-        }
-        return list
     }
 
     // ----------------------------------------------------------------- title
@@ -205,7 +168,7 @@ TestCase {
         addOutputParameter( "Y1", "X1*2", "kg", 0.99 )
         select( 0, 0 )
         const w = createWindow( { edit: false } )
-        openWindow( w )
+        helpers.openWindow( w )
         verify( w.edit )
         compare( w.name, "Y1" )
         compare( w.formula, "X1*2" )
@@ -213,11 +176,12 @@ TestCase {
         compare( w.confidence, "99" )
         compare( w.nominal, nominalOf( "X1*2" ) )
         verify( w.valid )
-        verify( item( w, "statusMessage" ).visible )
-        verify( item( w, "nameField" ).valid )   // its own name is valid
+        verify( helpers.item( w, "statusMessage" ).visible )
+        // Its own name is valid
+        verify( helpers.item( w, "nameField" ).valid )
         verify( w.allAcceptableInputs )
-        compare( item( w, "unitCombo" ).currentIndex,
-                 item( w, "unitCombo" ).find( "kg" ) )
+        compare( helpers.item( w, "unitCombo" ).currentIndex,
+                 helpers.item( w, "unitCombo" ).find( "kg" ) )
     }
 
     // onVisibleChanged, !edit true: a new name and an empty formula, the
@@ -227,10 +191,10 @@ TestCase {
         addOutputParameter( "Y1", "X1*2", "kg", 0.99 )
         select( 0, 2 )
         const w = createWindow()
-        openWindow( w, false )
+        helpers.openWindow( w, false )
         verify( !w.edit )
         compare( w.name, "Y2" )
-        verify( item( w, "nameField" ).valid )
+        verify( helpers.item( w, "nameField" ).valid )
         compare( w.formula, "" )
         compare( w.unit, "kg" )
         compare( w.confidence, "99" )
@@ -265,9 +229,9 @@ TestCase {
             tryCompare( outputTable, "currentColumn", -1 )
         }
         const w = createWindow()
-        openWindow( w, data.edit )
+        helpers.openWindow( w, data.edit )
         compare( w.tableView.currentColumn, data.column )
-        const target = item( w, data.item )
+        const target = helpers.item( w, data.item )
         tryVerify( () => target.activeFocus )
     }
 
@@ -278,16 +242,16 @@ TestCase {
     // (the chosen input parameter is kept)
     function test_paramComboIndex() {
         const w = createWindow()
-        const paramCombo = item( w, "paramCombo" )
+        const paramCombo = helpers.item( w, "paramCombo" )
         addInputParameter( "X1" )
         addInputParameter( "X2" )
-        openWindow( w, false )
+        helpers.openWindow( w, false )
         compare( paramCombo.currentIndex, 0 )
         compare( w.insertParam, "X1" )
 
         paramCombo.currentIndex = 1
-        closeWindow( w )
-        openWindow( w, false )
+        helpers.closeWindow( w )
+        helpers.openWindow( w, false )
         compare( paramCombo.currentIndex, 1 )
         compare( w.insertParam, "X2" )
     }
@@ -305,9 +269,9 @@ TestCase {
             addInputParameter( "X1" )
         }
         const w = createWindow()
-        openWindow( w, false )
-        compare( item( w, "paramCombo" ).enabled, data.enabled )
-        compare( item( w, "insertButton" ).enabled, data.enabled )
+        helpers.openWindow( w, false )
+        compare( helpers.item( w, "paramCombo" ).enabled, data.enabled )
+        compare( helpers.item( w, "insertButton" ).enabled, data.enabled )
     }
 
     // The Insert button and Return in the ComboBox (accepted()) insert the
@@ -323,9 +287,9 @@ TestCase {
         addInputParameter( "X1" )
         addInputParameter( "X2" )
         const w = createWindow()
-        openWindow( w, false )
-        replaceText( item( w, "formulaField" ).textField, "2*" )
-        const paramCombo = item( w, "paramCombo" )
+        helpers.openWindow( w, false )
+        replaceFormula( w, "2*" )
+        const paramCombo = helpers.item( w, "paramCombo" )
         paramCombo.currentIndex = 1
         if ( data.returnKey ) {
             paramCombo.forceActiveFocus()
@@ -333,7 +297,7 @@ TestCase {
             keyClick( Qt.Key_Return )
         }
         else {
-            mouseClick( item( w, "insertButton" ) )
+            mouseClick( helpers.item( w, "insertButton" ) )
         }
         compare( w.formula, "2*X2" )
     }
@@ -355,14 +319,14 @@ TestCase {
         addOutputParameter( "Y1", "X1*2" )
         select( 0, 1 )
         const w = createWindow()
-        openWindow( w, true )
+        helpers.openWindow( w, true )
         verify( w.valid )
         const error = w.error
-        replaceText( item( w, "formulaField" ).textField, data.formula )
-        mouseClick( item( w, "evaluateButton" ) )
+        replaceFormula( w, data.formula )
+        mouseClick( helpers.item( w, "evaluateButton" ) )
         compare( w.valid, data.valid )
         verify( w.error.length > 0 )
-        verify( item( w, "statusMessage" ).visible )
+        verify( helpers.item( w, "statusMessage" ).visible )
         compare( w.nominal, nominalOf( data.formula ) )
         if ( !data.valid ) {
             verify( w.error !== error, w.error )
@@ -388,23 +352,24 @@ TestCase {
     function test_allAcceptableInputs( data ) {
         addInputParameter( "X1" )
         const w = createWindow()
-        openWindow( w, false )
+        helpers.openWindow( w, false )
         compare( w.name, "Y1" )
-        replaceText( item( w, "formulaField" ).textField, "X1" )
+        replaceFormula( w, "X1" )
 
         if ( data.field === "nameField" ) {
-            replaceText( item( w, "nameField" ).textField, data.text )
-            verify( !item( w, "nameField" ).valid )
+            helpers.replaceText( helpers.item( w, "nameField" ).textField,
+                                 data.text )
+            verify( !helpers.item( w, "nameField" ).valid )
         }
         else if ( data.field !== "" ) {
-            const field = item( w, data.field )
-            replaceText( field, data.text )
+            const field = helpers.item( w, data.field )
+            helpers.replaceText( field, data.text )
             verify( !field.acceptableInput )
         }
         compare( w.allAcceptableInputs, data.expected )
 
         // saveAndReturn() by the Save button: only saved when acceptable
-        mouseClick( item( w, "saveButton" ) )
+        mouseClick( helpers.item( w, "saveButton" ) )
         if ( data.expected ) {
             tryVerify( () => !w.visible )
             tryCompare( outputTable, "rows", 1 )
@@ -425,19 +390,19 @@ TestCase {
         addOutputParameter( "Y1", "X1" )
         select( 0, 0 )
         const w = createWindow()
-        openWindow( w, false )
-        const nameField = item( w, "nameField" )
-        replaceText( nameField.textField, "Y1" )
+        helpers.openWindow( w, false )
+        const nameField = helpers.item( w, "nameField" )
+        helpers.replaceText( nameField.textField, "Y1" )
         verify( !nameField.valid )
         verify( !w.allAcceptableInputs )
-        replaceText( nameField.textField, "Z1" )
+        helpers.replaceText( nameField.textField, "Z1" )
         verify( nameField.valid )
-        closeWindow( w )
+        helpers.closeWindow( w )
 
-        openWindow( w, true )
-        replaceText( nameField.textField, "Z1" )
+        helpers.openWindow( w, true )
+        helpers.replaceText( nameField.textField, "Z1" )
         verify( nameField.valid )
-        replaceText( nameField.textField, "Y1" )
+        helpers.replaceText( nameField.textField, "Y1" )
         verify( nameField.valid )
     }
 
@@ -465,12 +430,12 @@ TestCase {
     function test_confidence( data ) {
         addInputParameter( "X1" )
         const w = createWindow()
-        openWindow( w, false )
-        replaceText( item( w, "formulaField" ).textField, "X1" )
-        const field = item( w, "confidenceField" )
-        replaceText( field, data.text, data.shown ?? data.text )
+        helpers.openWindow( w, false )
+        replaceFormula( w, "X1" )
+        const field = helpers.item( w, "confidenceField" )
+        helpers.replaceText( field, data.text, data.shown ?? data.text )
         compare( field.acceptableInput, data.acceptable )
-        mouseClick( item( w, "saveButton" ) )
+        mouseClick( helpers.item( w, "saveButton" ) )
         if ( data.acceptable ) {
             tryVerify( () => !w.visible )
             tryCompare( outputTable, "rows", 1 )
@@ -493,9 +458,9 @@ TestCase {
         addOutputParameter( "Y1", "X1*2" )
         select( 0, 3 )
         const w = createWindow()
-        openWindow( w, true )
-        replaceText( item( w, "formulaField" ).textField, "X1*3" )
-        mouseClick( item( w, "saveButton" ) )
+        helpers.openWindow( w, true )
+        replaceFormula( w, "X1*3" )
+        mouseClick( helpers.item( w, "saveButton" ) )
         tryVerify( () => !w.visible )
         compare( outputTable.rows, 1 )
         compare( outputTable.currentRow, 0 )
@@ -510,9 +475,9 @@ TestCase {
         addOutputParameter( "Y1", "X1*2" )
         select( 0, 3 )
         const w = createWindow()
-        openWindow( w, false )
-        replaceText( item( w, "formulaField" ).textField, "X1*5" )
-        mouseClick( item( w, "saveButton" ) )
+        helpers.openWindow( w, false )
+        replaceFormula( w, "X1*5" )
+        mouseClick( helpers.item( w, "saveButton" ) )
         tryVerify( () => !w.visible )
         tryCompare( outputTable, "rows", 2 )
         compare( outputTable.currentColumn, 3 )
@@ -537,7 +502,7 @@ TestCase {
         addOutputParameter( "Y1", "X1" )
         select( 0, data.column )   // setActiveFocus(): focus on the field
         const w = createWindow()
-        openWindow( w, true )
+        helpers.openWindow( w, true )
         select( 0, data.column === 0 ? 1 : 0 )
         keyClick( Qt.Key_Return )
         tryVerify( () => !w.visible )
@@ -551,13 +516,13 @@ TestCase {
         addOutputParameter( "Y1", "X1*2" )
         select( 0, 1 )
         const w = createWindow()
-        openWindow( w, true )
-        replaceText( item( w, "formulaField" ).textField, "X1*9" )
-        mouseClick( item( w, "cancelButton" ) )
+        helpers.openWindow( w, true )
+        replaceFormula( w, "X1*9" )
+        mouseClick( helpers.item( w, "cancelButton" ) )
         tryVerify( () => !w.visible )
 
-        openWindow( w, true )
-        replaceText( item( w, "formulaField" ).textField, "X1*9" )
+        helpers.openWindow( w, true )
+        replaceFormula( w, "X1*9" )
         keyClick( Qt.Key_Escape )
         tryVerify( () => !w.visible )
         compare( outputTable.rows, 1 )
@@ -567,13 +532,12 @@ TestCase {
     // ----------------------------------------------------------------- units
 
     // Adding or updating a parameter adds its unit to the units, so the unit
-    // is selected in the ComboBox when the parameter is edited again. The
-    // units aren't cleared by newProject(), so each test file uses its own
-    // new units.
+    // is selected in the ComboBox when the parameter is edited again. The unit
+    // gets a name that isn't in the units yet (helpers.newUnit()).
     function test_saveUnit_data() {
         return [
-            { tag: "add_newUnit", edit: false, unit: "cubit" },
-            { tag: "edit_newUnit", edit: true, unit: "span" }
+            { tag: "add_newUnit", edit: false, unit: "parsec" },
+            { tag: "edit_newUnit", edit: true, unit: "lightyear" }
         ]
     }
 
@@ -581,22 +545,23 @@ TestCase {
         addInputParameter( "X1" )
         addOutputParameter( "Y1", "X1" )
         select( 0, 2 )
-        verify( units().indexOf( data.unit ) === -1 )
+        const unit = helpers.newUnit( data.unit )
+        verify( helpers.units().indexOf( unit ) === -1 )
         const w = createWindow()
-        openWindow( w, data.edit )
-        const unitCombo = item( w, "unitCombo" )
-        replaceText( unitCombo.comboBox.contentItem, data.unit )
-        mouseClick( item( w, "saveButton" ) )
+        helpers.openWindow( w, data.edit )
+        const unitCombo = helpers.item( w, "unitCombo" )
+        helpers.replaceText( unitCombo.comboBox.contentItem, unit )
+        mouseClick( helpers.item( w, "saveButton" ) )
         tryVerify( () => !w.visible )
         const row = data.edit ? 0 : 1
         tryCompare( outputTable, "rows", row + 1 )
         select( row, 2 )
-        compare( selectedParameter().getUnit(), data.unit )
-        verify( units().indexOf( data.unit ) !== -1 )
+        compare( selectedParameter().getUnit(), unit )
+        verify( helpers.units().indexOf( unit ) !== -1 )
 
-        openWindow( w, true )
-        compare( w.unit, data.unit )
-        compare( unitCombo.currentIndex, unitCombo.find( data.unit ) )
+        helpers.openWindow( w, true )
+        compare( w.unit, unit )
+        compare( unitCombo.currentIndex, unitCombo.find( unit ) )
     }
 
     // ------------------------------------------------------------------ bugs
@@ -606,7 +571,7 @@ TestCase {
     function test_subTextLocale() {
         failOnWarning( /locale is not defined/ )
         const w = createWindow()
-        compare( item( w, "confidenceLabel" ).subText,
+        compare( helpers.item( w, "confidenceLabel" ).subText,
                  "Required coverage probability of the expanded uncertainty " +
                  "(0.0% to 99.9%)" )
     }
@@ -619,17 +584,17 @@ TestCase {
         addInputParameter( "X1" )
         compare( outputTable.rows, 0 )   // nothing selected
         const w = createWindow()
-        openWindow( w, false )
+        helpers.openWindow( w, false )
         compare( w.confidence, "95" )
-        replaceText( item( w, "confidenceField" ), "" )
-        replaceText( item( w, "formulaField" ).textField, "1" )
-        mouseClick( item( w, "evaluateButton" ) )
+        helpers.replaceText( helpers.item( w, "confidenceField" ), "" )
+        replaceFormula( w, "1" )
+        mouseClick( helpers.item( w, "evaluateButton" ) )
         verify( w.valid )
         compare( w.nominal, nominalOf( "1" ) )
-        mouseClick( item( w, "cancelButton" ) )
+        mouseClick( helpers.item( w, "cancelButton" ) )
         tryVerify( () => !w.visible )
 
-        openWindow( w, false )
+        helpers.openWindow( w, false )
         expectFailContinue( "", "Evaluate sets the confidence to NaN" )
         compare( w.confidence, "95" )
     }

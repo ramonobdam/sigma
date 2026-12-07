@@ -124,6 +124,7 @@ sigma_add_test( tst_projectfilemonitor )
 add_executable( tst_qml
     qml/tst_qml.cpp
     qml/ParentWindow.qml
+    qml/TestHelpers.qml
     qml/tst_correlationeditwindow.qml
     qml/tst_inputparamwindow.qml
     qml/tst_outputparamwindow.qml

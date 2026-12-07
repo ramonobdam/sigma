@@ -20,6 +20,13 @@ TestCase {
     name: "InputParamWindow"
     when: windowShown
 
+    // The helpers shared by the test files
+    TestHelpers {
+        id: helpers
+
+        test: testCase
+    }
+
     // The transient parent of the window (like the main window in the
     // application) with a stand-in for the input parameter table of the main
     // window, using the real model and selection model of the calculation
@@ -141,49 +148,10 @@ TestCase {
         return w
     }
 
-    function openWindow( w, edit ) {
-        if ( edit === undefined ) {
-            w.open()
-        }
-        else {
-            w.open( edit )
-        }
-        tryVerify( () => w.visible && w.active && w.activeFocusItem !== null )
-    }
-
-    function closeWindow( w ) {
-        w.close()
-        tryVerify( () => !w.visible )
-    }
-
-    function item( w, objectName ) {
-        const i = findChild( w, objectName )
-        verify( i, objectName )
-        return i
-    }
-
-    function replaceText( target, text ) {
-        // Replace the text of a text input like a user: click it, remove the
-        // text and type the new text. Backspace and Delete remove the text on
-        // both sides of the cursor, wherever the click put it (no End: on
-        // macOS it doesn't move the cursor to the end of the line).
-        mouseClick( target )
-        tryVerify( () => target.activeFocus )
-        const length = target.text.length
-        for ( let i = 0; i < length; ++i ) {
-            keyClick( Qt.Key_Backspace )
-            keyClick( Qt.Key_Delete )
-        }
-        for ( let c of text ) {
-            keyClick( c )
-        }
-        compare( target.text, text )
-    }
-
     function chooseDistribution( w, distribution ) {
         // Choose the distribution in the ComboBox like a user: give it the
         // focus and step to the distribution with the arrow keys
-        const combo = item( w, "distributionCombo" )
+        const combo = helpers.item( w, "distributionCombo" )
         const index = combo.find( distribution )
         verify( index !== -1, distribution )
         combo.forceActiveFocus()
@@ -200,15 +168,6 @@ TestCase {
     function selectedParameter() {
         probe.setToSelected()
         return probe
-    }
-
-    function units() {
-        const model = calculation.unitsModel()
-        let list = []
-        for ( let i = 0; i < model.rowCount(); ++i ) {
-            list.push( model.data( model.index( i, 0 ) ) )
-        }
-        return list
     }
 
     function comparePosition( w, x, y ) {
@@ -323,7 +282,7 @@ TestCase {
         const s = Qt.application.screens[ 0 ]
         mockSettings.store[ key ] = [ s.virtualX + 20, s.virtualY + 30 ]
         const w = createWindow()
-        openWindow( w )
+        helpers.openWindow( w )
         verify( mockSettings.valueCalls > 0 )
         comparePosition( w, s.virtualX + 20, s.virtualY + 30 )
     }
@@ -333,7 +292,7 @@ TestCase {
     function test_restorePosition_offScreen() {
         mockSettings.store[ key ] = offScreenPosition()
         const w = createWindow()
-        openWindow( w )
+        helpers.openWindow( w )
         verify( mockSettings.valueCalls > 0 )
         const center = primaryCenteredPosition( w )
         comparePosition( w, center[ 0 ], center[ 1 ] )
@@ -359,7 +318,7 @@ TestCase {
         mockSettings.store[ key ] = [ s.virtualX + 20, s.virtualY + 30 ]
         mockSettings.store[ "" ] = [ s.virtualX + 20, s.virtualY + 30 ]
         const w = createWindow( data.properties )
-        openWindow( w )
+        helpers.openWindow( w )
         // Not moved by restorePosition(): still at the default position of
         // the binding (centered on the transient parent, the y coordinate
         // isn't compared since it depends on the platform's handling of the
@@ -367,7 +326,7 @@ TestCase {
         tryVerify( () => Math.abs( w.x - parentCenteredPosition( w )[ 0 ] ) <=
                          1 )
         verify( w.x !== s.virtualX + 20 )
-        closeWindow( w )
+        helpers.closeWindow( w )
         compare( mockSettings.valueCalls, 0 )
         compare( mockSettings.setValueCalls, 0 )
     }
@@ -377,19 +336,19 @@ TestCase {
     function test_storePosition() {
         const s = Qt.application.screens[ 0 ]
         const w = createWindow()
-        openWindow( w )
+        helpers.openWindow( w )
         compare( mockSettings.setValueCalls, 0 )
         w.x = s.virtualX + 40
         w.y = s.virtualY + 50
         comparePosition( w, s.virtualX + 40, s.virtualY + 50 )
-        closeWindow( w )
+        helpers.closeWindow( w )
         compare( mockSettings.setValueCalls, 1 )
         compare( mockSettings.store[ key ][ 0 ], s.virtualX + 40 )
         compare( mockSettings.store[ key ][ 1 ], s.virtualY + 50 )
 
         // Restored by the next window
         const w2 = createWindow()
-        openWindow( w2 )
+        helpers.openWindow( w2 )
         comparePosition( w2, s.virtualX + 40, s.virtualY + 50 )
     }
 
@@ -401,7 +360,7 @@ TestCase {
         addParameter( "A1", "m", 2.5, 0.25, "triangular", false, 7 )
         select( 0, 0 )
         const w = createWindow( { edit: false } )
-        openWindow( w )
+        helpers.openWindow( w )
         verify( w.edit )
         compare( w.windowTitle, "Edit input parameter" )
         compare( w.name, "A1" )
@@ -412,12 +371,14 @@ TestCase {
         verify( !w.dofInfinite )
         compare( w.dof, 7 )
         verify( !w.noneDistribution )
-        verify( item( w, "nameField" ).valid )   // its own name is valid
+        // Its own name is valid
+        verify( helpers.item( w, "nameField" ).valid )
         verify( w.allAcceptableInputs )
         // The ComboBoxes show the current unit/distribution
-        compare( item( w, "unitCombo" ).currentIndex,
-                 item( w, "unitCombo" ).find( "m" ) )
-        compare( item( w, "distributionCombo" ).displayText, "triangular" )
+        compare( helpers.item( w, "unitCombo" ).currentIndex,
+                 helpers.item( w, "unitCombo" ).find( "m" ) )
+        compare( helpers.item( w, "distributionCombo" ).displayText,
+                 "triangular" )
     }
 
     // open( false ): a new name, the other fields are set to the selected
@@ -426,11 +387,11 @@ TestCase {
         addParameter( "X1", "kg", 3, 0.5, "arcsine", true, 1 )
         select( 0, 2 )
         const w = createWindow()
-        openWindow( w, false )
+        helpers.openWindow( w, false )
         verify( !w.edit )
         compare( w.windowTitle, "Add new input parameter" )
         compare( w.name, "X2" )
-        verify( item( w, "nameField" ).valid )
+        verify( helpers.item( w, "nameField" ).valid )
         compare( w.unit, "kg" )
         compare( w.distribution, "arcsine" )
         verify( w.dofInfinite )
@@ -442,12 +403,12 @@ TestCase {
         addParameter( "A1" )
         select( 0, 0 )
         const w = createWindow()
-        openWindow( w, true )
-        replaceText( item( w, "nominalField" ), "42" )
-        closeWindow( w )
+        helpers.openWindow( w, true )
+        helpers.replaceText( helpers.item( w, "nominalField" ), "42" )
+        helpers.closeWindow( w )
         compare( w.nominal, "42" )
         compare( w.name, "A1" )
-        openWindow( w, true )
+        helpers.openWindow( w, true )
         compare( w.nominal, "2" )
     }
 
@@ -482,9 +443,9 @@ TestCase {
             tryCompare( inputTable, "currentColumn", -1 )
         }
         const w = createWindow()
-        openWindow( w, data.edit )
+        helpers.openWindow( w, data.edit )
         compare( w.tableView.currentColumn, data.column )
-        const target = item( w, data.item )
+        const target = helpers.item( w, data.item )
         tryVerify( () => target.activeFocus )
     }
 
@@ -514,10 +475,10 @@ TestCase {
 
     function test_allAcceptableInputs( data ) {
         const w = createWindow()
-        openWindow( w, false )
+        helpers.openWindow( w, false )
         compare( w.name, "X1" )
-        const checkBox = item( w, "dofCheckBox" )
-        const stepper = item( w, "dofStepper" )
+        const checkBox = helpers.item( w, "dofCheckBox" )
+        const stepper = helpers.item( w, "dofStepper" )
 
         // Specified (finite) degrees of freedom
         mouseClick( checkBox )
@@ -525,12 +486,13 @@ TestCase {
         verify( stepper.visible )
 
         if ( data.field === "nameField" ) {
-            replaceText( item( w, "nameField" ).textField, data.text )
-            verify( !item( w, "nameField" ).valid )
+            helpers.replaceText( helpers.item( w, "nameField" ).textField,
+                                 data.text )
+            verify( !helpers.item( w, "nameField" ).valid )
         }
         else if ( data.field !== "" ) {
-            const field = item( w, data.field )
-            replaceText( field, data.text )
+            const field = helpers.item( w, data.field )
+            helpers.replaceText( field, data.text )
             verify( !field.acceptableInput )
         }
         if ( data.infinite ) {
@@ -541,7 +503,7 @@ TestCase {
         compare( w.allAcceptableInputs, data.expected )
 
         // saveAndReturn() by the Save button: only saved when acceptable
-        mouseClick( item( w, "saveButton" ) )
+        mouseClick( helpers.item( w, "saveButton" ) )
         if ( data.expected ) {
             tryVerify( () => !w.visible )
             tryCompare( inputTable, "rows", 1 )
@@ -562,19 +524,19 @@ TestCase {
         addParameter( "A1" )
         select( 0, 0 )
         const w = createWindow()
-        openWindow( w, false )
-        const nameField = item( w, "nameField" )
-        replaceText( nameField.textField, "A1" )
+        helpers.openWindow( w, false )
+        const nameField = helpers.item( w, "nameField" )
+        helpers.replaceText( nameField.textField, "A1" )
         verify( !nameField.valid )
         verify( !w.allAcceptableInputs )
-        replaceText( nameField.textField, "B1" )
+        helpers.replaceText( nameField.textField, "B1" )
         verify( nameField.valid )
-        closeWindow( w )
+        helpers.closeWindow( w )
 
-        openWindow( w, true )
-        replaceText( nameField.textField, "B1" )
+        helpers.openWindow( w, true )
+        helpers.replaceText( nameField.textField, "B1" )
         verify( nameField.valid )
-        replaceText( nameField.textField, "A1" )
+        helpers.replaceText( nameField.textField, "A1" )
         verify( nameField.valid )
     }
 
@@ -591,18 +553,18 @@ TestCase {
 
     function test_noneDistribution( data ) {
         const w = createWindow()
-        openWindow( w, false )
-        const stdField = item( w, "stdUncertaintyField" )
-        replaceText( stdField, "0.75" )
+        helpers.openWindow( w, false )
+        const stdField = helpers.item( w, "stdUncertaintyField" )
+        helpers.replaceText( stdField, "0.75" )
         chooseDistribution( w, data.distribution )
-        compare( item( w, "distributionCombo" ).displayText,
+        compare( helpers.item( w, "distributionCombo" ).displayText,
                  data.distribution )
         compare( w.noneDistribution, data.none )
         compare( stdField.enabled, !data.none )
         compare( stdField.validator === null, data.none )
         verify( w.allAcceptableInputs )
 
-        mouseClick( item( w, "saveButton" ) )
+        mouseClick( helpers.item( w, "saveButton" ) )
         tryVerify( () => !w.visible )
         tryCompare( inputTable, "rows", 1 )
         select( 0, 0 )
@@ -616,9 +578,9 @@ TestCase {
     // uncertainty doesn't block saving
     function test_noneDistribution_disablesValidator() {
         const w = createWindow()
-        openWindow( w, false )
-        const stdField = item( w, "stdUncertaintyField" )
-        replaceText( stdField, "1e" )
+        helpers.openWindow( w, false )
+        const stdField = helpers.item( w, "stdUncertaintyField" )
+        helpers.replaceText( stdField, "1e" )
         verify( !stdField.acceptableInput )
         verify( !w.allAcceptableInputs )
         chooseDistribution( w, "none" )
@@ -632,15 +594,15 @@ TestCase {
     // of freedom, its value is saved
     function test_dofStepperVisible() {
         const w = createWindow()
-        openWindow( w, false )
-        const stepper = item( w, "dofStepper" )
+        helpers.openWindow( w, false )
+        const stepper = helpers.item( w, "dofStepper" )
         verify( w.dofInfinite )
         verify( !stepper.visible )
-        mouseClick( item( w, "dofCheckBox" ) )
+        mouseClick( helpers.item( w, "dofCheckBox" ) )
         verify( !w.dofInfinite )
         verify( stepper.visible )
-        replaceText( stepper, "12" )
-        mouseClick( item( w, "saveButton" ) )
+        helpers.replaceText( stepper, "12" )
+        mouseClick( helpers.item( w, "saveButton" ) )
         tryVerify( () => !w.visible )
         tryCompare( inputTable, "rows", 1 )
         select( 0, 0 )
@@ -662,12 +624,12 @@ TestCase {
 
     function test_stdUncertaintyToolTip( data ) {
         const w = createWindow()
-        openWindow( w, false )
-        const stdField = item( w, "stdUncertaintyField" )
-        const toolTip = item( w, "stdUncertaintyToolTip" )
+        helpers.openWindow( w, false )
+        const stdField = helpers.item( w, "stdUncertaintyField" )
+        const toolTip = helpers.item( w, "stdUncertaintyToolTip" )
         compare( toolTip.text, Properties.tipNoDistribution )
         chooseDistribution( w, data.none ? "none" : "normal" )
-        mouseMove( data.hovered ? stdField : item( w, "nominalField" ) )
+        mouseMove( data.hovered ? stdField : helpers.item( w, "nominalField" ) )
         tryCompare( stdField, "hovered", data.hovered )
         if ( data.visible ) {
             tryVerify( () => toolTip.visible )
@@ -687,11 +649,11 @@ TestCase {
         addParameter( "A2" )
         select( 1, 3 )
         const w = createWindow()
-        openWindow( w, true )
-        replaceText( item( w, "nameField" ).textField, "B2" )
-        replaceText( item( w, "nominalField" ), "3.5" )
-        replaceText( item( w, "stdUncertaintyField" ), "0.125" )
-        mouseClick( item( w, "saveButton" ) )
+        helpers.openWindow( w, true )
+        helpers.replaceText( helpers.item( w, "nameField" ).textField, "B2" )
+        helpers.replaceText( helpers.item( w, "nominalField" ), "3.5" )
+        helpers.replaceText( helpers.item( w, "stdUncertaintyField" ), "0.125" )
+        mouseClick( helpers.item( w, "saveButton" ) )
         tryVerify( () => !w.visible )
         compare( inputTable.rows, 2 )
         compare( inputTable.currentRow, 1 )
@@ -708,8 +670,8 @@ TestCase {
         addParameter( "A1" )
         select( 0, 3 )
         const w = createWindow()
-        openWindow( w, false )
-        replaceText( item( w, "nominalField" ), "-7" )
+        helpers.openWindow( w, false )
+        helpers.replaceText( helpers.item( w, "nominalField" ), "-7" )
         w.saveAndReturn( 2 )
         tryVerify( () => !w.visible )
         tryCompare( inputTable, "rows", 2 )
@@ -736,7 +698,7 @@ TestCase {
         addParameter( "A1" )
         select( 0, data.column )   // setActiveFocus(): focus on the field
         const w = createWindow()
-        openWindow( w, true )
+        helpers.openWindow( w, true )
         select( 0, 5 )
         keyClick( Qt.Key_Return )
         tryVerify( () => !w.visible )
@@ -749,15 +711,15 @@ TestCase {
         addParameter( "A1" )
         select( 0, 4 )
         const w = createWindow()
-        openWindow( w, true )
+        helpers.openWindow( w, true )
         w.returnFocus()   // default column 0
         compare( inputTable.currentColumn, 0 )
         w.returnFocus( 3 )
         compare( inputTable.currentColumn, 3 )
         compare( inputTable.currentRow, 0 )
-        closeWindow( w )
+        helpers.closeWindow( w )
 
-        openWindow( w, false )
+        helpers.openWindow( w, false )
         w.returnFocus( 1 )
         compare( inputTable.currentColumn, 3 )
     }
@@ -767,13 +729,13 @@ TestCase {
         addParameter( "A1" )
         select( 0, 2 )
         const w = createWindow()
-        openWindow( w, true )
-        replaceText( item( w, "nominalField" ), "9" )
-        mouseClick( item( w, "cancelButton" ) )
+        helpers.openWindow( w, true )
+        helpers.replaceText( helpers.item( w, "nominalField" ), "9" )
+        mouseClick( helpers.item( w, "cancelButton" ) )
         tryVerify( () => !w.visible )
 
-        openWindow( w, true )
-        replaceText( item( w, "nominalField" ), "9" )
+        helpers.openWindow( w, true )
+        helpers.replaceText( helpers.item( w, "nominalField" ), "9" )
         keyClick( Qt.Key_Escape )
         tryVerify( () => !w.visible )
         compare( inputTable.rows, 1 )
@@ -784,7 +746,8 @@ TestCase {
 
     // Adding or updating a parameter adds its unit to the units (if it isn't
     // in them yet, UncertaintyCalculation), so the unit is selected in the
-    // ComboBox when the parameter is edited again
+    // ComboBox when the parameter is edited again. A new unit gets a name
+    // that isn't in the units yet (helpers.newUnit()).
     function test_saveUnit_data() {
         return [
             { tag: "add_newUnit", edit: false, unit: "parsec", added: true },
@@ -797,24 +760,25 @@ TestCase {
     function test_saveUnit( data ) {
         addParameter( "A1" )
         select( 0, 1 )
-        const count = units().length
-        compare( units().indexOf( data.unit ) === -1, data.added )
+        const unit = data.added ? helpers.newUnit( data.unit ) : data.unit
+        const count = helpers.units().length
+        compare( helpers.units().indexOf( unit ) === -1, data.added )
         const w = createWindow()
-        openWindow( w, data.edit )
-        const unitCombo = item( w, "unitCombo" )
-        replaceText( unitCombo.comboBox.contentItem, data.unit )
-        mouseClick( item( w, "saveButton" ) )
+        helpers.openWindow( w, data.edit )
+        const unitCombo = helpers.item( w, "unitCombo" )
+        helpers.replaceText( unitCombo.comboBox.contentItem, unit )
+        mouseClick( helpers.item( w, "saveButton" ) )
         tryVerify( () => !w.visible )
         const row = data.edit ? 0 : 1
         tryCompare( inputTable, "rows", row + 1 )
         select( row, 1 )
-        compare( selectedParameter().getUnit(), data.unit )
-        compare( units().length, data.added ? count + 1 : count )
-        verify( units().indexOf( data.unit ) !== -1 )
+        compare( selectedParameter().getUnit(), unit )
+        compare( helpers.units().length, data.added ? count + 1 : count )
+        verify( helpers.units().indexOf( unit ) !== -1 )
 
-        openWindow( w, true )
-        compare( w.unit, data.unit )
-        compare( unitCombo.currentIndex, unitCombo.find( data.unit ) )
+        helpers.openWindow( w, true )
+        compare( w.unit, unit )
+        compare( unitCombo.currentIndex, unitCombo.find( unit ) )
         verify( unitCombo.currentIndex !== -1 )
     }
 
@@ -827,8 +791,8 @@ TestCase {
     function test_subTextLocale() {
         failOnWarning( /locale is not defined/ )
         const w = createWindow()
-        const stdLabel = item( w, "stdUncertaintyLabel" )
-        const dofLabel = item( w, "dofLabel" )
+        const stdLabel = helpers.item( w, "stdUncertaintyLabel" )
+        const dofLabel = helpers.item( w, "dofLabel" )
         compare( stdLabel.subText,
                  "Estimated standard deviation of the input parameter (≥0)" )
         compare( dofLabel.subText,
@@ -843,15 +807,15 @@ TestCase {
     // converted the text like Number(), so NaN was saved
     function test_groupSeparator() {
         const w = createWindow()
-        openWindow( w, false )
-        const nominalField = item( w, "nominalField" )
-        const stdField = item( w, "stdUncertaintyField" )
-        replaceText( nominalField, "1,000" )
-        replaceText( stdField, "1,000" )
+        helpers.openWindow( w, false )
+        const nominalField = helpers.item( w, "nominalField" )
+        const stdField = helpers.item( w, "stdUncertaintyField" )
+        helpers.replaceText( nominalField, "1,000" )
+        helpers.replaceText( stdField, "1,000" )
         verify( nominalField.acceptableInput )
         verify( stdField.acceptableInput )
         verify( w.allAcceptableInputs )
-        mouseClick( item( w, "saveButton" ) )
+        mouseClick( helpers.item( w, "saveButton" ) )
         tryVerify( () => !w.visible )
         tryCompare( inputTable, "rows", 1 )
         select( 0, 0 )
@@ -868,9 +832,9 @@ TestCase {
         addParameter( "A1", "m", 2, 0.5, "none" )
         select( 0, 3 )
         const w = createWindow()
-        openWindow( w, true )
-        verify( !item( w, "stdUncertaintyField" ).enabled )
-        tryVerify( () => item( w, "distributionCombo" ).activeFocus )
+        helpers.openWindow( w, true )
+        verify( !helpers.item( w, "stdUncertaintyField" ).enabled )
+        tryVerify( () => helpers.item( w, "distributionCombo" ).activeFocus )
         // Escape closes the window synchronously
         keyClick( Qt.Key_Escape )
         verify( !w.visible )
@@ -889,14 +853,14 @@ TestCase {
 
     function test_dofText( data ) {
         const w = createWindow()
-        openWindow( w, false )
-        mouseClick( item( w, "dofCheckBox" ) )
+        helpers.openWindow( w, false )
+        mouseClick( helpers.item( w, "dofCheckBox" ) )
         verify( !w.dofInfinite )
-        const stepper = item( w, "dofStepper" )
-        replaceText( stepper, data.text )
+        const stepper = helpers.item( w, "dofStepper" )
+        helpers.replaceText( stepper, data.text )
         verify( stepper.acceptableInput )
         verify( w.allAcceptableInputs )
-        mouseClick( item( w, "saveButton" ) )
+        mouseClick( helpers.item( w, "saveButton" ) )
         tryVerify( () => !w.visible )
         tryCompare( inputTable, "rows", 1 )
         select( 0, 0 )
@@ -913,17 +877,17 @@ TestCase {
         addParameter( "A1", "m", 2, 0.5, "normal", false, 7 )
         select( 0, 5 )
         const w = createWindow()
-        openWindow( w, true )
-        const stepper = item( w, "dofStepper" )
+        helpers.openWindow( w, true )
+        const stepper = helpers.item( w, "dofStepper" )
         compare( stepper.text, "7" )
-        replaceText( stepper, "0" )
+        helpers.replaceText( stepper, "0" )
         keyClick( Qt.Key_Escape )
         verify( !w.visible )
 
-        openWindow( w, true )
+        helpers.openWindow( w, true )
         compare( stepper.text, "7" )
         compare( w.dof, 7 )
-        mouseClick( item( w, "saveButton" ) )
+        mouseClick( helpers.item( w, "saveButton" ) )
         tryVerify( () => !w.visible )
         select( 0, 0 )
         compare( selectedParameter().getDOF(), 7 )
@@ -934,21 +898,26 @@ TestCase {
     // trimmed unit wasn't in the units, so it was cleared when the parameter
     // was edited.
     function test_untrimmedUnit() {
+        const unit = helpers.newUnit( "furlong" )
         const w = createWindow()
-        openWindow( w, false )
-        replaceText( item( w, "unitCombo" ).comboBox.contentItem, " furlong " )
-        mouseClick( item( w, "saveButton" ) )
+        helpers.openWindow( w, false )
+        helpers.replaceText(
+            helpers.item( w, "unitCombo" ).comboBox.contentItem,
+            " " + unit + " "
+        )
+        mouseClick( helpers.item( w, "saveButton" ) )
         tryVerify( () => !w.visible )
         tryCompare( inputTable, "rows", 1 )
         select( 0, 0 )
-        compare( selectedParameter().getUnit(), "furlong" )
-        verify( units().indexOf( "furlong" ) !== -1, "units without 'furlong'" )
-        verify( units().indexOf( " furlong " ) === -1,
-                "units contain ' furlong '" )
+        compare( selectedParameter().getUnit(), unit )
+        verify( helpers.units().indexOf( unit ) !== -1,
+                "units without the unit" )
+        verify( helpers.units().indexOf( " " + unit + " " ) === -1,
+                "units contain the untrimmed unit" )
 
-        openWindow( w, true )
-        compare( w.unit, "furlong" )
-        const unitCombo = item( w, "unitCombo" )
-        compare( unitCombo.currentIndex, unitCombo.find( "furlong" ) )
+        helpers.openWindow( w, true )
+        compare( w.unit, unit )
+        const unitCombo = helpers.item( w, "unitCombo" )
+        compare( unitCombo.currentIndex, unitCombo.find( unit ) )
     }
 }

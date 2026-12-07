@@ -15,6 +15,13 @@ TestCase {
     name: "SettingsWindow"
     when: windowShown
 
+    // The helpers shared by the test files
+    TestHelpers {
+        id: helpers
+
+        test: testCase
+    }
+
     // The transient parent of the window (like the main window in the
     // application)
     ParentWindow {
@@ -57,35 +64,6 @@ TestCase {
         return w
     }
 
-    function openWindow( w ) {
-        w.show()
-        tryVerify( () => w.visible && w.active && w.activeFocusItem !== null )
-    }
-
-    function item( w, objectName ) {
-        const i = findChild( w, objectName )
-        verify( i, objectName )
-        return i
-    }
-
-    function replaceText( target, text ) {
-        // Replace the text of a text input like a user: click it, remove the
-        // text and type the new text. Backspace and Delete remove the text on
-        // both sides of the cursor, wherever the click put it (no End: on
-        // macOS it doesn't move the cursor to the end of the line).
-        mouseClick( target )
-        tryVerify( () => target.activeFocus )
-        const length = target.text.length
-        for ( let i = 0; i < length; ++i ) {
-            keyClick( Qt.Key_Backspace )
-            keyClick( Qt.Key_Delete )
-        }
-        for ( let c of text ) {
-            keyClick( c )
-        }
-        compare( target.text, text )
-    }
-
     // ------------------------------------------------------------- steppers
 
     // Regression test: text typed in a stepper but not committed before Escape
@@ -95,17 +73,18 @@ TestCase {
     // is hidden.
     function test_stepperTextDiscardedAfterEscape() {
         const w = createWindow()
-        openWindow( w )
-        const field = item( w, "displayPrecisionField" )
+        helpers.openWindow( w )
+        const field = helpers.item( w, "displayPrecisionField" )
         const precision = appSettings.displayPrecision
         const text = field.text
-        replaceText( field, String( appSettings.minDisplayPrecision - 1 ) )
+        helpers.replaceText( field,
+                             String( appSettings.minDisplayPrecision - 1 ) )
         verify( !field.acceptableInput )
         keyClick( Qt.Key_Escape )
         verify( !w.visible )
         compare( field.text, text )
 
-        openWindow( w )
+        helpers.openWindow( w )
         compare( field.text, text )
         verify( field.acceptableInput )
         compare( appSettings.displayPrecision, precision )

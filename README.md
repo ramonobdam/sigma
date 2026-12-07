@@ -450,7 +450,7 @@ When saving a project or using `--to-json`, *Sigma* adds a `monteCarlo` object w
 | `tst_uncertaintycomponent` | Input parameter properties, sensitivity (partial derivative), component/correlation contributions, Welch-Satterthwaite, correlated component uniqueness |
 
 ### Qt Quick tests
-`tst_qml` runs all `tests/qml/tst_*.qml` files with the QML module of the application and the real application logic.
+`tst_qml` runs all `tests/qml/tst_*.qml` files with the QML module of the application and the real application logic. The test files share the helpers in `TestHelpers.qml` and use `ParentWindow.qml` as a stand-in for the main window.
 
 | File | Focus |
 |---|---|
