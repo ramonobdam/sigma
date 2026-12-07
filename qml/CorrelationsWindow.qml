@@ -58,6 +58,8 @@ BaseWindow {
     settingsKey: "correlationsWindow"
     settingsObject: settings
     onVisibleChanged: {
+        // In addition to the handler of BaseWindow (frameless window and
+        // position)
         if ( control.visible ) {
             addCorrelationButton.forceActiveFocus()
         }

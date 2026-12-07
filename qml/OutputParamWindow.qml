@@ -158,6 +158,8 @@ BaseWindow {
     settingsKey: "outputParamWindow"
     settingsObject: Settings {}
     onVisibleChanged: {
+        // In addition to the handler of BaseWindow (frameless window and
+        // position)
         if ( control.visible ) {
             control.getParam()
             if ( !control.edit ) {

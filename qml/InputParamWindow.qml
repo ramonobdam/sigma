@@ -180,8 +180,9 @@ BaseWindow {
     settingsKey: "inputParamWindow"
     settingsObject: Settings {}
     onVisibleChanged: {
+        // In addition to the handler of BaseWindow (frameless window and
+        // position)
         if ( control.visible ) {
-            control.restorePosition()
             control.getParam()
             if ( !control.edit ) {
                 control.name = calculation.getNewInputParameterName()

@@ -50,6 +50,8 @@ BaseWindow {
     settingsKey: "undoHistoryWindow"
     settingsObject: settings
     onVisibleChanged: {
+        // In addition to the handler of BaseWindow (frameless window and
+        // position)
         if ( control.visible ) {
             undoHistoryTable.forceActiveFocus()
         }

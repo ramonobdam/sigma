@@ -86,6 +86,8 @@ BaseWindow {
     settingsObject: Settings {}
 
     onVisibleChanged: {
+        // In addition to the handler of BaseWindow (frameless window and
+        // position)
         if ( control.visible ) {
             // Make sure all input field have the currently stores values
             appSettings.notifyAllChanged()
