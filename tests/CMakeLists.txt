@@ -126,6 +126,7 @@ add_executable( tst_qml
     qml/ParentWindow.qml
     qml/tst_correlationeditwindow.qml
     qml/tst_inputparamwindow.qml
+    qml/tst_projectfilechanged.qml
     qml/tst_projectfilemonitor.qml
     qml/tst_settingswindow.qml
     qml/tst_setup.qml
