@@ -466,6 +466,18 @@ BaseWindow {
                 notation: DoubleValidator.ScientificNotation
             }
 
+            // The validator accepts scientific notation (e.g. "1e3"), the
+            // default valueFromText() only integers. Text that isn't a number
+            // keeps the current value.
+            valueFromText: function( text, locale ) {
+                try {
+                    return Math.round( Number.fromLocaleString( locale, text ) )
+                }
+                catch ( error ) {
+                    return dofStepper.value
+                }
+            }
+
             KeyNavigation.backtab: dofCheckBox
             KeyNavigation.tab: saveButton
         }

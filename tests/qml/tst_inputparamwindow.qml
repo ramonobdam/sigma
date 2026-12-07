@@ -868,16 +868,24 @@ TestCase {
         verify( !w.visible )
     }
 
-    // The validator of the DOF stepper accepts scientific notation ("1e3"),
-    // but the stepper converts the text to an integer (valueFromText): the
-    // previous value is saved
-    function test_bug_dofScientificNotation() {
+    // Regression test: the validator of the DOF stepper accepts scientific
+    // notation ("1e3"), but the stepper converted the text as an integer
+    // (default valueFromText): the previous value was saved
+    function test_dofText_data() {
+        return [
+            { tag: "integer", text: "12", dof: 12 },
+            { tag: "scientific", text: "1e3", dof: 1000 },
+            { tag: "groupSeparator", text: "1,000", dof: 1000 }
+        ]
+    }
+
+    function test_dofText( data ) {
         const w = createWindow()
         openWindow( w, false )
         mouseClick( item( w, "dofCheckBox" ) )
         verify( !w.dofInfinite )
         const stepper = item( w, "dofStepper" )
-        replaceText( stepper, "1e3" )
+        replaceText( stepper, data.text )
         verify( stepper.acceptableInput )
         verify( w.allAcceptableInputs )
         mouseClick( item( w, "saveButton" ) )
@@ -885,8 +893,7 @@ TestCase {
         tryCompare( inputTable, "rows", 1 )
         select( 0, 0 )
         verify( !selectedParameter().getDOFInfinite() )
-        expectFailContinue( "", "Bug: scientific notation isn't parsed" )
-        compare( selectedParameter().getDOF(), 1000 )
+        compare( selectedParameter().getDOF(), data.dof )
     }
 
     // A unit with leading/trailing white space is added untrimmed to the units
