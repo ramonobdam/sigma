@@ -52,6 +52,7 @@ private slots:
 
     void equality_dependsOnlyOnFormulaAndConfidence();
     void setConfidence_isClampedToValidRange();
+    void setConfidence_bug_nanIsCorrected();
     void setLocked_emitsLockedChanged();
 
 private:
@@ -613,6 +614,17 @@ void tst_outputparameter::setConfidence_isClampedToValidRange() {
     QCOMPARE( output.getConfidence(), 0. );
 
     output.setConfidence( 0.95 );
+    QCOMPARE( output.getConfidence(), 0.95 );
+}
+
+
+void tst_outputparameter::setConfidence_bug_nanIsCorrected() {
+    // Bug: NaN passes the range checks of correctedConfidence(), so it's
+    // stored as the level of confidence. Set without logging the correction,
+    // so the test doesn't depend on the message.
+    OutputParameter output {};
+    output.setConfidence( qQNaN(), false );
+    QEXPECT_FAIL( "", "NaN isn't corrected", Continue );
     QCOMPARE( output.getConfidence(), 0.95 );
 }
 

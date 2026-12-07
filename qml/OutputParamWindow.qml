@@ -205,6 +205,7 @@ BaseWindow {
 
         SymbolTextField {
             id: nameField
+            objectName: "nameField"
 
             anchors {
                 top: nameLabel.bottom
@@ -238,6 +239,7 @@ BaseWindow {
 
         SymbolTextField {
             id: formulaField
+            objectName: "formulaField"
 
             anchors {
                 top: formulaLabel.bottom
@@ -293,6 +295,7 @@ BaseWindow {
 
         SecondaryButton {
             id: evaluateButton
+            objectName: "evaluateButton"
 
             anchors {
                 verticalCenter: formulaField.verticalCenter
@@ -311,6 +314,7 @@ BaseWindow {
 
         Item {
             id: statusMessage
+            objectName: "statusMessage"
 
             anchors {
                 top: formulaField.bottom
@@ -381,6 +385,7 @@ BaseWindow {
 
         ComboBoxListModel {
             id: paramCombo
+            objectName: "paramCombo"
 
             anchors {
                 top: insertParamLabel.bottom
@@ -405,6 +410,7 @@ BaseWindow {
 
         SecondaryButton {
             id: insertButton
+            objectName: "insertButton"
 
             anchors {
                 verticalCenter: paramCombo.verticalCenter
@@ -435,6 +441,7 @@ BaseWindow {
 
         SymbolComboBox {
             id: unitCombo
+            objectName: "unitCombo"
 
             anchors {
                 top: unitLabel.bottom
@@ -455,6 +462,7 @@ BaseWindow {
 
         FormSubHeading {
             id: confidenceLabel
+            objectName: "confidenceLabel"
 
             anchors {
                 top: unitCombo.bottom
@@ -471,6 +479,7 @@ BaseWindow {
 
         SigmaTextField {
             id: confidenceField
+            objectName: "confidenceField"
 
             property real validatorBottom: param.minConfidence * 100.
             property real validatorTop: param.maxConfidence * 100.
@@ -521,6 +530,7 @@ BaseWindow {
 
         PrimaryButton {
             id: saveButton
+            objectName: "saveButton"
 
             anchors {
                 top: horizontalRule.bottom
@@ -539,6 +549,7 @@ BaseWindow {
 
         SecondaryButton {
             id: cancelButton
+            objectName: "cancelButton"
 
             anchors {
                 top: saveButton.top
