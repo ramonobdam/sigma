@@ -52,14 +52,20 @@ BaseWindow {
     }
 
     function setParam() {
-        // Set param to the current input field values
+        // Set param to the current input field values. The numbers are
+        // converted with the locale, like the validators accept them (e.g.
+        // with a group separator).
         param.setName( control.name )
         param.setUnit( control.unit )
-        param.setNominalValue( control.nominal )
+        param.setNominalValue(
+            Number.fromLocaleString( Qt.locale(), control.nominal )
+        )
 
         // stdUncertainty is set to zero when the 'none' distribution type is
         // chosen
-        let std = control.noneDistribution ? 0 : control.stdUncertainty
+        let std = control.noneDistribution ?
+                0 :
+                Number.fromLocaleString( Qt.locale(), control.stdUncertainty )
 
         param.setStdUncertainty( std )
         param.setDistribution( control.distribution )

@@ -830,10 +830,10 @@ TestCase {
                  ")" )
     }
 
-    // A number with a group separator ("1,000" in the US number format) is
-    // accepted by the DoubleValidators, but setParam() converts the text like
-    // Number(), so NaN is saved
-    function test_bug_groupSeparator() {
+    // Regression test: a number with a group separator ("1,000" in the US
+    // number format) is accepted by the DoubleValidators, but setParam()
+    // converted the text like Number(), so NaN was saved
+    function test_groupSeparator() {
         const w = createWindow()
         openWindow( w, false )
         const nominalField = item( w, "nominalField" )
@@ -847,9 +847,7 @@ TestCase {
         tryVerify( () => !w.visible )
         tryCompare( inputTable, "rows", 1 )
         select( 0, 0 )
-        expectFailContinue( "", "Bug: a group separator gives NaN" )
         compare( selectedParameter().getNominalValue(), 1000 )
-        expectFailContinue( "", "Bug: a group separator gives NaN" )
         compare( selectedParameter().getStdUncertainty(), 1000 )
     }
 
