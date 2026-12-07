@@ -484,9 +484,17 @@ BaseWindow {
             property real validatorTop: param.maxConfidence * 100.
             property int decimals: 1
             property string bottomString:
-                Number( validatorBottom ).toLocaleString( locale, 'f', decimals)
+                Number( validatorBottom ).toLocaleString(
+                    Qt.locale(),
+                    'f',
+                    decimals
+                )
             property string topString:
-                Number( validatorTop ).toLocaleString( locale, 'f', decimals )
+                Number( validatorTop ).toLocaleString(
+                    Qt.locale(),
+                    'f',
+                    decimals
+                )
 
             anchors {
                 top: confidenceLabel.bottom

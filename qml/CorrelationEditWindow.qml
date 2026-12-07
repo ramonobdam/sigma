@@ -287,9 +287,9 @@ BaseWindow {
             property real bottomValue: correlation.minCorrelation
             property real topValue: correlation.maxCorrelation
             property string bottomString:
-                Number( bottomValue ).toLocaleString( locale, "f", 0)
+                Number( bottomValue ).toLocaleString( Qt.locale(), "f", 0 )
             property string topString:
-                Number( topValue ).toLocaleString( locale, "f", 0)
+                Number( topValue ).toLocaleString( Qt.locale(), "f", 0 )
 
             anchors {
                 top: coefLabel.bottom
