@@ -302,6 +302,7 @@ BaseWindow {
 
         Stepper {
             id: displayPrecisionField
+            objectName: "displayPrecisionField"
 
             property int initial
 

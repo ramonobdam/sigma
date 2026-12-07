@@ -41,6 +41,21 @@ SpinBox {
     bottomPadding: 0
     focus: true
 
+    Connections {
+        // Text that was typed but not committed is discarded when the window
+        // is hidden (e.g. by Escape or Cancel). Otherwise it's kept, or
+        // committed (on Windows) while the window is hidden, and shown when
+        // the window is shown again. Save commits it before the window is
+        // hidden.
+        target: control.Window.window
+
+        function onVisibleChanged() {
+            if ( !control.Window.window.visible ) {
+                control.resetText()
+            }
+        }
+    }
+
     contentItem: SigmaTextField {
         id: textField
 
