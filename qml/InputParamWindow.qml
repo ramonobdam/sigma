@@ -86,16 +86,6 @@ BaseWindow {
         calculation.addInputParameter( param )
     }
 
-    function addUnit() {
-        // Add a new unit to the model (if unique)
-        if ( unitCombo.find( control.unit ) === -1 ) {
-            let newUnit = control.unit
-            calculation.addUnit( newUnit )
-            control.unit = newUnit
-            control.getCurrentIndexUnit()
-        }
-    }
-
     function getCurrentIndexUnit() {
         // Update the currentIndex of the ComboBox to the current unit
         unitCombo.currentIndex = unitCombo.indexOfValue( control.unit )
@@ -112,7 +102,7 @@ BaseWindow {
         // Save the parameter (when it is valid), close the popup and return
         // focus to TableView
         if ( control.allAcceptableInputs ) {
-            control.addUnit()
+            // Adding or updating the parameter adds its unit to the units
             if ( control.edit ) {
                 control.updateParam()
             }

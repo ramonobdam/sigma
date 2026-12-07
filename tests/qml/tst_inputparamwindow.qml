@@ -780,34 +780,42 @@ TestCase {
         compare( selectedParameter().getNominalValue(), 2 )
     }
 
-    // ------------------------------------------------------------- addUnit()
+    // ----------------------------------------------------------------- units
 
-    function test_addUnit_new() {
-        const w = createWindow()
-        openWindow( w, false )
-        const unitCombo = item( w, "unitCombo" )
-        const count = units().length
-        verify( units().indexOf( "parsec" ) === -1 )
-        replaceText( unitCombo.comboBox.contentItem, "parsec" )
-        compare( w.unit, "parsec" )
-        compare( unitCombo.find( "parsec" ), -1 )
-        w.addUnit()
-        compare( units().length, count + 1 )
-        verify( units().indexOf( "parsec" ) !== -1 )
-        // The unit is kept and selected in the ComboBox
-        compare( w.unit, "parsec" )
-        compare( unitCombo.currentIndex, unitCombo.find( "parsec" ) )
-        verify( unitCombo.currentIndex !== -1 )
+    // Adding or updating a parameter adds its unit to the units (if it isn't
+    // in them yet, UncertaintyCalculation), so the unit is selected in the
+    // ComboBox when the parameter is edited again
+    function test_saveUnit_data() {
+        return [
+            { tag: "add_newUnit", edit: false, unit: "parsec", added: true },
+            { tag: "edit_newUnit", edit: true, unit: "lightyear",
+              added: true },
+            { tag: "add_existingUnit", edit: false, unit: "kg", added: false }
+        ]
     }
 
-    function test_addUnit_existing() {
-        const w = createWindow()
-        openWindow( w, false )
+    function test_saveUnit( data ) {
+        addParameter( "A1" )
+        select( 0, 1 )
         const count = units().length
-        w.unit = "kg"
-        w.addUnit()
-        compare( units().length, count )
-        compare( w.unit, "kg" )
+        compare( units().indexOf( data.unit ) === -1, data.added )
+        const w = createWindow()
+        openWindow( w, data.edit )
+        const unitCombo = item( w, "unitCombo" )
+        replaceText( unitCombo.comboBox.contentItem, data.unit )
+        mouseClick( item( w, "saveButton" ) )
+        tryVerify( () => !w.visible )
+        const row = data.edit ? 0 : 1
+        tryCompare( inputTable, "rows", row + 1 )
+        select( row, 1 )
+        compare( selectedParameter().getUnit(), data.unit )
+        compare( units().length, data.added ? count + 1 : count )
+        verify( units().indexOf( data.unit ) !== -1 )
+
+        openWindow( w, true )
+        compare( w.unit, data.unit )
+        compare( unitCombo.currentIndex, unitCombo.find( data.unit ) )
+        verify( unitCombo.currentIndex !== -1 )
     }
 
     // ----------------------------------------------------------------- bugs
@@ -921,10 +929,11 @@ TestCase {
         compare( selectedParameter().getDOF(), 7 )
     }
 
-    // A unit with leading/trailing white space is added untrimmed to the units
-    // (the parameter gets the trimmed unit). The trimmed unit isn't in the
-    // units, so it's cleared when the parameter is edited.
-    function test_bug_untrimmedUnit() {
+    // Regression test: a unit with leading/trailing white space was added
+    // untrimmed to the units (the parameter gets the trimmed unit). The
+    // trimmed unit wasn't in the units, so it was cleared when the parameter
+    // was edited.
+    function test_untrimmedUnit() {
         const w = createWindow()
         openWindow( w, false )
         replaceText( item( w, "unitCombo" ).comboBox.contentItem, " furlong " )
@@ -933,12 +942,13 @@ TestCase {
         tryCompare( inputTable, "rows", 1 )
         select( 0, 0 )
         compare( selectedParameter().getUnit(), "furlong" )
-        expectFailContinue( "", "Bug: the untrimmed unit is added" )
+        verify( units().indexOf( "furlong" ) !== -1, "units without 'furlong'" )
         verify( units().indexOf( " furlong " ) === -1,
                 "units contain ' furlong '" )
 
         openWindow( w, true )
-        expectFailContinue( "", "Bug: the unit is cleared when editing" )
         compare( w.unit, "furlong" )
+        const unitCombo = item( w, "unitCombo" )
+        compare( unitCombo.currentIndex, unitCombo.find( "furlong" ) )
     }
 }
