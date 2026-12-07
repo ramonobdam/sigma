@@ -40,10 +40,18 @@ BaseWindow {
     }
 
     function setCorrelation() {
-        // Set correlation to the current input field values
+        // Set correlation to the current input field values. The coefficient
+        // is converted with the locale, like the validator accepts it (e.g.
+        // with a group separator). It's only converted when it's acceptable
+        // (also called when a parameter is chosen), otherwise the previous
+        // value is kept.
         correlation.setInputParameterAByName( control.paramA )
         correlation.setInputParameterBByName( control.paramB )
-        correlation.setCorrelation( control.coef )
+        if ( coefField.acceptableInput ) {
+            correlation.setCorrelation(
+                Number.fromLocaleString( Qt.locale(), control.coef )
+            )
+        }
     }
 
     function updateCorrelation() {
@@ -247,6 +255,7 @@ BaseWindow {
 
         ComboBoxListModel {
             id: paramBCombo
+            objectName: "paramBCombo"
 
             anchors {
                 top: paramBLabel.bottom
@@ -283,6 +292,7 @@ BaseWindow {
 
         SigmaTextField {
             id: coefField
+            objectName: "coefField"
 
             property real bottomValue: correlation.minCorrelation
             property real topValue: correlation.maxCorrelation
@@ -391,6 +401,7 @@ BaseWindow {
 
         PrimaryButton {
             id: saveButton
+            objectName: "saveButton"
 
             anchors {
                 top: horizontalRule.bottom
