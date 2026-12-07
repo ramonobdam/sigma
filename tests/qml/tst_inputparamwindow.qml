@@ -851,25 +851,21 @@ TestCase {
         compare( selectedParameter().getStdUncertainty(), 1000 )
     }
 
-    // Editing the standard uncertainty (column 3) of a parameter with the
-    // distribution none: setActiveFocus() can't give the focus to the disabled
-    // standard uncertainty field, so no item in the window has the focus and
-    // Escape doesn't close the window
-    function test_bug_escapeColumn3NoneDistribution() {
+    // Regression test: editing the standard uncertainty (column 3) of a
+    // parameter with the distribution none. setActiveFocus() can't give the
+    // focus to the disabled standard uncertainty field, so the distribution
+    // gets it. Before, no item in the window had the focus and Escape didn't
+    // close the window.
+    function test_escapeColumn3NoneDistribution() {
         addParameter( "A1", "m", 2, 0.5, "none" )
         select( 0, 3 )
         const w = createWindow()
-        // Not openWindow(): it waits for an item with the focus
-        w.open( true )
-        tryVerify( () => w.visible && w.active )
+        openWindow( w, true )
         verify( !item( w, "stdUncertaintyField" ).enabled )
+        tryVerify( () => item( w, "distributionCombo" ).activeFocus )
         // Escape closes the window synchronously
         keyClick( Qt.Key_Escape )
-        expectFailContinue( "", "Bug: Escape doesn't close the window" )
         verify( !w.visible )
-        if ( w.visible ) {
-            closeWindow( w )
-        }
     }
 
     // The validator of the DOF stepper accepts scientific notation ("1e3"),

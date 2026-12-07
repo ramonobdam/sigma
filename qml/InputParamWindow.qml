@@ -150,7 +150,15 @@ BaseWindow {
                     nominalField.forceActiveFocus( focusReason )
                     break
                 case 3:
-                    stdUncertaintyField.forceActiveFocus( focusReason )
+                    // The standard uncertainty field is disabled for the
+                    // distribution none (it can't get the focus): the
+                    // distribution gets the focus instead
+                    if ( stdUncertaintyField.enabled ) {
+                        stdUncertaintyField.forceActiveFocus( focusReason )
+                    }
+                    else {
+                        distributionCombo.forceActiveFocus( focusReason )
+                    }
                     break
                 case 4:
                     distributionCombo.forceActiveFocus( focusReason )
