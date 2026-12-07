@@ -164,13 +164,15 @@ TestCase {
 
     function replaceText( target, text ) {
         // Replace the text of a text input like a user: click it, remove the
-        // text and type the new text
+        // text and type the new text. Backspace and Delete remove the text on
+        // both sides of the cursor, wherever the click put it (no End: on
+        // macOS it doesn't move the cursor to the end of the line).
         mouseClick( target )
         tryVerify( () => target.activeFocus )
-        keyClick( Qt.Key_End )
         const length = target.text.length
         for ( let i = 0; i < length; ++i ) {
             keyClick( Qt.Key_Backspace )
+            keyClick( Qt.Key_Delete )
         }
         for ( let c of text ) {
             keyClick( c )
