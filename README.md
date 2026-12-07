@@ -37,6 +37,7 @@ Arbitrary measurement functions can be evaluated, and both independent and corre
   - [Example](#example)
   - [Notes](#notes-1)
 - [Automated tests](#automated-tests)
+  - [Qt Quick tests](#qt-quick-tests)
   - [Build integration](#build-integration)
 
 ## Demo video
