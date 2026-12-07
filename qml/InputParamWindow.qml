@@ -219,6 +219,7 @@ BaseWindow {
 
         SymbolTextField {
             id: nameField
+            objectName: "nameField"
 
             anchors {
                 top: nameLabel.bottom
@@ -252,6 +253,7 @@ BaseWindow {
 
         SymbolComboBox {
             id: unitCombo
+            objectName: "unitCombo"
 
             anchors {
                 top: unitLabel.bottom
@@ -283,6 +285,7 @@ BaseWindow {
 
         SigmaTextField {
             id: nominalField
+            objectName: "nominalField"
 
             anchors {
                 top: nominalLabel.bottom
@@ -305,6 +308,7 @@ BaseWindow {
 
         FormSubHeading {
             id: stdUncertaintyLabel
+            objectName: "stdUncertaintyLabel"
 
             anchors {
                 top: nominalField.bottom
@@ -323,6 +327,7 @@ BaseWindow {
 
         SigmaTextField {
             id: stdUncertaintyField
+            objectName: "stdUncertaintyField"
 
             anchors {
                 top: stdUncertaintyLabel.bottom
@@ -351,6 +356,7 @@ BaseWindow {
             }
 
             SigmaToolTip {
+                objectName: "stdUncertaintyToolTip"
                 visible: stdUncertaintyField.hovered &&
                          !stdUncertaintyField.enabled
                 text: Properties.tipNoDistribution
@@ -370,6 +376,7 @@ BaseWindow {
 
         ComboBoxListModel {
             id: distributionCombo
+            objectName: "distributionCombo"
 
             anchors {
                 top: distributionLabel.bottom
@@ -388,6 +395,7 @@ BaseWindow {
 
         FormSubHeading {
             id: dofLabel
+            objectName: "dofLabel"
 
             anchors {
                 top: distributionCombo.bottom
@@ -403,6 +411,7 @@ BaseWindow {
 
         SigmaCheckBox {
             id: dofCheckBox
+            objectName: "dofCheckBox"
 
             anchors {
                 top: dofLabel.bottom
@@ -418,6 +427,7 @@ BaseWindow {
 
         Stepper {
             id: dofStepper
+            objectName: "dofStepper"
 
             anchors {
                 top: dofCheckBox.top
@@ -454,6 +464,7 @@ BaseWindow {
 
         PrimaryButton {
             id: saveButton
+            objectName: "saveButton"
 
             anchors {
                 top: horizontalRule.bottom
@@ -478,6 +489,7 @@ BaseWindow {
 
         SecondaryButton {
             id: cancelButton
+            objectName: "cancelButton"
 
             anchors {
                 top: saveButton.top
