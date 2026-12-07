@@ -49,6 +49,9 @@ BaseWindow {
         control.getCurrentIndexDistribution()
         control.dofInfinite = param.getDOFInfinite()
         control.dof = param.getDOF()
+        // Discard DOF text that was typed but not committed (e.g. before
+        // Escape), otherwise it's committed when the stepper loses the focus
+        dofStepper.resetText()
     }
 
     function setParam() {

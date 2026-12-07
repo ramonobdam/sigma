@@ -896,6 +896,31 @@ TestCase {
         compare( selectedParameter().getDOF(), data.dof )
     }
 
+    // Regression test: DOF text that was typed but not committed before
+    // Escape was shown again when the parameter was edited again (the value
+    // didn't change, so the text wasn't updated) and committed when the
+    // stepper lost the focus: the DOF was clamped to 1. Reproduced on
+    // Windows, maybe not on every platform.
+    function test_dofTextDiscardedAfterEscape() {
+        addParameter( "A1", "m", 2, 0.5, "normal", false, 7 )
+        select( 0, 5 )
+        const w = createWindow()
+        openWindow( w, true )
+        const stepper = item( w, "dofStepper" )
+        compare( stepper.text, "7" )
+        replaceText( stepper, "0" )
+        keyClick( Qt.Key_Escape )
+        verify( !w.visible )
+
+        openWindow( w, true )
+        compare( stepper.text, "7" )
+        compare( w.dof, 7 )
+        mouseClick( item( w, "saveButton" ) )
+        tryVerify( () => !w.visible )
+        select( 0, 0 )
+        compare( selectedParameter().getDOF(), 7 )
+    }
+
     // A unit with leading/trailing white space is added untrimmed to the units
     // (the parameter gets the trimmed unit). The trimmed unit isn't in the
     // units, so it's cleared when the parameter is edited.

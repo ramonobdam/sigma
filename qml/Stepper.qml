@@ -20,6 +20,17 @@ SpinBox {
     property alias acceptableInput: textField.acceptableInput
     property alias text: textField.text
 
+    function valueText() {
+        // The text of the current value
+        return control.textFromValue( control.value, control.locale )
+    }
+
+    function resetText() {
+        // Show the current value again: discards text that was typed but not
+        // committed. The text only follows the value when the value changes.
+        textField.text = Qt.binding( control.valueText )
+    }
+
     editable: true
     stepSize: 1
     leftPadding: down.indicator.width -
@@ -34,7 +45,7 @@ SpinBox {
         id: textField
 
         implicitWidth: control.inputFieldWidth
-        text: control.textFromValue( control.value, control.locale )
+        text: control.valueText()
         radius: 0
         dropShadow: false
         horizontalAlignment: Qt.AlignHCenter
