@@ -318,7 +318,7 @@ BaseWindow {
             subText:
                 "Estimated standard deviation of the input parameter (≥" +
                 Number( doubleValidator.bottom ).toLocaleString(
-                    locale,
+                    Qt.locale(),
                     'f',
                     0
                 ) +
@@ -405,7 +405,11 @@ BaseWindow {
             subText: "Infinite or a specified value (" +
                      dofStepper.from +
                      " to " +
-                     Number( dofStepper.to ).toLocaleString( locale, 'e', 0 ) +
+                     Number( dofStepper.to ).toLocaleString(
+                         Qt.locale(),
+                         'e',
+                         0
+                     ) +
                      ")"
         }
 

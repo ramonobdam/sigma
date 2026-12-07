@@ -812,21 +812,22 @@ TestCase {
 
     // ----------------------------------------------------------------- bugs
 
-    // The subText bindings of the labels of the standard uncertainty and the
-    // degrees of freedom use 'locale', which isn't defined in their scope
-    // (FormSubHeading is an Item, InputParamWindow a Window): the binding
-    // throws a ReferenceError and the sub texts stay empty
-    function test_bug_subTextLocale() {
+    // Regression test: the sub texts of the labels of the standard uncertainty
+    // and the degrees of freedom used 'locale', which isn't defined in their
+    // scope (FormSubHeading is an Item, InputParamWindow a Window): the
+    // bindings threw a ReferenceError and the sub texts stayed empty
+    function test_subTextLocale() {
+        failOnWarning( /locale is not defined/ )
         const w = createWindow()
         const stdLabel = item( w, "stdUncertaintyLabel" )
         const dofLabel = item( w, "dofLabel" )
-        expectFailContinue( "", "Bug: 'locale' is not defined in subText" )
         compare( stdLabel.subText,
                  "Estimated standard deviation of the input parameter (≥0)" )
-        expectFailContinue( "", "Bug: 'locale' is not defined in subText" )
-        verify( dofLabel.subText.startsWith(
-                    "Infinite or a specified value (1 to " ),
-                "subText: '" + dofLabel.subText + "'" )
+        compare( dofLabel.subText,
+                 "Infinite or a specified value (" + fixture.minDOF + " to " +
+                 Number( fixture.maxDOF ).toLocaleString( Qt.locale(), 'e',
+                                                          0 ) +
+                 ")" )
     }
 
     // A number with a group separator ("1,000" in the US number format) is
