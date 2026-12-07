@@ -38,6 +38,10 @@ Window {
         control.record( "saveProjectAs" )
     }
 
+    // Like the main window, no transient parent. Declared in a TestCase, it
+    // would get the window of the test as its transient parent and be
+    // centered on it, partly outside the screens.
+    transientParent: null
     width: 800
     height: 600
 }
