@@ -440,13 +440,25 @@ When saving a project or using `--to-json`, *Sigma* adds a `monteCarlo` object w
 | `tst_montecarlo` | Monte Carlo full simulation convergence loop, request stop, reset results, JSON round-trip, sample export, results independent of the thread count, minimum number of batches, perfect and inconsistent correlations |
 | `tst_outputparameter` | Output parameter expression compilation, correlation/error-handling cases, GUM budget calculation validated against the JCGM 100 Annex H.1 demo project's reference numbers, effective degrees of freedom with and without truncation (also for a negative denominator with correlated input parameters) |
 | `tst_projectfilemonitor` | Detecting changes and removal of the open project file (signals emitted once, file system notifications incl. an atomic replace, changes outside the loaded data, skipped items, files that can't be loaded), unsaved changes and Auto Save after a detected change or removal, regression cases comparing the detection with the loaded project |
-| `tst_qml` | Qt Quick tests of the QML components: runs all `tests/qml/tst_*.qml` files with the QML module of the application and the real application logic (`tst_setup.qml`: test setup, `tst_inputparamwindow.qml`: InputParamWindow and its base type BaseWindow, `tst_correlationeditwindow.qml`: conversion of the correlation coefficient in CorrelationEditWindow, `tst_projectfilechanged.qml`: texts, actions, Cancel and keyboard navigation of the ProjectFileChanged dialog, `tst_projectfilemonitor.qml`: when ProjectFileMonitor shows or postpones the ProjectFileChanged dialog, `tst_settingswindow.qml`: steppers of SettingsWindow) |
+| `tst_qml` | Qt Quick tests of the QML components (see [Qt Quick tests](#qt-quick-tests)) |
 | `tst_samplebatch` | Monte Carlo sample batch generation, reproducibility, correlated sampling, invalid-output handling, minimum batch size |
 | `tst_samplewriter` | CSV export of Monte Carlo samples (header, round-trip precision, no file without commit), valid and unique sample file names |
 | `tst_statistics` | Mean/std-dev, coverage-interval bounds, histogram |
 | `tst_stringutils` | Number/CSV formatting helpers, Unicode locale behaviour, URL to local path and file name conversion |
 | `tst_uncertaintycalculation` | Add/remove/update input parameter/output parameter/correlation, delete cascades, JSON round-trip, project load/save (incl. invalid project files and Auto Save), unsaved changes state following the undo/redo system (no-op edits, undo/redo to the saved state, new/loaded projects, external edits of the project file), load/save/new project while a Monte Carlo simulation runs, project export, undo/redo system, units model, output parameter references |
 | `tst_uncertaintycomponent` | Input parameter properties, sensitivity (partial derivative), component/correlation contributions, Welch-Satterthwaite, correlated component uniqueness |
+
+### Qt Quick tests
+`tst_qml` runs all `tests/qml/tst_*.qml` files with the QML module of the application and the real application logic.
+
+| File | Focus |
+|---|---|
+| `tst_setup.qml` | Test setup: context properties, singletons, showing and closing a window and a dialog |
+| `tst_correlationeditwindow.qml` | Conversion of the correlation coefficient in CorrelationEditWindow |
+| `tst_inputparamwindow.qml` | InputParamWindow and its base type BaseWindow |
+| `tst_projectfilechanged.qml` | Texts, actions, Cancel and keyboard navigation of the ProjectFileChanged dialog |
+| `tst_projectfilemonitor.qml` | When ProjectFileMonitor shows or postpones the ProjectFileChanged dialog |
+| `tst_settingswindow.qml` | Steppers of SettingsWindow |
 
 ### Build integration
 The main *Sigma* CMakeLists.txt contains a `SIGMA_BUILD_TESTS` option, which is enabled by default. When enabled, CMake adds the `tests` subdirectory and registers the test executables with CTest. The tests require the Qt Test and Qt Quick Test modules; disable the option with `-DSIGMA_BUILD_TESTS=OFF` if they are not available. The application code except `main.cpp` (the QML module `Sigma` with the QML files, all C++ sources and the resources) is the static library `SigmaLib`, which is used by both the application and the Qt Quick tests.
