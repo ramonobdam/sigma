@@ -89,7 +89,6 @@ qt_add_qml_module( SigmaLib
         qml/ContextMenuRule.qml
         qml/CorrelationEditWindow.qml
         qml/CorrelationsWindow.qml
-        qml/DefaultContextMenu.qml
         qml/DefaultTableDelegate.qml
         qml/DeleteCorrelationDialog.qml
         qml/DeleteInputParameterDialog.qml
