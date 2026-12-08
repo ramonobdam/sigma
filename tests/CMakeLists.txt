@@ -127,6 +127,7 @@ add_executable( tst_qml
     qml/TestHelpers.qml
     qml/tst_basewindow.qml
     qml/tst_correlationeditwindow.qml
+    qml/tst_correlationswindow.qml
     qml/tst_inputparamwindow.qml
     qml/tst_menustate.qml
     qml/tst_outputparamwindow.qml

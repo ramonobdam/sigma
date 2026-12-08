@@ -457,6 +457,7 @@ When saving a project or using `--to-json`, *Sigma* adds a `monteCarlo` object w
 | `tst_setup.qml` | Test setup: context properties, singletons, showing and closing a window and a dialog |
 | `tst_basewindow.qml` | BaseWindow, the base type of the windows: the title, restoring and storing the window position |
 | `tst_correlationeditwindow.qml` | CorrelationEditWindow: opening, focus, the validity and consistency of the correlation, a removed input parameter, saving, the conversion of the coefficient |
+| `tst_correlationswindow.qml` | CorrelationsWindow: opening, the New button, keyboard navigation, adding, editing and deleting a correlation, the column widths |
 | `tst_inputparamwindow.qml` | InputParamWindow: opening, focus, the distribution none, the degrees of freedom, saving, the units |
 | `tst_menustate.qml` | The MenuState singleton: the enabled state of the menu items, unavailable while another window or dialog is open |
 | `tst_outputparamwindow.qml` | OutputParamWindow: opening, focus, evaluating the measurement function, inserting input parameters, the level of confidence, saving |

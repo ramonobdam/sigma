@@ -80,12 +80,14 @@ BaseWindow {
 
     CorrelationEditWindow {
         id: editCorrelation
+        objectName: "editCorrelation"
 
         tableView: correlationsTable.tableView
     }
 
     DeleteCorrelationDialog {
         id: deleteCorrelation
+        objectName: "deleteCorrelation"
 
         transientParent: control
     }
@@ -132,6 +134,7 @@ BaseWindow {
 
             SecondaryButton {
                 id: addCorrelationButton
+            objectName: "addCorrelationButton"
 
                 text: Properties.buttonTextNew
                 toolTipText: enabled ? Properties.tipNewCorrelation :
@@ -152,6 +155,7 @@ BaseWindow {
 
         Table {
             id: correlationsTable
+            objectName: "correlationsTable"
 
             anchors {
                 top: correlationsHeading.bottom
@@ -194,6 +198,7 @@ BaseWindow {
 
         SecondaryButton {
             id: closeButton
+            objectName: "closeButton"
 
             anchors {
                 bottom: parent.bottom
