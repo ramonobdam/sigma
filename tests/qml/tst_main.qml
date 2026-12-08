@@ -318,8 +318,8 @@ TestCase {
             keyClick( Qt.Key_Delete )
             break
         case "settingsWindow":
-            // Ctrl+, (Cmd+, on macOS)
-            keyClick( Qt.Key_Comma, Qt.ControlModifier )
+            // Not its shortcut: see test_settingsShortcut()
+            trigger( "settingsMenuItem" )
             break
         case "aboutWindow":
             trigger( "aboutMenuItem" )
@@ -474,6 +474,18 @@ TestCase {
         verify( Properties.canRedo )
         trigger( "redoMenuItem" )
         tryVerify( () => inputCount() === 1 )
+    }
+
+    // The Settings... menu item (Ctrl+,) opens the settings window. Skipped
+    // on macOS: Cmd+, is handled by the application menu, only when the test
+    // application is the active application (not when CTest runs it from a
+    // terminal).
+    function test_settingsShortcut() {
+        if ( Properties.macOS ) {
+            skip( "Cmd+, depends on the active application on macOS" )
+        }
+        keyClick( Qt.Key_Comma, Qt.ControlModifier )
+        waitShown( "settingsWindow" )
     }
 
     // The Clear... menu item (Ctrl+Delete) opens the clear dialog. The
