@@ -33,6 +33,7 @@ TestCase {
         verify( appSettings )
         verify( captionHelper )
         verify( testLog )
+        verify( testInput )
         verify( !calculation.outputLocked )
     }
 

@@ -52,6 +52,7 @@ FocusScope {
 
     HorizontalHeaderView  {
         id: headerView
+        objectName: "headerView"
 
         anchors {
             top: parent.top

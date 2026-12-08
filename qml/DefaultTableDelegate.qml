@@ -20,6 +20,7 @@ TableDelegate {
 
     Rectangle {
         id: validRectangle
+        objectName: "validRectangle"
 
         anchors {
             left: parent.left
@@ -44,6 +45,7 @@ TableDelegate {
 
     Rectangle {
         id: separatorLeft
+        objectName: "separatorLeft"
 
         anchors {
             left: validRectangle.right
@@ -59,6 +61,7 @@ TableDelegate {
 
     Rectangle {
         id: textBox
+        objectName: "textBox"
 
         anchors {
             left: separatorLeft.right
@@ -74,6 +77,7 @@ TableDelegate {
         border.color: control.backgroundColor
 
         SigmaText {
+            objectName: "displayText"
             anchors.fill: parent
 
             text: control.display
@@ -89,6 +93,7 @@ TableDelegate {
 
     Rectangle {
         id: separatorRight
+        objectName: "separatorRight"
 
         anchors {
             left: scaleRectangle.left
@@ -104,6 +109,7 @@ TableDelegate {
 
     Rectangle {
         id: scaleRectangle
+        objectName: "scaleRectangle"
 
         anchors {
             right: parent.right

@@ -8,8 +8,11 @@
 #include "windowscaptionhelper.h"
 #include <QCoreApplication>
 #include <QObject>
+#include <QPointF>
 #include <QQmlContext>
 #include <QQmlEngine>
+#include <QQuickItem>
+#include <QQuickWindow>
 #include <QRegularExpression>
 #include <QTest>
 #include <QtQml/qqmlextensionplugin.h>
@@ -36,9 +39,28 @@ public:
 };
 
 
+// The context property 'testInput' of the tests: user input that TestCase
+// can't simulate
+class TestInput : public QObject {
+    Q_OBJECT
+
+public:
+    // Double-click the center of the item. TestCase.mouseDoubleClickSequence()
+    // adds 500 ms after the first release, too long for a TapHandler to count
+    // two taps (e.g. TableView.DoubleTapped); QTest::mouseDClick() doesn't.
+    Q_INVOKABLE void doubleClick( QQuickItem *item ) {
+        QTEST_ASSERT( item && item->window() );
+        const QPointF center { item->width() / 2., item->height() / 2. };
+        QTest::mouseDClick( item->window(), Qt::LeftButton, Qt::NoModifier,
+                            item->mapToScene( center ).toPoint() );
+    }
+};
+
+
 // Provides the same context properties as main.cpp (calculation, appSettings
-// and captionHelper), with the real application logic, and testLog. Each tst_*.qml file
-// gets its own QML engine, the objects are shared by all files.
+// and captionHelper), with the real application logic, testLog and testInput.
+// Each tst_*.qml file gets its own QML engine, the objects are shared by all
+// files.
 class Setup : public QObject {
     Q_OBJECT
 
@@ -59,6 +81,7 @@ public slots:
         );
         mCaptionHelper = std::make_unique<WindowsCaptionHelper>();
         mTestLog = std::make_unique<TestLog>();
+        mTestInput = std::make_unique<TestInput>();
     }
 
     void qmlEngineAvailable( QQmlEngine *engine ) {
@@ -70,6 +93,7 @@ public slots:
             mCaptionHelper.get()
         );
         rootContext->setContextProperty( "testLog", mTestLog.get() );
+        rootContext->setContextProperty( "testInput", mTestInput.get() );
 
         // QObject ownership should remain with C++
         for ( QObject *object : mCalculation->getQmlModels() ) {
@@ -79,6 +103,7 @@ public slots:
 
     void cleanupTestCase() {
         // Destroyed before the QGuiApplication
+        mTestInput.reset();
         mTestLog.reset();
         mCaptionHelper.reset();
         mCalculation.reset();
@@ -90,6 +115,7 @@ private:
     std::unique_ptr<UncertaintyCalculation> mCalculation;
     std::unique_ptr<WindowsCaptionHelper> mCaptionHelper;
     std::unique_ptr<TestLog> mTestLog;
+    std::unique_ptr<TestInput> mTestInput;
 };
 
 
