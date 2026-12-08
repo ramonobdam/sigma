@@ -6,10 +6,10 @@ import QtQuick
 import QtTest
 
 // The helpers shared by the Qt Quick tests: finding the internal items of a
-// window, opening and closing a window, typing like a user, and the units of
-// the calculation. Declared in a test file with its TestCase as 'test'. Not a
-// base type of TestCase: Qt Creator only lists test files whose root type is
-// TestCase itself.
+// window, opening and closing a window, typing and choosing an item in a
+// ComboBox like a user, and the units of the calculation. Declared in a test
+// file with its TestCase as 'test'. Not a base type of TestCase: Qt Creator
+// only lists test files whose root type is TestCase itself.
 QtObject {
     id: control
 
@@ -62,6 +62,23 @@ QtObject {
             control.test.keyClick( c )
         }
         control.test.compare( target.text, shown )
+    }
+
+    function chooseItem( combo, text ) {
+        // Choose the item with the text in a ComboBox like a user: give it
+        // the focus and step to the item with the arrow keys (activated() is
+        // emitted for each step, like when a user does it)
+        const index = combo.find( text )
+        control.test.verify( index !== -1, text )
+        combo.forceActiveFocus()
+        control.test.tryVerify( () => combo.activeFocus )
+        while ( combo.currentIndex !== index ) {
+            const currentIndex = combo.currentIndex
+            control.test.keyClick( combo.currentIndex < index ? Qt.Key_Down :
+                                                                Qt.Key_Up )
+            control.test.verify( combo.currentIndex !== currentIndex,
+                                 "currentIndex not changed by the arrow key" )
+        }
     }
 
     function units() {

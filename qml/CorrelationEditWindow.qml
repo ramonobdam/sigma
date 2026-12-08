@@ -224,6 +224,7 @@ BaseWindow {
 
         ComboBoxListModel {
             id: paramACombo
+            objectName: "paramACombo"
 
             anchors {
                 top: paramALabel.bottom
@@ -333,6 +334,7 @@ BaseWindow {
 
         Item {
             id: unAcceptableCorrelation
+            objectName: "unAcceptableCorrelation"
 
             anchors {
                 top: coefField.bottom
@@ -427,6 +429,7 @@ BaseWindow {
 
         SecondaryButton {
             id: cancelButton
+            objectName: "cancelButton"
 
             anchors {
                 top: saveButton.top

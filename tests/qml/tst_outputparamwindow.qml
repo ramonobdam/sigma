@@ -12,7 +12,7 @@ import Sigma
 // internal items are found by their objectName. The tests aim for masking
 // MC/DC coverage of the decisions of OutputParamWindow.qml: the comment of a
 // test names the decision and the conditions it covers. The decisions of
-// BaseWindow are covered by tst_inputparamwindow.qml. Known bugs are tested
+// BaseWindow are covered by tst_basewindow.qml. Known bugs are tested
 // in the test_bug_* functions, marked with expectFailContinue().
 //
 // Not covered: statusMessage.visible false (error.length === 0). evaluate()
@@ -249,7 +249,7 @@ TestCase {
         compare( paramCombo.currentIndex, 0 )
         compare( w.insertParam, "X1" )
 
-        paramCombo.currentIndex = 1
+        helpers.chooseItem( paramCombo, "X2" )
         helpers.closeWindow( w )
         helpers.openWindow( w, false )
         compare( paramCombo.currentIndex, 1 )
@@ -289,11 +289,9 @@ TestCase {
         const w = createWindow()
         helpers.openWindow( w, false )
         replaceFormula( w, "2*" )
-        const paramCombo = helpers.item( w, "paramCombo" )
-        paramCombo.currentIndex = 1
+        // chooseItem() leaves the focus on the ComboBox
+        helpers.chooseItem( helpers.item( w, "paramCombo" ), "X2" )
         if ( data.returnKey ) {
-            paramCombo.forceActiveFocus()
-            tryVerify( () => paramCombo.activeFocus )
             keyClick( Qt.Key_Return )
         }
         else {

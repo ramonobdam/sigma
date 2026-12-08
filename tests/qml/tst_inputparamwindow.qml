@@ -119,23 +119,6 @@ TestCase {
         return w
     }
 
-    function chooseDistribution( w, distribution ) {
-        // Choose the distribution in the ComboBox like a user: give it the
-        // focus and step to the distribution with the arrow keys
-        const combo = helpers.item( w, "distributionCombo" )
-        const index = combo.find( distribution )
-        verify( index !== -1, distribution )
-        combo.forceActiveFocus()
-        tryVerify( () => combo.activeFocus )
-        while ( combo.currentIndex !== index ) {
-            const currentIndex = combo.currentIndex
-            keyClick( combo.currentIndex < index ? Qt.Key_Down : Qt.Key_Up )
-            verify( combo.currentIndex !== currentIndex,
-                    "currentIndex not changed by the arrow key" )
-        }
-        compare( w.distribution, distribution )
-    }
-
     function selectedParameter() {
         probe.setToSelected()
         return probe
@@ -370,7 +353,9 @@ TestCase {
         helpers.openWindow( w, false )
         const stdField = helpers.item( w, "stdUncertaintyField" )
         helpers.replaceText( stdField, "0.75" )
-        chooseDistribution( w, data.distribution )
+        helpers.chooseItem( helpers.item( w, "distributionCombo" ),
+                            data.distribution )
+        compare( w.distribution, data.distribution )
         compare( helpers.item( w, "distributionCombo" ).displayText,
                  data.distribution )
         compare( w.noneDistribution, data.none )
@@ -397,10 +382,14 @@ TestCase {
         helpers.replaceText( stdField, "1e" )
         verify( !stdField.acceptableInput )
         verify( !w.allAcceptableInputs )
-        chooseDistribution( w, "none" )
+        helpers.chooseItem( helpers.item( w, "distributionCombo" ),
+                            "none" )
+        compare( w.distribution, "none" )
         verify( stdField.acceptableInput )
         verify( w.allAcceptableInputs )
-        chooseDistribution( w, "student's t" )
+        helpers.chooseItem( helpers.item( w, "distributionCombo" ),
+                            "student's t" )
+        compare( w.distribution, "student's t" )
         verify( !stdField.acceptableInput )
     }
 
@@ -442,7 +431,9 @@ TestCase {
         const stdField = helpers.item( w, "stdUncertaintyField" )
         const toolTip = helpers.item( w, "stdUncertaintyToolTip" )
         compare( toolTip.text, Properties.tipNoDistribution )
-        chooseDistribution( w, data.none ? "none" : "normal" )
+        helpers.chooseItem( helpers.item( w, "distributionCombo" ),
+                            data.none ? "none" : "normal" )
+        compare( w.distribution, data.none ? "none" : "normal" )
         mouseMove( data.hovered ? stdField : helpers.item( w, "nominalField" ) )
         tryCompare( stdField, "hovered", data.hovered )
         if ( data.visible ) {
@@ -486,9 +477,10 @@ TestCase {
         const w = createWindow()
         helpers.openWindow( w, false )
         helpers.replaceText( helpers.item( w, "nominalField" ), "-7" )
-        w.saveAndReturn( 2 )
+        mouseClick( helpers.item( w, "saveButton" ) )
         tryVerify( () => !w.visible )
         tryCompare( inputTable, "rows", 2 )
+        compare( inputTable.currentColumn, 3 )
         select( 1, 3 )
         const p = selectedParameter()
         compare( p.getName(), "X1" )
