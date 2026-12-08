@@ -794,6 +794,7 @@ ApplicationWindow {
 
                     Card {
                         id: inputParamCard
+                        objectName: "inputParamCard"
 
                         title: "Input parameters"
                         ContextMenu.menu: TableContextMenu {
@@ -904,6 +905,7 @@ ApplicationWindow {
 
                     Card {
                         id: outputParamCard
+                        objectName: "outputParamCard"
 
                         title: Properties.titleOutputParameters
                         ContextMenu.menu: TableContextMenu {
@@ -995,6 +997,7 @@ ApplicationWindow {
 
                 Card {
                     id: resultsCard
+                    objectName: "resultsCard"
 
                     title: Properties.titleCombinedUncertainty
                     ContextMenu.menu: TableContextMenu {
@@ -1004,6 +1007,7 @@ ApplicationWindow {
 
                     Table {
                         id: resultsTable
+                        objectName: "resultsTable"
 
                         anchors {
                             top: resultsCard.header.bottom
@@ -1044,6 +1048,7 @@ ApplicationWindow {
 
                     Table {
                         id: budgetTable
+                        objectName: "budgetTable"
 
                         anchors {
                             top: budgetHeader.bottom
@@ -1081,6 +1086,7 @@ ApplicationWindow {
 
             Card {
                 id: monteCarloCard
+                objectName: "monteCarloCard"
 
                 title: Properties.titleMonteCarlo
                 ContextMenu.menu: MonteCarloContextMenu {

@@ -94,6 +94,7 @@ BaseWindow {
 
     Item {
         id: container
+        objectName: "container"
 
         anchors {
             left: parent.left

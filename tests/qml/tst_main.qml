@@ -33,6 +33,11 @@ import Sigma
 //   platform and the window manager (offscreen on Linux).
 // - store*ColumnWidths(): only called when Main is destroyed.
 // - The bar colors of the histogram (the 'outside' delegate property).
+// - Export results to CSV file... in the context menus: it opens the native
+//   file dialog (only its enabled state is checked).
+//
+// The context menus and tables themselves are covered by
+// tst_contextmenus.qml and tst_tables.qml; here only their wiring in Main.
 TestCase {
     id: testCase
 
@@ -273,6 +278,72 @@ TestCase {
         mouseClick( dialog.primaryButton )
         tryVerify( () => !dialog.visible )
         return waitShown( "projectFailed" )
+    }
+
+    function cell( table, row, column ) {
+        // The delegate of the cell of a Table
+        let c = null
+        tryVerify( () => ( c = table.tableView.itemAtCell(
+                               Qt.point( column, row ) ) ) !== null,
+                   5000, "cell " + row + "," + column )
+        return c
+    }
+
+    function rightClick( target ) {
+        // Request the context menu of the item like a user (on the left of
+        // the item: the buttons of the cards are on the right)
+        mouseClick( target, Math.min( 20, target.width / 2 ),
+                    target.height / 2, Qt.RightButton )
+    }
+
+    function visibleItem( parent, objectName ) {
+        // The visible item with the objectName (the items of an open context
+        // menu are in the overlay of the window, closed menus are hidden)
+        for ( let child of parent.children ) {
+            if ( !child.visible ) {
+                continue
+            }
+            if ( child.objectName === objectName ) {
+                return child
+            }
+            const found = visibleItem( child, objectName )
+            if ( found ) {
+                return found
+            }
+        }
+        return null
+    }
+
+    function rootItem( w ) {
+        // The root item of the window w: the parent of its overlay
+        let root = w.contentItem
+        while ( root.parent ) {
+            root = root.parent
+        }
+        return root
+    }
+
+    function contextMenuItem( w, objectName ) {
+        // The item of the open context menu of the window w, once the menu is
+        // opened (a click during its enter transition can miss the item)
+        let i = null
+        tryVerify( () => ( i = visibleItem( rootItem( w ),
+                                            objectName ) ) !== null,
+                   5000, objectName )
+        tryVerify( () => i.menu.opened )
+        return i
+    }
+
+    function clickContextMenuItem( w, objectName ) {
+        const i = contextMenuItem( w, objectName )
+        verify( i.enabled, objectName )
+        mouseClick( i )
+        tryVerify( () => !i.menu.visible )
+    }
+
+    function closeContextMenu( menuItem ) {
+        menuItem.menu.close()
+        tryVerify( () => !menuItem.menu.visible )
     }
 
     function openWindow( name ) {
@@ -797,5 +868,176 @@ TestCase {
         // The bindings follow the notification of histogramValid
         tryVerify( () => histogram.visible )
         verify( !item( "monteCarloBusyIndicator" ).running )
+    }
+
+    // ---------------------------------------------------------- context menus
+
+    // The context menu of a cell of the input table (TableDelegate with the
+    // label, parameter and extra of inputTable): the clicked row becomes
+    // current and each item opens its window or dialog (the connections
+    // onOpenRequested, onDeleteRequested and onExtraRequested of inputTable)
+    function test_inputTableContextMenu_data() {
+        return [
+            { tag: "addNew", item: "addNewItem", window: "inputParamWindow",
+              edit: false },
+            { tag: "edit", item: "editItem", window: "inputParamWindow",
+              edit: true },
+            { tag: "delete", item: "deleteItem",
+              window: "deleteInputParamDialog" },
+            { tag: "correlations", item: "extraItem",
+              window: "correlationsWindow" }
+        ]
+    }
+
+    function test_inputTableContextMenu( data ) {
+        addInput( "X1" )
+        addInput( "X2" )
+        const table = item( "inputTable" )
+        focusTable( table, 0 )
+        rightClick( cell( table, 1, 0 ) )
+        tryCompare( table.tableView, "currentRow", 1 )
+        compare( contextMenuItem( testCase.main, "editItem" ).text,
+                 "Edit X2..." )
+        compare( contextMenuItem( testCase.main, "deleteItem" ).text,
+                 "Delete X2..." )
+        compare( contextMenuItem( testCase.main, "extraItem" ).text,
+                 "Correlations..." )
+        clickContextMenuItem( testCase.main, data.item )
+        const w = waitShown( data.window )
+        if ( data.edit !== undefined ) {
+            compare( w.edit, data.edit )
+        }
+    }
+
+    // A double-click on a cell of the input table opens the InputParamWindow
+    // in edit mode for that row (the editDelegate of inputTable)
+    function test_inputTableDoubleClick() {
+        addInput( "X1" )
+        addInput( "X2" )
+        const table = item( "inputTable" )
+        focusTable( table, 0 )
+        testInput.doubleClick( cell( table, 1, 0 ) )
+        const w = waitShown( "inputParamWindow" )
+        verify( w.edit )
+        compare( table.tableView.currentRow, 1 )
+    }
+
+    // The context menu of a cell of the output table: each item opens its
+    // window or dialog (the connections of outputTable)
+    function test_outputTableContextMenu_data() {
+        return [
+            { tag: "addNew", item: "addNewItem", window: "outputParamWindow",
+              edit: false },
+            { tag: "edit", item: "editItem", window: "outputParamWindow",
+              edit: true },
+            { tag: "delete", item: "deleteItem",
+              window: "deleteOutputParamDialog" }
+        ]
+    }
+
+    function test_outputTableContextMenu( data ) {
+        addInput( "X1" )
+        addOutput( "Y1", "X1 * 2" )
+        const table = item( "outputTable" )
+        focusTable( table, 0 )
+        rightClick( cell( table, 0, 0 ) )
+        compare( contextMenuItem( testCase.main, "editItem" ).text,
+                 "Edit Y1..." )
+        compare( contextMenuItem( testCase.main, "deleteItem" ).text,
+                 "Delete Y1..." )
+        clickContextMenuItem( testCase.main, data.item )
+        const w = waitShown( data.window )
+        if ( data.edit !== undefined ) {
+            compare( w.edit, data.edit )
+        }
+    }
+
+    // The context menus of the input and output cards (without a table):
+    // Add new opens the window to add a parameter, Correlations... of the
+    // input card opens the CorrelationsWindow. Only Add new and the extra
+    // item are shown (addNewOnly).
+    function test_cardContextMenu_data() {
+        return [
+            { tag: "inputAddNew", card: "inputParamCard", item: "addNewItem",
+              window: "inputParamWindow", edit: false },
+            { tag: "inputCorrelations", card: "inputParamCard",
+              item: "extraItem", window: "correlationsWindow" },
+            { tag: "outputAddNew", card: "outputParamCard",
+              item: "addNewItem", window: "outputParamWindow", edit: false }
+        ]
+    }
+
+    function test_cardContextMenu( data ) {
+        rightClick( item( data.card ).header )
+        contextMenuItem( testCase.main, "addNewItem" )
+        const root = rootItem( testCase.main )
+        compare( visibleItem( root, "editItem" ), null )
+        compare( visibleItem( root, "deleteItem" ), null )
+        clickContextMenuItem( testCase.main, data.item )
+        const w = waitShown( data.window )
+        if ( data.edit !== undefined ) {
+            compare( w.edit, data.edit )
+        }
+    }
+
+    // The context menu of the CorrelationsWindow (outside its table): Add new
+    // opens the CorrelationEditWindow to add a correlation
+    function test_correlationsContextMenu() {
+        addInput( "A1" )
+        addInput( "A2" )
+        const correlations = openWindow( "correlationsWindow" )
+        rightClick( helpers.item( correlations, "container" ) )
+        clickContextMenuItem( correlations, "addNewItem" )
+        const w = waitShown( "editCorrelation" )
+        verify( !w.edit )
+    }
+
+    // Export results to CSV file... in the context menus of the results card,
+    // the results and budget tables and the Monte Carlo card: shown and
+    // enabled with a valid output parameter
+    function test_exportEnabled_data() {
+        return [
+            { tag: "resultsCard", card: "resultsCard",
+              item: "extraItem" },
+            { tag: "resultsTable", table: "resultsTable",
+              item: "extraItem" },
+            { tag: "budgetTable", table: "budgetTable",
+              item: "extraItem" },
+            { tag: "monteCarloCard", card: "monteCarloCard",
+              item: "exportItem" }
+        ]
+    }
+
+    function test_exportEnabled( data ) {
+        addInput( "X1" )
+        addOutput( "Y1", "X1 * 2" )
+        if ( data.card ) {
+            rightClick( item( data.card ).header )
+        }
+        else {
+            rightClick( cell( item( data.table ), 0, 0 ) )
+        }
+        const i = contextMenuItem( testCase.main, data.item )
+        compare( i.text, "Export results to CSV file..." )
+        verify( i.enabled )
+        closeContextMenu( i )
+    }
+
+    // Start and Stop in the context menu of the Monte Carlo card start and
+    // stop a simulation. Settings for a long simulation, stopped before it
+    // converges.
+    function test_monteCarloContextMenu() {
+        appSettings.setMonteCarloDigits( appSettings.maxMonteCarloDigits )
+        appSettings.setMonteCarloMaxNumOfBatches(
+            appSettings.maxMonteCarloMaxNumOfBatches )
+        addInput( "X1" )
+        addOutput( "Y1", "X1 * 2" )
+        const card = item( "monteCarloCard" )
+        rightClick( card.header )
+        clickContextMenuItem( testCase.main, "startItem" )
+        tryVerify( () => Properties.outputLocked )
+        rightClick( card.header )
+        clickContextMenuItem( testCase.main, "stopItem" )
+        tryVerify( () => !Properties.outputLocked, 30000 )
     }
 }
