@@ -37,7 +37,7 @@ Parameter::Parameter(
 
 
 Parameter::Parameter( const Parameter &par )
-    :   QObject { par.parent() },
+    :   QObject {},
         Data { par },
         mName { par.getName() },
         mUnit { par.getUnit() },
@@ -50,7 +50,6 @@ Parameter::Parameter( const Parameter &par )
 Parameter & Parameter::operator=( const Parameter &par ) {
     if ( this != &par ) {
         Data::operator=( par );
-        setParent( par.parent() );
         setName( par.getName() );
         setUnit( par.getUnit() );
         setNominalValue( par.getNominalValue() );

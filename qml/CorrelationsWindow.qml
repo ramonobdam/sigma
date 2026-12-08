@@ -13,6 +13,10 @@ BaseWindow {
 
     property bool correlationAvailable: correlationsTable.rows > 0
     property TableView tableView
+    // The window to add or edit a correlation or the dialog to delete one is
+    // open
+    readonly property bool editOrDeleteOpen: editCorrelation.visible ||
+                                             deleteCorrelation.visible
     // This window or one of its dialogs is open
     readonly property bool windowOpen: control.visible ||
                                        editCorrelation.visible ||
@@ -58,6 +62,8 @@ BaseWindow {
     settingsKey: "correlationsWindow"
     settingsObject: settings
     onVisibleChanged: {
+        // In addition to the handler of BaseWindow (frameless window and
+        // position)
         if ( control.visible ) {
             addCorrelationButton.forceActiveFocus()
         }
@@ -74,18 +80,21 @@ BaseWindow {
 
     CorrelationEditWindow {
         id: editCorrelation
+        objectName: "editCorrelation"
 
         tableView: correlationsTable.tableView
     }
 
     DeleteCorrelationDialog {
         id: deleteCorrelation
+        objectName: "deleteCorrelation"
 
         transientParent: control
     }
 
     Item {
         id: container
+        objectName: "container"
 
         anchors {
             left: parent.left
@@ -126,6 +135,7 @@ BaseWindow {
 
             SecondaryButton {
                 id: addCorrelationButton
+            objectName: "addCorrelationButton"
 
                 text: Properties.buttonTextNew
                 toolTipText: enabled ? Properties.tipNewCorrelation :
@@ -146,6 +156,7 @@ BaseWindow {
 
         Table {
             id: correlationsTable
+            objectName: "correlationsTable"
 
             anchors {
                 top: correlationsHeading.bottom
@@ -173,6 +184,8 @@ BaseWindow {
             onOpenRequested: ( edit ) => control.openCorrelation( edit )
             upKeyFocusTarget: addCorrelationButton
             downKeyFocusTarget: closeButton
+            leftKeyFocusTarget: addCorrelationButton
+            rightKeyFocusTarget: closeButton
             Component.onDestruction:
                 control.storeCorrelationColumnWidths( tableView )
         }
@@ -188,6 +201,7 @@ BaseWindow {
 
         SecondaryButton {
             id: closeButton
+            objectName: "closeButton"
 
             anchors {
                 bottom: parent.bottom

@@ -25,7 +25,7 @@ ModelControl<OutputParameter *> OutputParameter::mOutputModel = {};
 OutputParameter::OutputParameter( QObject *parent )
     :   Parameter { parent },
         mFormula {},
-        mConfidence { 0.95 },
+        mConfidence { sDefaultConfidence },
         mError {},
         mComponents {},
         mMonteCarlo { MonteCarlo( this ) },
@@ -1268,8 +1268,12 @@ double OutputParameter::correctedConfidence(
     double confidence,
     bool &wasCorrected
 ) {
-    // The level of confidence is limited to [sMinConfidence, sMaxConfidence]
+    // The level of confidence is limited to [sMinConfidence, sMaxConfidence].
+    // NaN (e.g. converted from an empty text) is set to the default.
     wasCorrected = true;
+    if ( std::isnan( confidence ) ) {
+        return sDefaultConfidence;
+    }
     if ( confidence < sMinConfidence ) {
         return sMinConfidence;
     }

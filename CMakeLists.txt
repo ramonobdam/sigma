@@ -4,7 +4,7 @@
 
 cmake_minimum_required( VERSION 3.16 )
 
-project( Sigma VERSION 1.7.0 LANGUAGES CXX )
+project( Sigma VERSION 1.7.1 LANGUAGES CXX )
 
 set( CMAKE_CXX_STANDARD 17 )
 
@@ -46,7 +46,14 @@ else()
     )
 endif()
 
-target_compile_definitions( Sigma PRIVATE
+# The application code except main.cpp: the QML module 'Sigma' with the QML
+# files, all C++ sources and the resources. It's a static library, so the Qt
+# Quick tests (tests/qml) use the same module as the application. The
+# application's name and version (APP_*) are defined here, they're also used by
+# the command-line interface.
+qt_add_library( SigmaLib STATIC )
+
+target_compile_definitions( SigmaLib PUBLIC
     APP_VERSION="${PROJECT_VERSION}"
     APP_NAME="Sigma"
     APP_DISPLAY_NAME="Sigma - Measurement Uncertainty Toolkit"
@@ -54,14 +61,19 @@ target_compile_definitions( Sigma PRIVATE
     ORG_DOMAIN="SigmaSoft.org"
 )
 
-set_source_files_properties( qml/Properties.qml qml/Fonts.qml
+set_source_files_properties(
+    qml/Fonts.qml
+    qml/MenuState.qml
+    qml/Properties.qml
     PROPERTIES
         QT_QML_SINGLETON_TYPE TRUE
 )
 
-qt_add_qml_module( Sigma
+qt_add_qml_module( SigmaLib
     URI Sigma
     VERSION ${PROJECT_VERSION}
+    # The output directory of a QML module in a library has to end in its URI
+    OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR}/Sigma
     QML_FILES
         qml/AboutWindow.qml
         qml/BaseContextMenu.qml
@@ -77,7 +89,6 @@ qt_add_qml_module( Sigma
         qml/ContextMenuRule.qml
         qml/CorrelationEditWindow.qml
         qml/CorrelationsWindow.qml
-        qml/DefaultContextMenu.qml
         qml/DefaultTableDelegate.qml
         qml/DeleteCorrelationDialog.qml
         qml/DeleteInputParameterDialog.qml
@@ -91,6 +102,7 @@ qt_add_qml_module( Sigma
         qml/Heading.qml
         qml/InputParamWindow.qml
         qml/Main.qml
+        qml/MenuState.qml
         qml/MonteCarloContextMenu.qml
         qml/MonteCarloResultsElement.qml
         qml/MonteCarloResultsHeader.qml
@@ -100,6 +112,7 @@ qt_add_qml_module( Sigma
         qml/ProjectDialog.qml
         qml/ProjectFailed.qml
         qml/ProjectFileChanged.qml
+        qml/ProjectFileMonitor.qml
         qml/Properties.qml
         qml/RoundedRectangle.qml
         qml/SamplesDialog.qml
@@ -197,7 +210,13 @@ qt_add_qml_module( Sigma
         resources/third_party/inter/Inter-SemiBold.otf
 )
 
-target_include_directories( Sigma PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src )
+# The project root is needed for the project-root-relative includes of the
+# third-party libraries used throughout src/ (e.g. "third_party/exprtk/
+# exprtk.hpp")
+target_include_directories( SigmaLib PUBLIC
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
 
 # The third-party libraries are header-only
 add_library( ThirdParty INTERFACE )
@@ -210,15 +229,22 @@ target_include_directories( ThirdParty INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/third_party/Eigen
 )
 
-target_link_libraries( Sigma PRIVATE
+target_link_libraries( SigmaLib PUBLIC
     Qt6::Quick
     Qt6::Graphs
     ThirdParty
 )
 
 if ( MSVC )
-    target_compile_options( Sigma PRIVATE /bigobj )
+    target_compile_options( SigmaLib PRIVATE /bigobj )
 endif()
+
+# The application uses the static QML module through its plugin (imported in
+# main.cpp with Q_IMPORT_QML_PLUGIN)
+target_link_libraries( Sigma PRIVATE
+    SigmaLib
+    SigmaLibplugin
+)
 
 # Qt for iOS sets MACOSX_BUNDLE_GUI_IDENTIFIER automatically since Qt 6.1.
 # If you are developing for iOS or macOS you should consider setting an

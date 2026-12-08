@@ -20,6 +20,32 @@ SpinBox {
     property alias acceptableInput: textField.acceptableInput
     property alias text: textField.text
 
+    function valueText() {
+        // The text of the current value
+        return control.textFromValue( control.value, control.locale )
+    }
+
+    function step( up ) {
+        // Step like the indicators: increase() and decrease() don't emit
+        // valueModified() (only the SpinBox itself does for user interaction)
+        const previous = control.value
+        if ( up ) {
+            control.increase()
+        }
+        else {
+            control.decrease()
+        }
+        if ( control.value !== previous ) {
+            control.valueModified()
+        }
+    }
+
+    function resetText() {
+        // Show the current value again: discards text that was typed but not
+        // committed. The text only follows the value when the value changes.
+        textField.text = Qt.binding( control.valueText )
+    }
+
     editable: true
     stepSize: 1
     leftPadding: down.indicator.width -
@@ -30,11 +56,26 @@ SpinBox {
     bottomPadding: 0
     focus: true
 
+    Connections {
+        // Text that was typed but not committed is discarded when the window
+        // is hidden (e.g. by Escape or Cancel). Otherwise it's kept, or
+        // committed (on Windows) while the window is hidden, and shown when
+        // the window is shown again. Save commits it before the window is
+        // hidden.
+        target: control.Window.window
+
+        function onVisibleChanged() {
+            if ( !control.Window.window.visible ) {
+                control.resetText()
+            }
+        }
+    }
+
     contentItem: SigmaTextField {
         id: textField
 
         implicitWidth: control.inputFieldWidth
-        text: control.textFromValue( control.value, control.locale )
+        text: control.valueText()
         radius: 0
         dropShadow: false
         horizontalAlignment: Qt.AlignHCenter
@@ -46,8 +87,8 @@ SpinBox {
         KeyNavigation.tab: control.KeyNavigation.tab
         KeyNavigation.left: KeyNavigation.backtab
         KeyNavigation.right: KeyNavigation.tab
-        Keys.onDownPressed: control.decrease()
-        Keys.onUpPressed: control.increase()
+        Keys.onDownPressed: control.step( false )
+        Keys.onUpPressed: control.step( true )
         Keys.onEnterPressed: control.Keys.onEnterPressed
     }
 

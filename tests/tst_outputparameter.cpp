@@ -52,6 +52,7 @@ private slots:
 
     void equality_dependsOnlyOnFormulaAndConfidence();
     void setConfidence_isClampedToValidRange();
+    void setConfidence_nanIsCorrected();
     void setLocked_emitsLockedChanged();
 
 private:
@@ -612,7 +613,48 @@ void tst_outputparameter::setConfidence_isClampedToValidRange() {
     output.setConfidence( -0.5 );         // below minimum (0.)
     QCOMPARE( output.getConfidence(), 0. );
 
+    // Infinity is out of range like any other value: set to the nearest
+    // limit
+    QTest::ignoreMessage(
+        QtCriticalMsg,
+        QRegularExpression(
+            "Invalid level of confidence value of '.*' set to '0.999'"
+        )
+    );
+    output.setConfidence( qInf() );       // above maximum (0.999)
+    QCOMPARE( output.getConfidence(), 0.999 );
+
+    QTest::ignoreMessage(
+        QtCriticalMsg,
+        QRegularExpression(
+            "Invalid level of confidence value of '.*' set to '0'"
+        )
+    );
+    output.setConfidence( -qInf() );      // below minimum (0.)
+    QCOMPARE( output.getConfidence(), 0. );
+
     output.setConfidence( 0.95 );
+    QCOMPARE( output.getConfidence(), 0.95 );
+}
+
+
+void tst_outputparameter::setConfidence_nanIsCorrected() {
+    // Regression test: NaN passed the range checks of correctedConfidence(),
+    // so it was stored as the level of confidence. It's set to the default.
+    OutputParameter output {};
+    output.setConfidence( 0.99 );
+
+    QTest::ignoreMessage(
+        QtCriticalMsg,
+        QRegularExpression(
+            "Invalid level of confidence value of '.*' set to '0.95'"
+        )
+    );
+    output.setConfidence( qQNaN() );
+    QCOMPARE( output.getConfidence(), 0.95 );
+
+    output.setConfidence( 0.99 );
+    output.setConfidence( qQNaN(), false );     // without logging
     QCOMPARE( output.getConfidence(), 0.95 );
 }
 

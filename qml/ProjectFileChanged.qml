@@ -23,10 +23,18 @@ BaseDialog {
     // Set when one of the actions is chosen, so hiding the dialog otherwise
     // counts as Cancel
     property bool actionChosen: false
+    // The dialog has been hidden, but closing hasn't finished yet (the click
+    // that hid it is still being handled, Cancel isn't recorded yet). The
+    // dialog must not be shown again until closed() is emitted.
+    property bool closing: false
     // The project files for which the user chose Cancel in the changed and
     // the removed mode
     property url changedCancelledFor
     property url removedCancelledFor
+
+    // Emitted when closing has finished (after the action or after Cancel
+    // has been recorded): the dialog can be shown again
+    signal closed()
 
     function chooseAction( action ) {
         control.actionChosen = true
@@ -50,16 +58,20 @@ BaseDialog {
         control.removedCancelledFor = ""
     }
 
-    function recordCancelled() {
-        if ( control.visible || control.actionChosen ) {
-            return
+    function finishClosing() {
+        // Records Cancel when no action was chosen. The mode can't have
+        // changed since the dialog was hidden: it isn't shown again while
+        // closing.
+        if ( !control.actionChosen ) {
+            if ( control.removed ) {
+                control.removedCancelledFor = Properties.projectFilePath
+            }
+            else {
+                control.changedCancelledFor = Properties.projectFilePath
+            }
         }
-        if ( control.removed ) {
-            control.removedCancelledFor = Properties.projectFilePath
-        }
-        else {
-            control.changedCancelledFor = Properties.projectFilePath
-        }
+        control.closing = false
+        control.closed()
     }
 
     onVisibleChanged: {
@@ -67,9 +79,10 @@ BaseDialog {
             control.actionChosen = false
         }
         else {
-            // Checked later: BaseDialog's secondary button hides the dialog
-            // before the action of this dialog is chosen
-            Qt.callLater( control.recordCancelled )
+            // Finished later: BaseDialog's secondary button hides the dialog
+            // before the action of this dialog is chosen (in the same click)
+            control.closing = true
+            Qt.callLater( control.finishClosing )
         }
     }
 

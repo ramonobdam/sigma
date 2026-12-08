@@ -78,6 +78,8 @@ private slots:
     void userClearProject_clearsEverythingAndIsUndoable();
 
     void projectFromJson_addsNewUnit();
+    void addUnit_trimsAndAddsOnce();
+    void addAndUpdateParameters_addUnits();
 
     void getSelectedInputParameterReferences_returnsCorrectOutputs();
     void getSelectedCorrelationReferences_returnsCorrectOutputs();
@@ -1740,6 +1742,85 @@ void tst_uncertaintycalculation::projectFromJson_addsNewUnit() {
     calc2.newProject();
 }
 
+
+void tst_uncertaintycalculation::addUnit_trimsAndAddsOnce() {
+    // A unit is trimmed like the unit of a parameter (Parameter::setUnit()),
+    // so the unit of a parameter is found in the units list
+    UncertaintyCalculation calc {};
+    const QStringList defaultUnits { calc.unitsModel()->stringList() };
+    QVERIFY( !defaultUnits.contains( "furlong" ) );
+
+    calc.addUnit( " furlong " );
+    QStringList units { calc.unitsModel()->stringList() };
+    QCOMPARE( units.size(), defaultUnits.size() + 1 );
+    QVERIFY( units.contains( "furlong" ) );
+    QVERIFY( !units.contains( " furlong " ) );
+
+    // An existing unit, also with white space, isn't added again
+    calc.addUnit( "furlong" );
+    calc.addUnit( "\tfurlong\n" );
+    QCOMPARE( calc.unitsModel()->stringList(), units );
+
+    // The list stays sorted
+    units.sort();
+    QCOMPARE( calc.unitsModel()->stringList(), units );
+}
+
+
+void tst_uncertaintycalculation::addAndUpdateParameters_addUnits() {
+    // Every unit of a parameter is in the list of units: adding and updating
+    // an input or output parameter adds its (trimmed) unit
+    UncertaintyCalculation calc {};
+    const QStringList defaultUnits { calc.unitsModel()->stringList() };
+    const auto units = [ &calc ]() {
+        return calc.unitsModel()->stringList();
+    };
+    for ( const QString &unit : { "furlong", "parsec", "fathom", "league" } ) {
+        QVERIFY( !defaultUnits.contains( unit ) );
+    }
+
+    InputParameter x1 {};
+    x1.setName( "X1" );
+    x1.setUnit( " furlong " );
+    calc.addInputParameter( &x1 );
+    QVERIFY( units().contains( "furlong" ) );
+
+    OutputParameter y1 {};
+    y1.setName( "Y1" );
+    y1.setFormula( "X1" );
+    y1.setUnit( "parsec" );
+    calc.addOutputParameter( &y1 );
+    QVERIFY( units().contains( "parsec" ) );
+
+    InputParameter::getInputModel()->selectRow(
+        InputParameter::getRowIndex(
+            InputParameter::getByName( "X1" )->getId()
+        )
+    );
+    InputParameter updatedX1 { x1 };
+    updatedX1.setUnit( "fathom" );
+    QVERIFY( calc.updateInputParameter( &updatedX1 ) );
+    QVERIFY( units().contains( "fathom" ) );
+
+    OutputParameter::getOutputModel()->selectRow(
+        OutputParameter::getRowIndex(
+            OutputParameter::getByName( "Y1" )->getId()
+        )
+    );
+    OutputParameter updatedY1 { y1 };
+    updatedY1.setUnit( "league" );
+    QVERIFY( calc.updateOutputParameter( &updatedY1 ) );
+    QVERIFY( units().contains( "league" ) );
+
+    // Each unit once, the default units are kept and the list stays sorted
+    QCOMPARE( units().size(), defaultUnits.size() + 4 );
+    QStringList sortedUnits { units() };
+    sortedUnits.sort();
+    QCOMPARE( units(), sortedUnits );
+
+    // Clear the models while 'calc' is still alive
+    calc.newProject();
+}
 
 void tst_uncertaintycalculation::getSelectedInputParameterReferences_returnsCorrectOutputs(
 ) {

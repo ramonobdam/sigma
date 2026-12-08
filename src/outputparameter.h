@@ -273,6 +273,7 @@ private:
     static constexpr QLatin1StringView sUpdateErrorString {
         "Invalid output parameter '%1' could not be updated in the model"
     };
+    static constexpr double sDefaultConfidence { 0.95 };
     static constexpr double sMaxConfidence { 0.999 };
     static constexpr double sMinConfidence { 0. };
     static constexpr int sErrorCodeLength { 9 };

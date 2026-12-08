@@ -17,9 +17,48 @@ ApplicationWindow {
     property int titleBarHeight:
         Math.max( SafeArea.margins.top, Properties.minimumTitleBarHeight )
 
-    // Project file monitor: the dialog that is waiting to be shown
-    // (ProjectFileChanged.Mode, None when none)
-    property int pendingProjectFileDialog: ProjectFileChanged.None
+    // A window or (file) dialog that locks undo/redo is open: any other
+    // window or dialog, except the undo history window and the correlations
+    // window itself (its windows to edit or delete a correlation do lock)
+    readonly property bool undoRedoLockingOpen:
+        inputParamWindow.visible ||
+        outputParamWindow.visible ||
+        correlationsWindow.editOrDeleteOpen ||
+        deleteInputParamDialog.visible ||
+        deleteOutputParamDialog.visible ||
+        settingsWindow.visible ||
+        aboutWindow.visible ||
+        fileDialog.visible ||
+        clearDialog.visible ||
+        discardUnsavedChanges.visible ||
+        projectFailed.visible ||
+        csvDialog.windowOpen ||
+        samplesDialog.windowOpen
+
+    // Any other window or (file) dialog is open
+    readonly property bool otherWindowOpen: undoRedoLockingOpen ||
+                                            correlationsWindow.windowOpen ||
+                                            undoHistoryWindow.visible
+
+    // Undo and redo (Properties.canUndo and Properties.canRedo) aren't
+    // available while a window or dialog that locks them is open. That
+    // includes the ProjectFileChanged dialog, which isn't in otherWindowOpen:
+    // ProjectFileMonitor postpones the dialog while another window is open.
+    Binding {
+        target: Properties
+        property: "undoRedoLocked"
+        value: window.undoRedoLockingOpen || projectFileChanged.visible
+    }
+
+    // The menu items that open a window, change the project or control the
+    // simulation aren't available while any other window or dialog is open
+    // (MenuState). Their shortcuts would also work while a modal window is
+    // open.
+    Binding {
+        target: Properties
+        property: "windowOpen"
+        value: window.otherWindowOpen || projectFileChanged.visible
+    }
 
     function reloadProject() {
         const url = Properties.projectFilePath
@@ -29,68 +68,6 @@ ApplicationWindow {
             projectFailed.afterSave = null
             projectFailed.show()
         }
-    }
-
-    function otherWindowOpen() {
-        // Any other window or (file) dialog is open
-        return inputParamWindow.visible ||
-               outputParamWindow.visible ||
-               correlationsWindow.windowOpen ||
-               deleteInputParamDialog.visible ||
-               deleteOutputParamDialog.visible ||
-               settingsWindow.visible ||
-               aboutWindow.visible ||
-               undoHistoryWindow.visible ||
-               fileDialog.visible ||
-               clearDialog.visible ||
-               discardUnsavedChanges.visible ||
-               projectFailed.visible ||
-               csvDialog.windowOpen ||
-               samplesDialog.windowOpen
-    }
-
-    function showProjectFileDialog() {
-        // Shows the pending project file dialog, unless it has to be
-        // postponed: while the main window isn't active, a Monte Carlo
-        // simulation runs, or another window or dialog is open. A dialog is
-        // no longer needed when the project file is in sync again (saved,
-        // loaded or new project).
-        if ( !calculation.projectFileOutOfSync ) {
-            window.pendingProjectFileDialog = ProjectFileChanged.None
-        }
-        if (
-            window.pendingProjectFileDialog === ProjectFileChanged.None ||
-            projectFileChanged.visible ||
-            !window.active ||
-            Properties.outputLocked ||
-            otherWindowOpen()
-        ) {
-            return
-        }
-        projectFileChanged.mode = window.pendingProjectFileDialog
-        window.pendingProjectFileDialog = ProjectFileChanged.None
-        projectFileChanged.show()
-    }
-
-    function requestProjectFileDialog( mode ) {
-        // mode: ProjectFileChanged.Changed or ProjectFileChanged.Removed. Not
-        // asked again for the same open project file after Cancel.
-        if (
-            projectFileChanged.isCancelledFor(
-                mode,
-                Properties.projectFilePath
-            )
-        ) {
-            return
-        }
-        window.pendingProjectFileDialog = mode
-        showProjectFileDialog()
-    }
-
-    function resetProjectFileDialogs() {
-        // Another project file, or a project was opened
-        window.pendingProjectFileDialog = ProjectFileChanged.None
-        projectFileChanged.resetCancelled()
     }
 
     // The optional function afterSave (e.g. closing the window or opening a
@@ -289,40 +266,39 @@ ApplicationWindow {
     onActiveChanged: {
         if ( window.active ) {
             // Also notices changes the file system didn't report (e.g. on
-            // network drives), and shows a postponed dialog
+            // network drives). A postponed dialog is shown by
+            // projectFileMonitor.
             calculation.checkProjectFile()
-            showProjectFileDialog()
         }
+    }
+
+    ProjectFileMonitor {
+        id: projectFileMonitor
+
+        dialog: projectFileChanged
+        windowActive: window.active
+        outputLocked: Properties.outputLocked
+        otherWindowOpen: window.otherWindowOpen
+        outOfSync: calculation.projectFileOutOfSync
+        projectFilePath: Properties.projectFilePath
     }
 
     Connections {
-        // Project file monitor
+        // Project file changes outside of Sigma
         target: calculation
 
         function onProjectFileModified() {
-            window.requestProjectFileDialog( ProjectFileChanged.Changed )
+            projectFileMonitor.request( ProjectFileChanged.Changed )
         }
         function onProjectFileRemoved() {
-            window.requestProjectFileDialog( ProjectFileChanged.Removed )
+            projectFileMonitor.request( ProjectFileChanged.Removed )
         }
         function onProjectFilePathChanged() {
-            window.resetProjectFileDialogs()
+            projectFileMonitor.reset()
         }
         function onProjectLoaded() {
-            window.resetProjectFileDialogs()
+            projectFileMonitor.reset()
         }
-        function onOutputLockedChanged() {
-            window.showProjectFileDialog()
-        }
-    }
-
-    Timer {
-        // Retries a postponed project file dialog (e.g. after another window
-        // or dialog has been closed)
-        interval: 500
-        repeat: true
-        running: window.pendingProjectFileDialog !== ProjectFileChanged.None
-        onTriggered: { window.showProjectFileDialog() }
     }
 
     Settings {
@@ -414,29 +390,35 @@ ApplicationWindow {
                 implicitWidth: 220
 
                 SigmaMenuBarMenuItem {
+                    objectName: "settingsMenuItem"
                     // Moved to Application Menu on Mac by the OS
                     text: "Settings..."
                     // StandardKey.Preferences gives Cmd+, on macOS, but on
                     // Windows it's the (rare) dedicated Settings key
                     shortcut: Qt.platform.os === "osx" ? StandardKey.Preferences
                                                        : "Ctrl+,"
+                    enabled: !Properties.windowOpen
                     onTriggered: { openSettings() }
                 }
 
                 ContextMenuRule {}
 
                 SigmaMenuBarMenuItem {
+                    objectName: "aboutMenuItem"
                     // Moved to Application Menu on Mac by the OS
                     text: "About " + Application.name + "..."
+                    enabled: !Properties.windowOpen
                     onTriggered: { openAbout() }
                 }
 
                 ContextMenuRule {}
 
                 SigmaMenuBarMenuItem {
+                    objectName: "exitMenuItem"
                     // Moved to Application Menu on Mac by the OS
                     text: Properties.macOS ? "Quit" : "Exit"
                     shortcut: StandardKey.Close
+                    enabled: !Properties.windowOpen
                     onTriggered: { closeWindow() }
                 }
             }
@@ -446,26 +428,34 @@ ApplicationWindow {
                 implicitWidth: 320
 
                 SigmaMenuBarMenuItem {
+                    objectName: "newMenuItem"
                     text: "New..."
                     shortcut: StandardKey.New
-                    enabled: !Properties.outputLocked
+                    enabled: MenuState.canOpen( Properties.outputLocked,
+                                                Properties.windowOpen )
                     onTriggered: { newProject() }
                 }
 
                 SigmaMenuBarMenuItem {
+                    objectName: "openMenuItem"
                     text: "Open..."
                     shortcut: StandardKey.Open
-                    enabled: !Properties.outputLocked
+                    enabled: MenuState.canOpen( Properties.outputLocked,
+                                                Properties.windowOpen )
                     onTriggered: { openProject() }
                 }
 
                 ContextMenuRule {}
 
                 SigmaMenuBarMenuItem {
+                    objectName: "saveMenuItem"
                     text: "Save"
                     shortcut: StandardKey.Save
-                    enabled: !Properties.outputLocked &&
-                             Properties.unsavedChanges
+                    enabled: MenuState.canSave(
+                                 Properties.outputLocked,
+                                 Properties.unsavedChanges,
+                                 Properties.windowOpen
+                             )
                     onTriggered: {
                         Properties.filePathNotEmpty ? saveProject() :
                                                       saveProjectAs()
@@ -473,18 +463,23 @@ ApplicationWindow {
                 }
 
                 SigmaMenuBarMenuItem {
+                    objectName: "saveAsMenuItem"
                     text: "Save As..."
                     shortcut: StandardKey.SaveAs
-                    enabled: !Properties.outputLocked
+                    enabled: MenuState.canOpen( Properties.outputLocked,
+                                                Properties.windowOpen )
                     onTriggered: { saveProjectAs() }
                 }
 
                 ContextMenuRule {}
 
                 SigmaMenuBarMenuItem {
+                    objectName: "autoSaveMenuItem"
                     text: "Auto Save"
                     checkable: true
                     checked: Properties.autoSaveProject
+                    // Saves the project when switched on
+                    enabled: !Properties.windowOpen
                     onTriggered: {
                         appSettings.setAutoSaveProject( this.checked )
                         // When Auto Save is switched on, save any unsaved changes
@@ -495,6 +490,7 @@ ApplicationWindow {
                 }
 
                 SigmaMenuBarMenuItem {
+                    objectName: "restoreLastProjectMenuItem"
                     text: "Restore last project on startup"
                     checkable: true
                     checked: Properties.restoreLastProject
@@ -504,19 +500,23 @@ ApplicationWindow {
                 ContextMenuRule {}
 
                 SigmaMenuBarMenuItem {
+                    objectName: "clearMenuItem"
                     text: "Clear..."
                     shortcut: "Ctrl+Delete"
                     onTriggered: { clearProject() }
-                    enabled: !Properties.outputLocked
+                    enabled: MenuState.canOpen( Properties.outputLocked,
+                                                Properties.windowOpen )
                 }
 
                 ContextMenuRule {}
 
                 SigmaMenuBarMenuItem {
+                    objectName: "exportCSVMenuItem"
                     text: "Export results to CSV file..."
                     shortcut: "Ctrl+E"
                     onTriggered: { openCSV() }
-                    enabled: !Properties.outputLocked
+                    enabled: MenuState.canOpen( Properties.outputLocked,
+                                                Properties.windowOpen )
                 }
             }
 
@@ -525,6 +525,7 @@ ApplicationWindow {
                 implicitWidth: 250
 
                 SigmaMenuBarMenuItem {
+                    objectName: "undoMenuItem"
                     text: Properties.buttonTextUndo
                     shortcut: StandardKey.Undo
                     enabled: Properties.canUndo
@@ -532,6 +533,7 @@ ApplicationWindow {
                 }
 
                 SigmaMenuBarMenuItem {
+                    objectName: "redoMenuItem"
                     text: Properties.buttonTextRedo
                     shortcut: StandardKey.Redo
                     enabled: Properties.canRedo
@@ -541,19 +543,23 @@ ApplicationWindow {
                 ContextMenuRule {}
 
                 SigmaMenuBarMenuItem {
+                    objectName: "undoHistoryMenuItem"
                     text: "Undo history..."
                     shortcut: "Ctrl+Shift+H"
-                    enabled: !Properties.outputLocked
+                    enabled: MenuState.canOpen( Properties.outputLocked,
+                                                Properties.windowOpen )
                     onTriggered: { openUndoHistory() }
                 }
 
                 ContextMenuRule {}
 
                 SigmaMenuBarMenuItem {
+                    objectName: "clearProjectMenuItem"
                     text: "Clear project..."
                     shortcut: "Ctrl+Delete"
                     onTriggered: { clearProject() }
-                    enabled: !Properties.outputLocked
+                    enabled: MenuState.canOpen( Properties.outputLocked,
+                                                Properties.windowOpen )
                 }
             }
 
@@ -562,15 +568,18 @@ ApplicationWindow {
                 implicitWidth: 270
 
                 SigmaMenuBarMenuItem {
+                    objectName: "addInputMenuItem"
                     text: "Add new..."
                     shortcut: "Ctrl+Shift+I"
-                    enabled: !Properties.outputLocked
+                    enabled: MenuState.canOpen( Properties.outputLocked,
+                                                Properties.windowOpen )
                     onTriggered: { openInputParam( false ) }
                 }
 
                 ContextMenuRule {}
 
                 SigmaMenuBarMenuItem {
+                    objectName: "editInputMenuItem"
                     text: "Edit" +
                           (
                                Properties.inputParamAvailable ?
@@ -578,12 +587,16 @@ ApplicationWindow {
                                    ""
                           )
                           + "..."
-                    enabled: !Properties.outputLocked &&
-                             Properties.inputParamAvailable
+                    enabled: MenuState.canEditParameter(
+                                 Properties.outputLocked,
+                                 Properties.inputParamAvailable,
+                                 Properties.windowOpen
+                             )
                     onTriggered:  { openInputParam( true ) }
                 }
 
                 SigmaMenuBarMenuItem {
+                    objectName: "deleteInputMenuItem"
                     text: "Delete" +
                           (
                               Properties.inputParamAvailable ?
@@ -591,17 +604,22 @@ ApplicationWindow {
                                   ""
                           ) +
                           "..."
-                    enabled: !Properties.outputLocked &&
-                             Properties.inputParamAvailable
+                    enabled: MenuState.canEditParameter(
+                                 Properties.outputLocked,
+                                 Properties.inputParamAvailable,
+                                 Properties.windowOpen
+                             )
                     onTriggered: { deleteInputParam() }
                 }
 
                 ContextMenuRule {}
 
                 SigmaMenuBarMenuItem {
+                    objectName: "correlationsMenuItem"
                     text: "Correlations..."
                     shortcut: "Ctrl+Shift+C"
-                    enabled: !Properties.outputLocked
+                    enabled: MenuState.canOpen( Properties.outputLocked,
+                                                Properties.windowOpen )
                     onTriggered: { openCorrelations() }
                 }
             }
@@ -611,15 +629,18 @@ ApplicationWindow {
                 implicitWidth: 270
 
                 SigmaMenuBarMenuItem {
+                    objectName: "addOutputMenuItem"
                     text: "Add new..."
                     shortcut: "Ctrl+Shift+O"
-                    enabled: !Properties.outputLocked
+                    enabled: MenuState.canOpen( Properties.outputLocked,
+                                                Properties.windowOpen )
                     onTriggered: { openOutputParam( false ) }
                 }
 
                 ContextMenuRule {}
 
                 SigmaMenuBarMenuItem {
+                    objectName: "editOutputMenuItem"
                     text: "Edit" +
                           (
                               Properties.outputParamAvailable ?
@@ -627,12 +648,16 @@ ApplicationWindow {
                                   ""
                           ) +
                           "..."
-                    enabled: !Properties.outputLocked &&
-                             Properties.outputParamAvailable
+                    enabled: MenuState.canEditParameter(
+                                 Properties.outputLocked,
+                                 Properties.outputParamAvailable,
+                                 Properties.windowOpen
+                             )
                     onTriggered: { openOutputParam( true ) }
                 }
 
                 SigmaMenuBarMenuItem {
+                    objectName: "deleteOutputMenuItem"
                     text: "Delete" +
                           (
                               Properties.outputParamAvailable ?
@@ -640,8 +665,11 @@ ApplicationWindow {
                                   ""
                           )
                           + "..."
-                    enabled: !Properties.outputLocked &&
-                             Properties.outputParamAvailable
+                    enabled: MenuState.canEditParameter(
+                                 Properties.outputLocked,
+                                 Properties.outputParamAvailable,
+                                 Properties.windowOpen
+                             )
                     onTriggered: { deleteOutputParam() }
                 }
             }
@@ -651,22 +679,37 @@ ApplicationWindow {
                 implicitWidth: 300
 
                 SigmaMenuBarMenuItem {
+                    objectName: "startMenuItem"
                     text: "Start"
                     shortcut: "Ctrl+R"
-                    enabled: calculation.outputValid && !Properties.outputLocked
+                    enabled: MenuState.canStartMonteCarlo(
+                        calculation.outputValid,
+                        Properties.outputLocked,
+                        Properties.windowOpen
+                    )
                     onTriggered: calculation.runMonteCarlo()
                 }
 
                 SigmaMenuBarMenuItem {
+                    objectName: "startExportMenuItem"
                     text: "Start and export samples..."
-                    enabled: calculation.outputValid && !Properties.outputLocked
+                    enabled: MenuState.canStartMonteCarlo(
+                        calculation.outputValid,
+                        Properties.outputLocked,
+                        Properties.windowOpen
+                    )
                     onTriggered: samplesDialog.open()
                 }
 
                 SigmaMenuBarMenuItem {
+                    objectName: "stopMenuItem"
                     text: "Stop"
                     shortcut: "Ctrl+T"
-                    enabled: calculation.outputValid && Properties.outputLocked
+                    enabled: MenuState.canStopMonteCarlo(
+                        calculation.outputValid,
+                        Properties.outputLocked,
+                        Properties.windowOpen
+                    )
                     onTriggered: calculation.stopMonteCarlo()
                 }
             }
@@ -751,6 +794,7 @@ ApplicationWindow {
 
                     Card {
                         id: inputParamCard
+                        objectName: "inputParamCard"
 
                         title: "Input parameters"
                         ContextMenu.menu: TableContextMenu {
@@ -774,6 +818,7 @@ ApplicationWindow {
 
                             SecondaryButton {
                                 id: addInputParamButton
+                                objectName: "addInputParamButton"
 
                                 text: Properties.buttonTextNew
                                 backgroundColor: Properties.colorRaised
@@ -795,6 +840,7 @@ ApplicationWindow {
 
                             SecondaryButton {
                                 id: correlationsButton
+                                objectName: "correlationsButton"
 
                                 text: "Correlations"
                                 backgroundColor: Properties.colorRaised
@@ -817,6 +863,7 @@ ApplicationWindow {
 
                         Table {
                             id: inputTable
+                            objectName: "inputTable"
 
                             anchors {
                                 top: inputParamCard.header.bottom
@@ -858,6 +905,7 @@ ApplicationWindow {
 
                     Card {
                         id: outputParamCard
+                        objectName: "outputParamCard"
 
                         title: Properties.titleOutputParameters
                         ContextMenu.menu: TableContextMenu {
@@ -879,6 +927,7 @@ ApplicationWindow {
 
                             SecondaryButton {
                                 id: addOutputParamButton
+                                objectName: "addOutputParamButton"
 
                                 text: Properties.buttonTextNew
                                 backgroundColor: Properties.colorRaised
@@ -899,6 +948,7 @@ ApplicationWindow {
 
                         Table {
                             id: outputTable
+                            objectName: "outputTable"
 
                             anchors {
                                 top: outputParamCard.header.bottom
@@ -947,6 +997,7 @@ ApplicationWindow {
 
                 Card {
                     id: resultsCard
+                    objectName: "resultsCard"
 
                     title: Properties.titleCombinedUncertainty
                     ContextMenu.menu: TableContextMenu {
@@ -956,6 +1007,7 @@ ApplicationWindow {
 
                     Table {
                         id: resultsTable
+                        objectName: "resultsTable"
 
                         anchors {
                             top: resultsCard.header.bottom
@@ -996,6 +1048,7 @@ ApplicationWindow {
 
                     Table {
                         id: budgetTable
+                        objectName: "budgetTable"
 
                         anchors {
                             top: budgetHeader.bottom
@@ -1033,6 +1086,7 @@ ApplicationWindow {
 
             Card {
                 id: monteCarloCard
+                objectName: "monteCarloCard"
 
                 title: Properties.titleMonteCarlo
                 ContextMenu.menu: MonteCarloContextMenu {
@@ -1052,6 +1106,7 @@ ApplicationWindow {
 
                     SecondaryButton {
                         id: runMonteCarloButton
+                        objectName: "runMonteCarloButton"
 
                         anchors {
                             right: parent.right
@@ -1066,7 +1121,10 @@ ApplicationWindow {
                                 Properties.tipStartMonteCarlo :
                                 Properties.tipStopMonteCarlo
                         toolTipTextDisabled: Properties.tipSelectValidOutput
-                        enabled: calculation.outputValid
+                        // Start or stop (canStartMonteCarlo() or
+                        // canStopMonteCarlo())
+                        enabled: calculation.outputValid &&
+                                 !Properties.windowOpen
                         onClicked: !Properties.outputLocked ?
                                        calculation.runMonteCarlo() :
                                        calculation.stopMonteCarlo()
@@ -1143,6 +1201,7 @@ ApplicationWindow {
 
                         GraphsView {
                             id: histogram
+                            objectName: "histogram"
 
                             anchors {
                                 top: histogramHeading.bottom
@@ -1262,6 +1321,7 @@ ApplicationWindow {
 
                         SigmaBusyIndicator {
                             id: monteCarloBusyIndicator
+                            objectName: "monteCarloBusyIndicator"
 
                             anchors.centerIn: histogram
                             anchors.verticalCenterOffset: -Properties.spacingXL
@@ -1271,6 +1331,7 @@ ApplicationWindow {
 
                         ProgressBar {
                             id: monteCarloProgressBar
+                            objectName: "monteCarloProgressBar"
 
                             anchors {
                                 left: parent.left
@@ -1311,78 +1372,93 @@ ApplicationWindow {
     // Instantiate the various dialogs
     InputParamWindow {
         id: inputParamWindow
+        objectName: "inputParamWindow"
 
         tableView: inputTable.tableView
     }
 
     OutputParamWindow {
         id: outputParamWindow
+        objectName: "outputParamWindow"
 
         tableView: outputTable.tableView
     }
 
     CorrelationsWindow {
         id: correlationsWindow
+        objectName: "correlationsWindow"
 
         tableView: inputTable.tableView
     }
 
     DeleteInputParameterDialog {
         id: deleteInputParamDialog
+        objectName: "deleteInputParamDialog"
 
         transientParent: window
     }
 
     DeleteOutputParameterDialog {
         id: deleteOutputParamDialog
+        objectName: "deleteOutputParamDialog"
 
         transientParent: window
     }
 
     SettingsWindow {
         id: settingsWindow
+        objectName: "settingsWindow"
     }
 
     AboutWindow {
         id: aboutWindow
+        objectName: "aboutWindow"
     }
 
     UndoHistoryWindow {
         id: undoHistoryWindow
+        objectName: "undoHistoryWindow"
     }
 
     ProjectDialog {
         id: fileDialog
+        objectName: "fileDialog"
     }
 
     ClearDialog {
         id: clearDialog
+        objectName: "clearDialog"
 
         transientParent: window
     }
 
     DiscardUnsavedChanges {
         id: discardUnsavedChanges
+        objectName: "discardUnsavedChanges"
 
         transientParent: window
     }
 
     ProjectFailed {
         id: projectFailed
+        objectName: "projectFailed"
 
         transientParent: window
     }
 
     CSVDialog {
         id: csvDialog
+        objectName: "csvDialog"
     }
 
     SamplesDialog {
         id: samplesDialog
+        objectName: "samplesDialog"
     }
 
     ProjectFileChanged {
         id: projectFileChanged
+        objectName: "projectFileChanged"
 
         transientParent: window
     }

@@ -33,6 +33,7 @@ FileDialog {
 
     BaseDialog {
         id: csvFailedDialog
+        objectName: "csvFailedDialog"
         transientParent: control.parentWindow
 
         errorIcon: true

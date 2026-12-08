@@ -24,20 +24,35 @@ BaseContextMenu {
     }
 
     ContextMenuItem {
+        objectName: "startItem"
         text: "Start Monte Carlo simulation"
-        enabled: calculation.outputValid && !Properties.outputLocked
+        enabled: MenuState.canStartMonteCarlo(
+            calculation.outputValid,
+            Properties.outputLocked,
+            Properties.windowOpen
+        )
         onTriggered: { calculation.runMonteCarlo() }
     }
 
     ContextMenuItem {
+        objectName: "startExportItem"
         text: "Start and export samples..."
-        enabled: calculation.outputValid && !Properties.outputLocked
+        enabled: MenuState.canStartMonteCarlo(
+            calculation.outputValid,
+            Properties.outputLocked,
+            Properties.windowOpen
+        )
         onTriggered: { samplesDialog.open() }
     }
 
     ContextMenuItem {
+        objectName: "stopItem"
         text: "Stop Monte Carlo simulation"
-        enabled: calculation.outputValid && Properties.outputLocked
+        enabled: MenuState.canStopMonteCarlo(
+            calculation.outputValid,
+            Properties.outputLocked,
+            Properties.windowOpen
+        )
         onTriggered: { calculation.stopMonteCarlo() }
     }
 
@@ -48,17 +63,20 @@ BaseContextMenu {
 
     ContextMenuItem {
         id: copyItem
+        objectName: "copyItem"
         visible: control.value.length > 0
         text: "Copy value '" + control.value + "'"
         onTriggered: { copyToClipboard( control.value ) }
     }
 
     Rectangle {
+        objectName: "copyRule"
         height: copyItem.visible ? Properties.borderWidth : 0
         color: Properties.colorStrokeWeak
     }
 
     ContextMenuItem {
+        objectName: "exportItem"
         text: "Export results to CSV file..."
         onTriggered: { control.extraRequested() }
         enabled: !Properties.outputLocked

@@ -52,14 +52,20 @@ BaseWindow {
     }
 
     function setParam() {
-        // Set param to the current input field values
+        // Set param to the current input field values. The numbers are
+        // converted with the locale, like the validators accept them (e.g.
+        // with a group separator).
         param.setName( control.name )
         param.setUnit( control.unit )
-        param.setNominalValue( control.nominal )
+        param.setNominalValue(
+            Number.fromLocaleString( Qt.locale(), control.nominal )
+        )
 
         // stdUncertainty is set to zero when the 'none' distribution type is
         // chosen
-        let std = control.noneDistribution ? 0 : control.stdUncertainty
+        let std = control.noneDistribution ?
+                0 :
+                Number.fromLocaleString( Qt.locale(), control.stdUncertainty )
 
         param.setStdUncertainty( std )
         param.setDistribution( control.distribution )
@@ -80,16 +86,6 @@ BaseWindow {
         calculation.addInputParameter( param )
     }
 
-    function addUnit() {
-        // Add a new unit to the model (if unique)
-        if ( unitCombo.find( control.unit ) === -1 ) {
-            let newUnit = control.unit
-            calculation.addUnit( newUnit )
-            control.unit = newUnit
-            control.getCurrentIndexUnit()
-        }
-    }
-
     function getCurrentIndexUnit() {
         // Update the currentIndex of the ComboBox to the current unit
         unitCombo.currentIndex = unitCombo.indexOfValue( control.unit )
@@ -106,7 +102,7 @@ BaseWindow {
         // Save the parameter (when it is valid), close the popup and return
         // focus to TableView
         if ( control.allAcceptableInputs ) {
-            control.addUnit()
+            // Adding or updating the parameter adds its unit to the units
             if ( control.edit ) {
                 control.updateParam()
             }
@@ -144,7 +140,15 @@ BaseWindow {
                     nominalField.forceActiveFocus( focusReason )
                     break
                 case 3:
-                    stdUncertaintyField.forceActiveFocus( focusReason )
+                    // The standard uncertainty field is disabled for the
+                    // distribution none (it can't get the focus): the
+                    // distribution gets the focus instead
+                    if ( stdUncertaintyField.enabled ) {
+                        stdUncertaintyField.forceActiveFocus( focusReason )
+                    }
+                    else {
+                        distributionCombo.forceActiveFocus( focusReason )
+                    }
                     break
                 case 4:
                     distributionCombo.forceActiveFocus( focusReason )
@@ -176,8 +180,9 @@ BaseWindow {
     settingsKey: "inputParamWindow"
     settingsObject: Settings {}
     onVisibleChanged: {
+        // In addition to the handler of BaseWindow (frameless window and
+        // position)
         if ( control.visible ) {
-            control.restorePosition()
             control.getParam()
             if ( !control.edit ) {
                 control.name = calculation.getNewInputParameterName()
@@ -219,6 +224,7 @@ BaseWindow {
 
         SymbolTextField {
             id: nameField
+            objectName: "nameField"
 
             anchors {
                 top: nameLabel.bottom
@@ -252,6 +258,7 @@ BaseWindow {
 
         SymbolComboBox {
             id: unitCombo
+            objectName: "unitCombo"
 
             anchors {
                 top: unitLabel.bottom
@@ -283,6 +290,7 @@ BaseWindow {
 
         SigmaTextField {
             id: nominalField
+            objectName: "nominalField"
 
             anchors {
                 top: nominalLabel.bottom
@@ -305,6 +313,7 @@ BaseWindow {
 
         FormSubHeading {
             id: stdUncertaintyLabel
+            objectName: "stdUncertaintyLabel"
 
             anchors {
                 top: nominalField.bottom
@@ -314,7 +323,7 @@ BaseWindow {
             subText:
                 "Estimated standard deviation of the input parameter (≥" +
                 Number( doubleValidator.bottom ).toLocaleString(
-                    locale,
+                    Qt.locale(),
                     'f',
                     0
                 ) +
@@ -323,6 +332,7 @@ BaseWindow {
 
         SigmaTextField {
             id: stdUncertaintyField
+            objectName: "stdUncertaintyField"
 
             anchors {
                 top: stdUncertaintyLabel.bottom
@@ -351,6 +361,7 @@ BaseWindow {
             }
 
             SigmaToolTip {
+                objectName: "stdUncertaintyToolTip"
                 visible: stdUncertaintyField.hovered &&
                          !stdUncertaintyField.enabled
                 text: Properties.tipNoDistribution
@@ -370,6 +381,7 @@ BaseWindow {
 
         ComboBoxListModel {
             id: distributionCombo
+            objectName: "distributionCombo"
 
             anchors {
                 top: distributionLabel.bottom
@@ -388,6 +400,7 @@ BaseWindow {
 
         FormSubHeading {
             id: dofLabel
+            objectName: "dofLabel"
 
             anchors {
                 top: distributionCombo.bottom
@@ -397,12 +410,17 @@ BaseWindow {
             subText: "Infinite or a specified value (" +
                      dofStepper.from +
                      " to " +
-                     Number( dofStepper.to ).toLocaleString( locale, 'e', 0 ) +
+                     Number( dofStepper.to ).toLocaleString(
+                         Qt.locale(),
+                         'e',
+                         0
+                     ) +
                      ")"
         }
 
         SigmaCheckBox {
             id: dofCheckBox
+            objectName: "dofCheckBox"
 
             anchors {
                 top: dofLabel.bottom
@@ -418,6 +436,7 @@ BaseWindow {
 
         Stepper {
             id: dofStepper
+            objectName: "dofStepper"
 
             anchors {
                 top: dofCheckBox.top
@@ -438,6 +457,18 @@ BaseWindow {
                 notation: DoubleValidator.ScientificNotation
             }
 
+            // The validator accepts scientific notation (e.g. "1e3"), the
+            // default valueFromText() only integers. Text that isn't a number
+            // keeps the current value.
+            valueFromText: function( text, locale ) {
+                try {
+                    return Math.round( Number.fromLocaleString( locale, text ) )
+                }
+                catch ( error ) {
+                    return dofStepper.value
+                }
+            }
+
             KeyNavigation.backtab: dofCheckBox
             KeyNavigation.tab: saveButton
         }
@@ -454,6 +485,7 @@ BaseWindow {
 
         PrimaryButton {
             id: saveButton
+            objectName: "saveButton"
 
             anchors {
                 top: horizontalRule.bottom
@@ -478,6 +510,7 @@ BaseWindow {
 
         SecondaryButton {
             id: cancelButton
+            objectName: "cancelButton"
 
             anchors {
                 top: saveButton.top

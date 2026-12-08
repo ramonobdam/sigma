@@ -71,6 +71,23 @@ QJsonObject UncertaintyCalculation::projectToJson() const {
 }
 
 
+QList<QObject *> UncertaintyCalculation::getQmlModels() {
+    return {
+        inputItemModel(),
+        outputItemModel(),
+        correlationItemModel(),
+        resultsItemModel(),
+        budgetItemModel(),
+        distributionsModel(),
+        unitsModel(),
+        undoHistoryModel(),
+        inputSelectionModel(),
+        outputSelectionModel(),
+        correlationSelectionModel()
+    };
+}
+
+
 QString UncertaintyCalculation::getProjectFileName() const {
     return mProjectFilePath.fileName();
 }
@@ -562,6 +579,9 @@ void UncertaintyCalculation::addInputParameter(
             diffUtil.commitChanges(
                 "Add input parameter " + addedParameter->getName()
             );
+
+            // Every unit of a parameter is in the list of units
+            addUnit( addedParameter->getUnit() );
         }
     }
 }
@@ -586,14 +606,19 @@ void UncertaintyCalculation::addOutputParameter(
             );
 
             connectToOutputParameter( addedParameter );
+
+            // Every unit of a parameter is in the list of units
+            addUnit( addedParameter->getUnit() );
         }
     }
 }
 
 
 void UncertaintyCalculation::addUnit( const QString &name ) {
-    if ( !mUnits.contains( name ) ) {
-        mUnits.append( name );
+    // Trimmed like the unit of a parameter (Parameter::setUnit())
+    const QString unit { name.trimmed() };
+    if ( !mUnits.contains( unit ) ) {
+        mUnits.append( unit );
         mUnitsModel.setStringList( mUnits );
         mUnitsModel.sort( 0 );
     }
@@ -871,6 +896,9 @@ bool UncertaintyCalculation::updateInputParameter(
         }
 
         diffUtil.commitChanges( "Update input parameter " + originalName );
+
+        // Every unit of a parameter is in the list of units
+        addUnit( newParameter.getUnit() );
         return true;
     }
     return false;
@@ -912,6 +940,9 @@ bool UncertaintyCalculation::updateOutputParameter(
         emitAllResultsChanged();
 
         diffUtil.commitChanges( "Update output parameter " + originalName );
+
+        // Every unit of a parameter is in the list of units
+        addUnit( newParameter.getUnit() );
         return true;
     }
     return false;

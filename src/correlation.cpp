@@ -30,7 +30,7 @@ Correlation::Correlation(
 
 
 Correlation::Correlation( const Correlation &cor )
-    :   QObject { cor.parent() },
+    :   QObject {},
         Data { cor },
         mInputParameterAId { cor.getInputParameterAId() },
         mInputParameterBId { cor.getInputParameterBId() },
@@ -41,7 +41,6 @@ Correlation::Correlation( const Correlation &cor )
 Correlation & Correlation::operator= ( const Correlation &cor ) {
     if ( this != &cor ) {
         Data::operator=( cor );
-        setParent( cor.parent() );
         setInputParameterAId( cor.getInputParameterAId() );
         setInputParameterBId( cor.getInputParameterBId() );
         setCorrelation( cor.getCorrelation() );

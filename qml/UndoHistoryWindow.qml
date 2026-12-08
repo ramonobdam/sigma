@@ -19,9 +19,8 @@ BaseWindow {
         control.hide()
     }
 
-    function restoreState() {
-        // Restore the selected state of the UndoStack
-        let row = tableView.currentRow
+    function restoreState( row ) {
+        // Restore the state of the UndoStack at the row
         if ( row !== undoCursor && !Properties.outputLocked ) {
             calculation.restoreState( row )
         }
@@ -50,6 +49,8 @@ BaseWindow {
     settingsKey: "undoHistoryWindow"
     settingsObject: settings
     onVisibleChanged: {
+        // In addition to the handler of BaseWindow (frameless window and
+        // position)
         if ( control.visible ) {
             undoHistoryTable.forceActiveFocus()
         }
@@ -76,8 +77,9 @@ BaseWindow {
     Connections {
         target: historySelection
 
-        function onCurrentRowChanged() {
-            control.restoreState()
+        // The row of the signal: tableView.currentRow may not be updated yet
+        function onCurrentRowChanged( current, previous ) {
+            control.restoreState( current.row )
         }
     }
 
@@ -116,6 +118,7 @@ BaseWindow {
 
         Table {
             id: undoHistoryTable
+            objectName: "undoHistoryTable"
 
             anchors {
                 top: line.bottom
@@ -142,6 +145,10 @@ BaseWindow {
                                                              redoButton :
                                                              closeButton
                                                      )
+            // Tab/Right and Backtab/Left leave the table (it has one column)
+            // like the buttons lead to it
+            leftKeyFocusTarget: undoHistoryTable.upKeyFocusTarget
+            rightKeyFocusTarget: undoHistoryTable.downKeyFocusTarget
         }
 
         FormSubHeading {
@@ -155,6 +162,7 @@ BaseWindow {
 
         SecondaryButton {
             id: undoButton
+            objectName: "undoButton"
 
             anchors {
                 left: parent.left
@@ -174,6 +182,7 @@ BaseWindow {
 
         SecondaryButton {
             id: redoButton
+            objectName: "redoButton"
 
             anchors {
                 left: undoButton.right
@@ -195,6 +204,7 @@ BaseWindow {
 
         SecondaryButton {
             id: closeButton
+            objectName: "closeButton"
 
             anchors {
                 right: parent.right

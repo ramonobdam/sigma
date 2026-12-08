@@ -16,6 +16,7 @@ class tst_inputparameter : public QObject {
     Q_OBJECT
 
 private slots:
+    void initTestCase();
     void cleanup();
 
     void defaultConstruction_hasExpectedDefaults();
@@ -37,6 +38,14 @@ private slots:
     void equality_ignoresNameCaseAndUnit();
     void inputParameterIsConstant_onlyForNoneDistribution();
 };
+
+
+void tst_inputparameter::initTestCase() {
+    // The reserved constants (pi, epsilon, inf) are only added to the symbol
+    // table by clearModel() (and by UncertaintyCalculation in the app), so
+    // add them before the first test function runs
+    InputParameter::clearModel();
+}
 
 
 void tst_inputparameter::cleanup() {

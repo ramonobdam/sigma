@@ -19,6 +19,7 @@ BaseContextMenu {
 
     ContextMenuItem {
         id: addNewItem
+        objectName: "addNewItem"
         text: "Add new " + control.label + "..."
         enabled: !Properties.outputLocked
         onTriggered: { control.openRequested( false ) }
@@ -26,11 +27,13 @@ BaseContextMenu {
     }
 
     ContextMenuRule {
+        objectName: "editRule"
         visible: editItem.visible && addNewItem.visible
     }
 
     ContextMenuItem {
         id: editItem
+        objectName: "editItem"
         text: "Edit" + space + control.parameter + "..."
         enabled: !Properties.outputLocked
         onTriggered: { control.openRequested( true ) }
@@ -39,6 +42,7 @@ BaseContextMenu {
 
     ContextMenuItem {
         id: deleteItem
+        objectName: "deleteItem"
         text: "Delete" + space + control.parameter + "..."
         enabled: !Properties.outputLocked
         onTriggered: { control.deleteRequested() }
@@ -46,18 +50,21 @@ BaseContextMenu {
     }
 
     ContextMenuRule {
+        objectName: "copyRule"
         visible: copyItem.visible &&
                  ( deleteItem.visible || addNewItem.visible )
     }
 
     ContextMenuItem {
         id: copyItem
+        objectName: "copyItem"
         text: "Copy value '" + control.value + "'"
         onTriggered: { control.copyToClipboard( control.value ) }
         visible: control.value.length > 0
     }
 
     ContextMenuRule {
+        objectName: "extraRule"
         visible: extraItem.visible &&
                  (
                      addNewItem.visible ||
@@ -68,6 +75,7 @@ BaseContextMenu {
 
     ContextMenuItem {
         id: extraItem
+        objectName: "extraItem"
         text: control.extra
         enabled: !Properties.outputLocked
         onTriggered: { control.extraRequested() }

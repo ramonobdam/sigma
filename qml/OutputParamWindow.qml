@@ -46,13 +46,27 @@ BaseWindow {
     }
 
     function setParam() {
-        // Set param to the current input field values
+        // Set param to the current input field values. The level of
+        // confidence only when it's acceptable: Evaluate can be used with any
+        // text.
         param.setName( control.name )
         param.setUnit( control.unit )
         param.setFormula( control.formula )
-        param.setConfidence(
-                          Number.fromLocaleString( control.confidence ) / 100.
-                      )
+        if ( confidenceField.acceptableInput ) {
+            param.setConfidence(
+                control.confidenceFromText( control.confidence )
+            )
+        }
+    }
+
+    function confidenceFromText( text ) {
+        // The level of confidence as a fraction of the percentage text.
+        // Converted via an integer number of the smallest step of the field
+        // (0.1%), so e.g. 99.9 gives 0.999 exactly (99.9 / 100 is just above
+        // it).
+        const percentage = Number.fromLocaleString( Qt.locale(), text )
+        const scale = Math.pow( 10, confidenceField.decimals )
+        return Math.round( percentage * scale ) / ( 100 * scale )
     }
 
     function updateParam() {
@@ -66,16 +80,6 @@ BaseWindow {
         // Add a new OutputParameter
         control.setParam()
         calculation.addOutputParameter( param )
-    }
-
-    function addUnit() {
-        // Add a new unit to the model (if unique)
-        if ( unitCombo.find( control.unit ) === -1) {
-            let newUnit = control.unit
-            calculation.addUnit( newUnit )
-            control.unit = newUnit
-            control.getCurrentIndexUnit()
-        }
     }
 
     function getCurrentIndexUnit() {
@@ -94,7 +98,7 @@ BaseWindow {
         // Save the parameter (when the name is valid), close the popup and
         // return focus to TableView
         if ( control.allAcceptableInputs ) {
-            control.addUnit()
+            // Adding or updating the parameter adds its unit to the units
             if ( control.edit ) {
                 control.updateParam()
             }
@@ -168,6 +172,8 @@ BaseWindow {
     settingsKey: "outputParamWindow"
     settingsObject: Settings {}
     onVisibleChanged: {
+        // In addition to the handler of BaseWindow (frameless window and
+        // position)
         if ( control.visible ) {
             control.getParam()
             if ( !control.edit ) {
@@ -213,6 +219,7 @@ BaseWindow {
 
         SymbolTextField {
             id: nameField
+            objectName: "nameField"
 
             anchors {
                 top: nameLabel.bottom
@@ -246,6 +253,7 @@ BaseWindow {
 
         SymbolTextField {
             id: formulaField
+            objectName: "formulaField"
 
             anchors {
                 top: formulaLabel.bottom
@@ -301,6 +309,7 @@ BaseWindow {
 
         SecondaryButton {
             id: evaluateButton
+            objectName: "evaluateButton"
 
             anchors {
                 verticalCenter: formulaField.verticalCenter
@@ -319,6 +328,7 @@ BaseWindow {
 
         Item {
             id: statusMessage
+            objectName: "statusMessage"
 
             anchors {
                 top: formulaField.bottom
@@ -389,6 +399,7 @@ BaseWindow {
 
         ComboBoxListModel {
             id: paramCombo
+            objectName: "paramCombo"
 
             anchors {
                 top: insertParamLabel.bottom
@@ -413,6 +424,7 @@ BaseWindow {
 
         SecondaryButton {
             id: insertButton
+            objectName: "insertButton"
 
             anchors {
                 verticalCenter: paramCombo.verticalCenter
@@ -443,6 +455,7 @@ BaseWindow {
 
         SymbolComboBox {
             id: unitCombo
+            objectName: "unitCombo"
 
             anchors {
                 top: unitLabel.bottom
@@ -463,6 +476,7 @@ BaseWindow {
 
         FormSubHeading {
             id: confidenceLabel
+            objectName: "confidenceLabel"
 
             anchors {
                 top: unitCombo.bottom
@@ -479,14 +493,23 @@ BaseWindow {
 
         SigmaTextField {
             id: confidenceField
+            objectName: "confidenceField"
 
             property real validatorBottom: param.minConfidence * 100.
             property real validatorTop: param.maxConfidence * 100.
             property int decimals: 1
             property string bottomString:
-                Number( validatorBottom ).toLocaleString( locale, 'f', decimals)
+                Number( validatorBottom ).toLocaleString(
+                    Qt.locale(),
+                    'f',
+                    decimals
+                )
             property string topString:
-                Number( validatorTop ).toLocaleString( locale, 'f', decimals )
+                Number( validatorTop ).toLocaleString(
+                    Qt.locale(),
+                    'f',
+                    decimals
+                )
 
             anchors {
                 top: confidenceLabel.bottom
@@ -521,6 +544,7 @@ BaseWindow {
 
         PrimaryButton {
             id: saveButton
+            objectName: "saveButton"
 
             anchors {
                 top: horizontalRule.bottom
@@ -539,6 +563,7 @@ BaseWindow {
 
         SecondaryButton {
             id: cancelButton
+            objectName: "cancelButton"
 
             anchors {
                 top: saveButton.top

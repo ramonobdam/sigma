@@ -40,10 +40,18 @@ BaseWindow {
     }
 
     function setCorrelation() {
-        // Set correlation to the current input field values
+        // Set correlation to the current input field values. The coefficient
+        // is converted with the locale, like the validator accepts it (e.g.
+        // with a group separator). It's only converted when it's acceptable
+        // (also called when a parameter is chosen), otherwise the previous
+        // value is kept.
         correlation.setInputParameterAByName( control.paramA )
         correlation.setInputParameterBByName( control.paramB )
-        correlation.setCorrelation( control.coef )
+        if ( coefField.acceptableInput ) {
+            correlation.setCorrelation(
+                Number.fromLocaleString( Qt.locale(), control.coef )
+            )
+        }
     }
 
     function updateCorrelation() {
@@ -120,6 +128,15 @@ BaseWindow {
                                              control.paramB
                                          )
 
+        // Both parameters need to be chosen (a ComboBox is empty when its
+        // input parameter is removed while the window is open)
+        if ( control.paramA.length === 0 || control.paramB.length === 0 ) {
+            control.valid = false
+            control.unacceptableInputMessage =
+                    Properties.errorInputParamMissing
+            return
+        }
+
         // Both parameters need to be different
         if ( control.paramA == control.paramB ) {
             control.valid = false
@@ -153,6 +170,16 @@ BaseWindow {
         }
     }
 
+    function inputParametersChanged() {
+        // Check the correlation again when the input parameters change while
+        // the window is open. A safeguard: undo/redo, which could remove the
+        // chosen input parameter, isn't available while the window is open.
+        if ( control.visible ) {
+            control.setCorrelation()
+            control.showValid()
+        }
+    }
+
     function getCurrentIndexParamA( value ) {
         // Update the currentIndex of the ComboBox based on value
         let index = paramACombo.indexOfValue( value )
@@ -175,6 +202,8 @@ BaseWindow {
     settingsKey: "correlationEditWindow"
     settingsObject: Settings {}
     onVisibleChanged: {
+        // In addition to the handler of BaseWindow (frameless window and
+        // position)
         if ( control.visible ) {
             control.getCorrelation()
             control.setActiveFocus()
@@ -185,6 +214,28 @@ BaseWindow {
     // Working copy of the correlation to be defined or edited
     Correlation {
         id: correlation
+    }
+
+    // Check the correlation again when the input parameters change, after the
+    // ComboBoxes are updated (Qt.callLater())
+    Connections {
+        target: calculation.inputItemModel()
+
+        function onRowsInserted() {
+            Qt.callLater( control.inputParametersChanged )
+        }
+
+        function onRowsRemoved() {
+            Qt.callLater( control.inputParametersChanged )
+        }
+
+        function onDataChanged() {
+            Qt.callLater( control.inputParametersChanged )
+        }
+
+        function onModelReset() {
+            Qt.callLater( control.inputParametersChanged )
+        }
     }
 
     Item {
@@ -214,6 +265,7 @@ BaseWindow {
 
         ComboBoxListModel {
             id: paramACombo
+            objectName: "paramACombo"
 
             anchors {
                 top: paramALabel.bottom
@@ -247,6 +299,7 @@ BaseWindow {
 
         ComboBoxListModel {
             id: paramBCombo
+            objectName: "paramBCombo"
 
             anchors {
                 top: paramBLabel.bottom
@@ -283,13 +336,14 @@ BaseWindow {
 
         SigmaTextField {
             id: coefField
+            objectName: "coefField"
 
             property real bottomValue: correlation.minCorrelation
             property real topValue: correlation.maxCorrelation
             property string bottomString:
-                Number( bottomValue ).toLocaleString( locale, "f", 0)
+                Number( bottomValue ).toLocaleString( Qt.locale(), "f", 0 )
             property string topString:
-                Number( topValue ).toLocaleString( locale, "f", 0)
+                Number( topValue ).toLocaleString( Qt.locale(), "f", 0 )
 
             anchors {
                 top: coefLabel.bottom
@@ -321,6 +375,7 @@ BaseWindow {
 
         Item {
             id: unAcceptableCorrelation
+            objectName: "unAcceptableCorrelation"
 
             anchors {
                 top: coefField.bottom
@@ -391,6 +446,7 @@ BaseWindow {
 
         PrimaryButton {
             id: saveButton
+            objectName: "saveButton"
 
             anchors {
                 top: horizontalRule.bottom
@@ -414,6 +470,7 @@ BaseWindow {
 
         SecondaryButton {
             id: cancelButton
+            objectName: "cancelButton"
 
             anchors {
                 top: saveButton.top

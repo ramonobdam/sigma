@@ -41,6 +41,9 @@ public:
     );
 
     QJsonObject projectToJson() const;
+    // The models and selection models that QML uses. Their ownership has to
+    // remain with C++ (QQmlEngine::CppOwnership).
+    QList<QObject *> getQmlModels();
     QString getMonteCarloStatus() const;
     QString getSampleExportMessage() const;
     QString getProjectFileName() const;
@@ -108,7 +111,9 @@ public:
     Q_INVOKABLE void addCorrelation( const Correlation *correlation );
     Q_INVOKABLE void addInputParameter( const InputParameter *parameter );
     Q_INVOKABLE void addOutputParameter( const OutputParameter *parameter );
-    Q_INVOKABLE void addUnit( const QString &name );
+    // Adds a unit to the list of units (if it isn't in it yet). Adding and
+    // updating a parameter adds its unit.
+    void addUnit( const QString &name );
     // Compares the project file with the project data that was last read or
     // written, and emits projectFileModified() or projectFileRemoved() (once,
     // until the file is read or written again). Called after the file system

@@ -5,7 +5,7 @@
 # Sigma Qt Test based test suite containing unit tests and end-to-end regression
 # tests.
 
-find_package( Qt6 REQUIRED COMPONENTS Test Concurrent QmlIntegration )
+find_package( Qt6 REQUIRED COMPONENTS Test Concurrent QmlIntegration QuickTest )
 
 set( SIGMA_SRC_DIR ${CMAKE_SOURCE_DIR}/src )
 
@@ -94,9 +94,9 @@ function( sigma_add_test test_name )
     add_executable( ${test_name} ${test_name}.cpp )
     target_link_libraries( ${test_name} PRIVATE SigmaCore Qt6::Test )
     add_test( NAME ${test_name} COMMAND ${test_name} )
-    # Keep test runs hermetic: redirect QStandardPaths/QSettings locations
-    # used by ApplicationSettings/UncertaintyCalculation to a private,
-    # per-test directory instead of the real user configuration.
+    # Run without a display (offscreen platform). The tests that use settings
+    # keep them away from the real user configuration themselves (QSettings
+    # organization/application name or QStandardPaths test mode).
     set_tests_properties( ${test_name} PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     )
@@ -116,6 +116,47 @@ sigma_add_test( tst_montecarlo )
 sigma_add_test( tst_diffutil )
 sigma_add_test( tst_uncertaintycalculation )
 sigma_add_test( tst_projectfilemonitor )
+
+# Qt Quick tests of the QML components: tst_qml runs all qml/tst_*.qml files
+# (found by the runner itself; they're listed here to show them in IDEs). It
+# uses the QML module 'Sigma' of the application (library SigmaLib) with the
+# real application logic.
+add_executable( tst_qml
+    qml/tst_qml.cpp
+    qml/ParentWindow.qml
+    qml/TestHelpers.qml
+    qml/tst_basewindow.qml
+    qml/tst_contextmenus.qml
+    qml/tst_correlationeditwindow.qml
+    qml/tst_correlationswindow.qml
+    qml/tst_inputparamwindow.qml
+    qml/tst_main.qml
+    qml/tst_menustate.qml
+    qml/tst_outputparamwindow.qml
+    qml/tst_projectfilechanged.qml
+    qml/tst_projectfilemonitor.qml
+    qml/tst_properties.qml
+    qml/tst_settingswindow.qml
+    qml/tst_setup.qml
+    qml/tst_tables.qml
+    qml/tst_undohistorywindow.qml
+)
+
+target_link_libraries( tst_qml PRIVATE
+    SigmaLib
+    SigmaLibplugin
+    Qt6::QuickTest
+    Qt6::Test
+)
+
+target_compile_definitions( tst_qml PRIVATE
+    QUICK_TEST_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml"
+)
+
+add_test( NAME tst_qml COMMAND tst_qml )
+set_tests_properties( tst_qml PROPERTIES
+    ENVIRONMENT "QT_QPA_PLATFORM=offscreen;QT_QUICK_CONTROLS_HOVER_ENABLED=1"
+)
 
 # The end-to-end regression tests on all demo projects
 add_executable( tst_demoprojects
