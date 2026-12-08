@@ -144,6 +144,10 @@ BaseWindow {
                                                              redoButton :
                                                              closeButton
                                                      )
+            // Tab/Right and Backtab/Left leave the table (it has one column)
+            // like the buttons lead to it
+            leftKeyFocusTarget: undoHistoryTable.upKeyFocusTarget
+            rightKeyFocusTarget: undoHistoryTable.downKeyFocusTarget
         }
 
         FormSubHeading {
