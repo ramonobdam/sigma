@@ -94,9 +94,9 @@ function( sigma_add_test test_name )
     add_executable( ${test_name} ${test_name}.cpp )
     target_link_libraries( ${test_name} PRIVATE SigmaCore Qt6::Test )
     add_test( NAME ${test_name} COMMAND ${test_name} )
-    # Keep test runs hermetic: redirect QStandardPaths/QSettings locations
-    # used by ApplicationSettings/UncertaintyCalculation to a private,
-    # per-test directory instead of the real user configuration.
+    # Run without a display (offscreen platform). The tests that use settings
+    # keep them away from the real user configuration themselves (QSettings
+    # organization/application name or QStandardPaths test mode).
     set_tests_properties( ${test_name} PROPERTIES
         ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
     )
