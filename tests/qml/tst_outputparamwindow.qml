@@ -440,8 +440,7 @@ TestCase {
             tryVerify( () => !w.visible )
             tryCompare( outputTable, "rows", 1 )
             select( 0, 0 )
-            fuzzyCompare( selectedParameter().getConfidence(),
-                          data.confidence, 1e-12 )
+            compare( selectedParameter().getConfidence(), data.confidence )
         }
         else {
             verify( w.visible )
@@ -576,11 +575,12 @@ TestCase {
                  "(0.0% to 99.9%)" )
     }
 
-    // Bug: Evaluate with an empty (unacceptable) level of confidence set the
-    // confidence of the working copy to NaN. Adding a parameter with nothing
-    // selected keeps the working copy, so the field showed "nan" when the
-    // window was opened again.
-    function test_bug_evaluateEmptyConfidence() {
+    // Regression test: Evaluate with an empty (unacceptable) level of
+    // confidence set the confidence of the working copy to NaN. Adding a
+    // parameter with nothing selected keeps the working copy, so the field
+    // showed "nan" when the window was opened again. setParam() only sets an
+    // acceptable level of confidence.
+    function test_evaluateEmptyConfidence() {
         addInputParameter( "X1" )
         compare( outputTable.rows, 0 )   // nothing selected
         const w = createWindow()
@@ -595,7 +595,24 @@ TestCase {
         tryVerify( () => !w.visible )
 
         helpers.openWindow( w, false )
-        expectFailContinue( "", "Evaluate sets the confidence to NaN" )
         compare( w.confidence, "95" )
+    }
+
+    // Regression test: the level of confidence was converted with
+    // percentage / 100, so 99.9 gave 0.9990000000000001, just above the
+    // maximum: it was corrected to 0.999 with an error message.
+    // confidenceFromText() converts via the smallest step of the field.
+    function test_confidenceFromText_data() {
+        return [
+            { tag: "maximum", text: "99.9", confidence: 0.999 },
+            { tag: "decimal", text: "95.5", confidence: 0.955 },
+            { tag: "smallestStep", text: "0.1", confidence: 0.001 },
+            { tag: "integer", text: "95", confidence: 0.95 }
+        ]
+    }
+
+    function test_confidenceFromText( data ) {
+        const w = createWindow()
+        compare( w.confidenceFromText( data.text ), data.confidence )
     }
 }

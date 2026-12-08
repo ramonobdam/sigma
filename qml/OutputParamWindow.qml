@@ -46,13 +46,27 @@ BaseWindow {
     }
 
     function setParam() {
-        // Set param to the current input field values
+        // Set param to the current input field values. The level of
+        // confidence only when it's acceptable: Evaluate can be used with any
+        // text.
         param.setName( control.name )
         param.setUnit( control.unit )
         param.setFormula( control.formula )
-        param.setConfidence(
-                          Number.fromLocaleString( control.confidence ) / 100.
-                      )
+        if ( confidenceField.acceptableInput ) {
+            param.setConfidence(
+                control.confidenceFromText( control.confidence )
+            )
+        }
+    }
+
+    function confidenceFromText( text ) {
+        // The level of confidence as a fraction of the percentage text.
+        // Converted via an integer number of the smallest step of the field
+        // (0.1%), so e.g. 99.9 gives 0.999 exactly (99.9 / 100 is just above
+        // it).
+        const percentage = Number.fromLocaleString( Qt.locale(), text )
+        const scale = Math.pow( 10, confidenceField.decimals )
+        return Math.round( percentage * scale ) / ( 100 * scale )
     }
 
     function updateParam() {
