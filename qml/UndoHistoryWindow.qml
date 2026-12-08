@@ -19,9 +19,8 @@ BaseWindow {
         control.hide()
     }
 
-    function restoreState() {
-        // Restore the selected state of the UndoStack
-        let row = tableView.currentRow
+    function restoreState( row ) {
+        // Restore the state of the UndoStack at the row
         if ( row !== undoCursor && !Properties.outputLocked ) {
             calculation.restoreState( row )
         }
@@ -78,8 +77,9 @@ BaseWindow {
     Connections {
         target: historySelection
 
-        function onCurrentRowChanged() {
-            control.restoreState()
+        // The row of the signal: tableView.currentRow may not be updated yet
+        function onCurrentRowChanged( current, previous ) {
+            control.restoreState( current.row )
         }
     }
 
