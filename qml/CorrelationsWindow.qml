@@ -13,6 +13,10 @@ BaseWindow {
 
     property bool correlationAvailable: correlationsTable.rows > 0
     property TableView tableView
+    // The window to add or edit a correlation or the dialog to delete one is
+    // open
+    readonly property bool editOrDeleteOpen: editCorrelation.visible ||
+                                             deleteCorrelation.visible
     // This window or one of its dialogs is open
     readonly property bool windowOpen: control.visible ||
                                        editCorrelation.visible ||

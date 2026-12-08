@@ -27,7 +27,8 @@ BaseContextMenu {
         text: "Start Monte Carlo simulation"
         enabled: MenuState.canStartMonteCarlo(
             calculation.outputValid,
-            Properties.outputLocked
+            Properties.outputLocked,
+            Properties.windowOpen
         )
         onTriggered: { calculation.runMonteCarlo() }
     }
@@ -36,7 +37,8 @@ BaseContextMenu {
         text: "Start and export samples..."
         enabled: MenuState.canStartMonteCarlo(
             calculation.outputValid,
-            Properties.outputLocked
+            Properties.outputLocked,
+            Properties.windowOpen
         )
         onTriggered: { samplesDialog.open() }
     }
@@ -45,7 +47,8 @@ BaseContextMenu {
         text: "Stop Monte Carlo simulation"
         enabled: MenuState.canStopMonteCarlo(
             calculation.outputValid,
-            Properties.outputLocked
+            Properties.outputLocked,
+            Properties.windowOpen
         )
         onTriggered: { calculation.stopMonteCarlo() }
     }

@@ -38,7 +38,7 @@ TestCase {
     function test_singletons() {
         compare( Properties.outputLocked, false )
         verify( Fonts )
-        verify( MenuState.canSave( false, true ) )
+        verify( MenuState.canSave( false, true, false ) )
     }
 
     function test_dialog_showAndClose() {

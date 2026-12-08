@@ -17,21 +17,48 @@ ApplicationWindow {
     property int titleBarHeight:
         Math.max( SafeArea.margins.top, Properties.minimumTitleBarHeight )
 
+    // A window or (file) dialog that locks undo/redo is open: any other
+    // window or dialog, except the undo history window and the correlations
+    // window itself (its windows to edit or delete a correlation do lock)
+    readonly property bool undoRedoLockingOpen:
+        inputParamWindow.visible ||
+        outputParamWindow.visible ||
+        correlationsWindow.editOrDeleteOpen ||
+        deleteInputParamDialog.visible ||
+        deleteOutputParamDialog.visible ||
+        settingsWindow.visible ||
+        aboutWindow.visible ||
+        fileDialog.visible ||
+        clearDialog.visible ||
+        discardUnsavedChanges.visible ||
+        projectFailed.visible ||
+        csvDialog.windowOpen ||
+        samplesDialog.windowOpen
+
     // Any other window or (file) dialog is open
-    readonly property bool otherWindowOpen: inputParamWindow.visible ||
-                                            outputParamWindow.visible ||
+    readonly property bool otherWindowOpen: undoRedoLockingOpen ||
                                             correlationsWindow.windowOpen ||
-                                            deleteInputParamDialog.visible ||
-                                            deleteOutputParamDialog.visible ||
-                                            settingsWindow.visible ||
-                                            aboutWindow.visible ||
-                                            undoHistoryWindow.visible ||
-                                            fileDialog.visible ||
-                                            clearDialog.visible ||
-                                            discardUnsavedChanges.visible ||
-                                            projectFailed.visible ||
-                                            csvDialog.windowOpen ||
-                                            samplesDialog.windowOpen
+                                            undoHistoryWindow.visible
+
+    // Undo and redo (Properties.canUndo and Properties.canRedo) aren't
+    // available while a window or dialog that locks them is open. That
+    // includes the ProjectFileChanged dialog, which isn't in otherWindowOpen:
+    // ProjectFileMonitor postpones the dialog while another window is open.
+    Binding {
+        target: Properties
+        property: "undoRedoLocked"
+        value: window.undoRedoLockingOpen || projectFileChanged.visible
+    }
+
+    // The menu items that open a window, change the project or control the
+    // simulation aren't available while any other window or dialog is open
+    // (MenuState). Their shortcuts would also work while a modal window is
+    // open.
+    Binding {
+        target: Properties
+        property: "windowOpen"
+        value: window.otherWindowOpen || projectFileChanged.visible
+    }
 
     function reloadProject() {
         const url = Properties.projectFilePath
@@ -369,6 +396,7 @@ ApplicationWindow {
                     // Windows it's the (rare) dedicated Settings key
                     shortcut: Qt.platform.os === "osx" ? StandardKey.Preferences
                                                        : "Ctrl+,"
+                    enabled: !Properties.windowOpen
                     onTriggered: { openSettings() }
                 }
 
@@ -377,6 +405,7 @@ ApplicationWindow {
                 SigmaMenuBarMenuItem {
                     // Moved to Application Menu on Mac by the OS
                     text: "About " + Application.name + "..."
+                    enabled: !Properties.windowOpen
                     onTriggered: { openAbout() }
                 }
 
@@ -386,6 +415,7 @@ ApplicationWindow {
                     // Moved to Application Menu on Mac by the OS
                     text: Properties.macOS ? "Quit" : "Exit"
                     shortcut: StandardKey.Close
+                    enabled: !Properties.windowOpen
                     onTriggered: { closeWindow() }
                 }
             }
@@ -397,14 +427,16 @@ ApplicationWindow {
                 SigmaMenuBarMenuItem {
                     text: "New..."
                     shortcut: StandardKey.New
-                    enabled: !Properties.outputLocked
+                    enabled: MenuState.canOpen( Properties.outputLocked,
+                                                Properties.windowOpen )
                     onTriggered: { newProject() }
                 }
 
                 SigmaMenuBarMenuItem {
                     text: "Open..."
                     shortcut: StandardKey.Open
-                    enabled: !Properties.outputLocked
+                    enabled: MenuState.canOpen( Properties.outputLocked,
+                                                Properties.windowOpen )
                     onTriggered: { openProject() }
                 }
 
@@ -415,7 +447,8 @@ ApplicationWindow {
                     shortcut: StandardKey.Save
                     enabled: MenuState.canSave(
                                  Properties.outputLocked,
-                                 Properties.unsavedChanges
+                                 Properties.unsavedChanges,
+                                 Properties.windowOpen
                              )
                     onTriggered: {
                         Properties.filePathNotEmpty ? saveProject() :
@@ -426,7 +459,8 @@ ApplicationWindow {
                 SigmaMenuBarMenuItem {
                     text: "Save As..."
                     shortcut: StandardKey.SaveAs
-                    enabled: !Properties.outputLocked
+                    enabled: MenuState.canOpen( Properties.outputLocked,
+                                                Properties.windowOpen )
                     onTriggered: { saveProjectAs() }
                 }
 
@@ -436,6 +470,8 @@ ApplicationWindow {
                     text: "Auto Save"
                     checkable: true
                     checked: Properties.autoSaveProject
+                    // Saves the project when switched on
+                    enabled: !Properties.windowOpen
                     onTriggered: {
                         appSettings.setAutoSaveProject( this.checked )
                         // When Auto Save is switched on, save any unsaved changes
@@ -458,7 +494,8 @@ ApplicationWindow {
                     text: "Clear..."
                     shortcut: "Ctrl+Delete"
                     onTriggered: { clearProject() }
-                    enabled: !Properties.outputLocked
+                    enabled: MenuState.canOpen( Properties.outputLocked,
+                                                Properties.windowOpen )
                 }
 
                 ContextMenuRule {}
@@ -467,7 +504,8 @@ ApplicationWindow {
                     text: "Export results to CSV file..."
                     shortcut: "Ctrl+E"
                     onTriggered: { openCSV() }
-                    enabled: !Properties.outputLocked
+                    enabled: MenuState.canOpen( Properties.outputLocked,
+                                                Properties.windowOpen )
                 }
             }
 
@@ -494,7 +532,8 @@ ApplicationWindow {
                 SigmaMenuBarMenuItem {
                     text: "Undo history..."
                     shortcut: "Ctrl+Shift+H"
-                    enabled: !Properties.outputLocked
+                    enabled: MenuState.canOpen( Properties.outputLocked,
+                                                Properties.windowOpen )
                     onTriggered: { openUndoHistory() }
                 }
 
@@ -504,7 +543,8 @@ ApplicationWindow {
                     text: "Clear project..."
                     shortcut: "Ctrl+Delete"
                     onTriggered: { clearProject() }
-                    enabled: !Properties.outputLocked
+                    enabled: MenuState.canOpen( Properties.outputLocked,
+                                                Properties.windowOpen )
                 }
             }
 
@@ -515,7 +555,8 @@ ApplicationWindow {
                 SigmaMenuBarMenuItem {
                     text: "Add new..."
                     shortcut: "Ctrl+Shift+I"
-                    enabled: !Properties.outputLocked
+                    enabled: MenuState.canOpen( Properties.outputLocked,
+                                                Properties.windowOpen )
                     onTriggered: { openInputParam( false ) }
                 }
 
@@ -531,7 +572,8 @@ ApplicationWindow {
                           + "..."
                     enabled: MenuState.canEditParameter(
                                  Properties.outputLocked,
-                                 Properties.inputParamAvailable
+                                 Properties.inputParamAvailable,
+                                 Properties.windowOpen
                              )
                     onTriggered:  { openInputParam( true ) }
                 }
@@ -546,7 +588,8 @@ ApplicationWindow {
                           "..."
                     enabled: MenuState.canEditParameter(
                                  Properties.outputLocked,
-                                 Properties.inputParamAvailable
+                                 Properties.inputParamAvailable,
+                                 Properties.windowOpen
                              )
                     onTriggered: { deleteInputParam() }
                 }
@@ -556,7 +599,8 @@ ApplicationWindow {
                 SigmaMenuBarMenuItem {
                     text: "Correlations..."
                     shortcut: "Ctrl+Shift+C"
-                    enabled: !Properties.outputLocked
+                    enabled: MenuState.canOpen( Properties.outputLocked,
+                                                Properties.windowOpen )
                     onTriggered: { openCorrelations() }
                 }
             }
@@ -568,7 +612,8 @@ ApplicationWindow {
                 SigmaMenuBarMenuItem {
                     text: "Add new..."
                     shortcut: "Ctrl+Shift+O"
-                    enabled: !Properties.outputLocked
+                    enabled: MenuState.canOpen( Properties.outputLocked,
+                                                Properties.windowOpen )
                     onTriggered: { openOutputParam( false ) }
                 }
 
@@ -584,7 +629,8 @@ ApplicationWindow {
                           "..."
                     enabled: MenuState.canEditParameter(
                                  Properties.outputLocked,
-                                 Properties.outputParamAvailable
+                                 Properties.outputParamAvailable,
+                                 Properties.windowOpen
                              )
                     onTriggered: { openOutputParam( true ) }
                 }
@@ -599,7 +645,8 @@ ApplicationWindow {
                           + "..."
                     enabled: MenuState.canEditParameter(
                                  Properties.outputLocked,
-                                 Properties.outputParamAvailable
+                                 Properties.outputParamAvailable,
+                                 Properties.windowOpen
                              )
                     onTriggered: { deleteOutputParam() }
                 }
@@ -614,7 +661,8 @@ ApplicationWindow {
                     shortcut: "Ctrl+R"
                     enabled: MenuState.canStartMonteCarlo(
                         calculation.outputValid,
-                        Properties.outputLocked
+                        Properties.outputLocked,
+                        Properties.windowOpen
                     )
                     onTriggered: calculation.runMonteCarlo()
                 }
@@ -623,7 +671,8 @@ ApplicationWindow {
                     text: "Start and export samples..."
                     enabled: MenuState.canStartMonteCarlo(
                         calculation.outputValid,
-                        Properties.outputLocked
+                        Properties.outputLocked,
+                        Properties.windowOpen
                     )
                     onTriggered: samplesDialog.open()
                 }
@@ -633,7 +682,8 @@ ApplicationWindow {
                     shortcut: "Ctrl+T"
                     enabled: MenuState.canStopMonteCarlo(
                         calculation.outputValid,
-                        Properties.outputLocked
+                        Properties.outputLocked,
+                        Properties.windowOpen
                     )
                     onTriggered: calculation.stopMonteCarlo()
                 }
@@ -1034,7 +1084,10 @@ ApplicationWindow {
                                 Properties.tipStartMonteCarlo :
                                 Properties.tipStopMonteCarlo
                         toolTipTextDisabled: Properties.tipSelectValidOutput
-                        enabled: calculation.outputValid
+                        // Start or stop (canStartMonteCarlo() or
+                        // canStopMonteCarlo())
+                        enabled: calculation.outputValid &&
+                                 !Properties.windowOpen
                         onClicked: !Properties.outputLocked ?
                                        calculation.runMonteCarlo() :
                                        calculation.stopMonteCarlo()

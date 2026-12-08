@@ -128,6 +128,15 @@ BaseWindow {
                                              control.paramB
                                          )
 
+        // Both parameters need to be chosen (a ComboBox is empty when its
+        // input parameter is removed while the window is open)
+        if ( control.paramA.length === 0 || control.paramB.length === 0 ) {
+            control.valid = false
+            control.unacceptableInputMessage =
+                    Properties.errorInputParamMissing
+            return
+        }
+
         // Both parameters need to be different
         if ( control.paramA == control.paramB ) {
             control.valid = false
@@ -158,6 +167,16 @@ BaseWindow {
             control.consistent = false
             control.unacceptableInputMessage =
                     Properties.warningCorrelationInconsistent
+        }
+    }
+
+    function inputParametersChanged() {
+        // Check the correlation again when the input parameters change while
+        // the window is open. A safeguard: undo/redo, which could remove the
+        // chosen input parameter, isn't available while the window is open.
+        if ( control.visible ) {
+            control.setCorrelation()
+            control.showValid()
         }
     }
 
@@ -195,6 +214,28 @@ BaseWindow {
     // Working copy of the correlation to be defined or edited
     Correlation {
         id: correlation
+    }
+
+    // Check the correlation again when the input parameters change, after the
+    // ComboBoxes are updated (Qt.callLater())
+    Connections {
+        target: calculation.inputItemModel()
+
+        function onRowsInserted() {
+            Qt.callLater( control.inputParametersChanged )
+        }
+
+        function onRowsRemoved() {
+            Qt.callLater( control.inputParametersChanged )
+        }
+
+        function onDataChanged() {
+            Qt.callLater( control.inputParametersChanged )
+        }
+
+        function onModelReset() {
+            Qt.callLater( control.inputParametersChanged )
+        }
     }
 
     Item {

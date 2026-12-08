@@ -285,6 +285,7 @@ QtObject {
     property string warningCorrelationInconsistent:
         "Inconsistent with other correlations (invalid correlation matrix)"
     property string errorConstantParamCor: "No probability distribution defined"
+    property string errorInputParamMissing: "Select two input parameters"
 
     // App icon url
     property url appIcon_Light:
@@ -308,9 +309,19 @@ QtObject {
     property string projectFileName: calculation.projectFileName
     property url projectFilePath: calculation.projectFilePath
 
-    // Undo/redo available
-    property bool canRedo: calculation.canRedo && !outputLocked
-    property bool canUndo: calculation.canUndo && !outputLocked
+    // Undo/redo available. Not while undoRedoLocked: undo/redo would change
+    // the models under the values of an open window (e.g. remove the input
+    // parameter chosen in CorrelationEditWindow or the parameter to delete).
+    property bool canRedo: calculation.canRedo && !outputLocked &&
+                           !undoRedoLocked
+    property bool canUndo: calculation.canUndo && !outputLocked &&
+                           !undoRedoLocked
+    // A window or dialog other than the main window, the undo history window
+    // and the correlations window is open, set by the main window
+    property bool undoRedoLocked: false
+    // Any window or dialog other than the main window is open, set by the
+    // main window
+    property bool windowOpen: false
 
     // OS
     property bool macOS: ( Qt.platform.os === "osx" ) ||

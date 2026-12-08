@@ -384,7 +384,41 @@ TestCase {
         compareMessage( w, data.message, false )
     }
 
-    // The consistency check of showValid(): coefField.acceptableInput &&
+    // showValid(): paramA.length === 0 || paramB.length === 0 (masking MC/DC:
+    // each condition true, both false in the other tests). The chosen input
+    // parameter is removed by undo while the window is open (not available in
+    // the application: undo is disabled while another window is open), so
+    // its ComboBox is empty. The correlation is checked again
+    // (inputParametersChanged()) and can't be saved.
+    function test_inputParameterRemoved_data() {
+        return [
+            { tag: "paramA", a: "A3", b: "A1" },
+            { tag: "paramB", a: "A1", b: "A3" }
+        ]
+    }
+
+    function test_inputParameterRemoved( data ) {
+        clearCurrentIndex()
+        const w = createWindow()
+        helpers.openWindow( w, false )
+        helpers.chooseItem( helpers.item( w, "paramACombo" ), data.a )
+        helpers.chooseItem( helpers.item( w, "paramBCombo" ), data.b )
+        verify( w.allAcceptableInputs )
+
+        // Undo the last change of init(): adding A3
+        calculation.undo()
+        tryVerify( () => calculation.inputItemModel().rowCount() === 2 )
+        tryVerify( () => !w.valid )
+        compare( data.a === "A3" ? w.paramA : w.paramB, "" )
+        compareMessage( w, Properties.errorInputParamMissing, false )
+        verify( !w.allAcceptableInputs )
+
+        mouseClick( helpers.item( w, "saveButton" ) )
+        verify( w.visible )
+        compare( correlationTable.rows, 0 )
+    }
+
+    // The consistency check of showValid():coefField.acceptableInput &&
     // !isConsistent() (masking MC/DC: both true, the coefficient unacceptable,
     // consistent), with the message (unAcceptableCorrelation.visible: warning
     // true). An inconsistent correlation is a warning only: it can be saved.
