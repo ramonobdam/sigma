@@ -281,11 +281,16 @@ TestCase {
     }
 
     function cell( table, row, column ) {
-        // The delegate of the cell of a Table
+        // The delegate of the cell of a Table, after the pending rebuild of
+        // the table: a model reset (e.g. of the results and budget models
+        // after a change of a parameter) replaces all delegates at the next
+        // polish, together with a context menu opened on one of them
+        const tv = table.tableView
+        tryVerify( () => tv.rows > row, 5000, "rows" )
+        waitForItemPolished( tv )
         let c = null
-        tryVerify( () => ( c = table.tableView.itemAtCell(
-                               Qt.point( column, row ) ) ) !== null,
-                   5000, "cell " + row + "," + column )
+        tryVerify( () => ( c = tv.itemAtCell( Qt.point( column, row ) ) )
+                         !== null, 5000, "cell " + row + "," + column )
         return c
     }
 
@@ -325,12 +330,13 @@ TestCase {
 
     function contextMenuItem( w, objectName ) {
         // The item of the open context menu of the window w, once the menu is
-        // opened (a click during its enter transition can miss the item)
+        // opened (a click during its enter transition can miss the item).
+        // Looked up again until then: a menu can be replaced (see cell()).
         let i = null
-        tryVerify( () => ( i = visibleItem( rootItem( w ),
-                                            objectName ) ) !== null,
-                   5000, objectName )
-        tryVerify( () => i.menu.opened )
+        tryVerify( () => {
+                       i = visibleItem( rootItem( w ), objectName )
+                       return i !== null && !!i.menu && i.menu.opened
+                   }, 5000, objectName )
         return i
     }
 
