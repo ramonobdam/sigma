@@ -121,6 +121,7 @@ BaseWindow {
 
         SigmaRadioButton {
             id: radioButtonSystem
+            objectName: "radioButtonSystem"
 
             property bool initial
             property int theme: DisplayTheme.System
@@ -157,6 +158,7 @@ BaseWindow {
 
         SigmaRadioButton {
             id: radioButtonLight
+            objectName: "radioButtonLight"
 
             property bool initial
             property int theme: DisplayTheme.Light
@@ -191,6 +193,7 @@ BaseWindow {
 
         SigmaRadioButton {
             id: radioButtonDark
+            objectName: "radioButtonDark"
 
             property bool initial
             property int theme: DisplayTheme.Dark
@@ -235,6 +238,7 @@ BaseWindow {
 
         SigmaCheckBox {
             id: autoSaveCheckBox
+            objectName: "autoSaveCheckBox"
 
             property bool initial
 
@@ -262,6 +266,7 @@ BaseWindow {
 
         SigmaCheckBox {
             id: restoreLastProjectCheckBox
+            objectName: "restoreLastProjectCheckBox"
 
             property bool initial
 
@@ -352,6 +357,7 @@ BaseWindow {
 
         Stepper {
             id: csvPrecisionField
+            objectName: "csvPrecisionField"
 
             property int initial
 
@@ -394,6 +400,7 @@ BaseWindow {
 
         SigmaCheckBox {
             id: truncateDOFCheckBox
+            objectName: "truncateDOFCheckBox"
 
             property bool initial
 
@@ -436,6 +443,7 @@ BaseWindow {
 
         Stepper {
             id: monteCarloDigitsField
+            objectName: "monteCarloDigitsField"
 
             property int initial
 
@@ -484,6 +492,7 @@ BaseWindow {
 
         StepperExp {
             id: monteCarloBatchSizeField
+            objectName: "monteCarloBatchSizeField"
 
             property int initial
 
@@ -532,6 +541,7 @@ BaseWindow {
 
         StepperExp {
             id: monteCarloMaxBatchesField
+            objectName: "monteCarloMaxBatchesField"
 
             property int initial
 
@@ -571,6 +581,7 @@ BaseWindow {
 
         PrimaryButton {
             id: saveButton
+            objectName: "saveButton"
 
             anchors {
                 top: horizontalRule.bottom
@@ -589,6 +600,7 @@ BaseWindow {
 
         SecondaryButton {
             id: cancelButton
+            objectName: "cancelButton"
 
             anchors {
                 top: saveButton.top
@@ -607,6 +619,7 @@ BaseWindow {
 
         SecondaryButton {
             id: resetButton
+            objectName: "resetButton"
 
             anchors {
                 top: saveButton.top

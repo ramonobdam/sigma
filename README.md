@@ -464,7 +464,7 @@ When saving a project or using `--to-json`, *Sigma* adds a `monteCarlo` object w
 | `tst_projectfilechanged.qml` | Texts, actions, Cancel and keyboard navigation of the ProjectFileChanged dialog |
 | `tst_projectfilemonitor.qml` | When ProjectFileMonitor shows or postpones the ProjectFileChanged dialog |
 | `tst_properties.qml` | The Properties singleton: undo and redo are unavailable while another window or dialog is open |
-| `tst_settingswindow.qml` | Steppers of SettingsWindow |
+| `tst_settingswindow.qml` | SettingsWindow: the validation of the fields, saving with Auto Save switched on, the settings changed at once and restored by Cancel, Reset all |
 | `tst_undohistorywindow.qml` | UndoHistoryWindow: the selection following the undo cursor, restoring a state, the Undo and Redo buttons, keyboard navigation |
 
 ### Build integration
