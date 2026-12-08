@@ -465,6 +465,7 @@ When saving a project or using `--to-json`, *Sigma* adds a `monteCarlo` object w
 | `tst_projectfilemonitor.qml` | When ProjectFileMonitor shows or postpones the ProjectFileChanged dialog |
 | `tst_properties.qml` | The Properties singleton: undo and redo are unavailable while another window or dialog is open |
 | `tst_settingswindow.qml` | Steppers of SettingsWindow |
+| `tst_undohistorywindow.qml` | UndoHistoryWindow: the selection following the undo cursor, restoring a state, the Undo and Redo buttons, keyboard navigation |
 
 ### Build integration
 The main *Sigma* CMakeLists.txt contains a `SIGMA_BUILD_TESTS` option, which is enabled by default. When enabled, CMake adds the `tests` subdirectory and registers the test executables with CTest. The tests require the Qt Test and Qt Quick Test modules; disable the option with `-DSIGMA_BUILD_TESTS=OFF` if they are not available. The application code except `main.cpp` (the QML module `Sigma` with the QML files, all C++ sources and the resources) is the static library `SigmaLib`, which is used by both the application and the Qt Quick tests.

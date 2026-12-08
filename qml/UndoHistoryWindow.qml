@@ -118,6 +118,7 @@ BaseWindow {
 
         Table {
             id: undoHistoryTable
+            objectName: "undoHistoryTable"
 
             anchors {
                 top: line.bottom
@@ -161,6 +162,7 @@ BaseWindow {
 
         SecondaryButton {
             id: undoButton
+            objectName: "undoButton"
 
             anchors {
                 left: parent.left
@@ -180,6 +182,7 @@ BaseWindow {
 
         SecondaryButton {
             id: redoButton
+            objectName: "redoButton"
 
             anchors {
                 left: undoButton.right
@@ -201,6 +204,7 @@ BaseWindow {
 
         SecondaryButton {
             id: closeButton
+            objectName: "closeButton"
 
             anchors {
                 right: parent.right

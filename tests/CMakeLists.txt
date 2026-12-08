@@ -136,6 +136,7 @@ add_executable( tst_qml
     qml/tst_properties.qml
     qml/tst_settingswindow.qml
     qml/tst_setup.qml
+    qml/tst_undohistorywindow.qml
 )
 
 target_link_libraries( tst_qml PRIVATE
