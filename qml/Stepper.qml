@@ -25,6 +25,21 @@ SpinBox {
         return control.textFromValue( control.value, control.locale )
     }
 
+    function step( up ) {
+        // Step like the indicators: increase() and decrease() don't emit
+        // valueModified() (only the SpinBox itself does for user interaction)
+        const previous = control.value
+        if ( up ) {
+            control.increase()
+        }
+        else {
+            control.decrease()
+        }
+        if ( control.value !== previous ) {
+            control.valueModified()
+        }
+    }
+
     function resetText() {
         // Show the current value again: discards text that was typed but not
         // committed. The text only follows the value when the value changes.
@@ -72,8 +87,8 @@ SpinBox {
         KeyNavigation.tab: control.KeyNavigation.tab
         KeyNavigation.left: KeyNavigation.backtab
         KeyNavigation.right: KeyNavigation.tab
-        Keys.onDownPressed: control.decrease()
-        Keys.onUpPressed: control.increase()
+        Keys.onDownPressed: control.step( false )
+        Keys.onUpPressed: control.step( true )
         Keys.onEnterPressed: control.Keys.onEnterPressed
     }
 

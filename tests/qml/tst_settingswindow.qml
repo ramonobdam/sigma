@@ -62,6 +62,12 @@ TestCase {
         id: fixture
     }
 
+    SignalSpy {
+        id: valueModifiedSpy
+
+        signalName: "valueModified"
+    }
+
     // The settings before the tests, restored afterwards (appSettings is
     // shared by all test files)
     property var initialSettings: ({})
@@ -320,11 +326,12 @@ TestCase {
         tryCompare( appSettings, data.setting, data.value )
     }
 
-    // Known bug: the Up and Down keys in a stepper change its value, but not
-    // the setting. The text field of Stepper handles the keys with
+    // Regression test: the Up and Down keys in a stepper changed its value,
+    // but not the setting. The text field of Stepper handles the keys with
     // increase()/decrease(), which don't emit valueModified() (only the
-    // SpinBox itself does for user interaction).
-    function test_bug_stepperArrowKeys_data() {
+    // SpinBox itself does for user interaction): Stepper.step() emits it
+    // when the value changed.
+    function test_stepperArrowKeys_data() {
         return [
             { tag: "up_displayPrecision", key: Qt.Key_Up,
               item: "displayPrecisionField", setting: "displayPrecision",
@@ -357,18 +364,40 @@ TestCase {
         ]
     }
 
-    function test_bug_stepperArrowKeys( data ) {
+    function test_stepperArrowKeys( data ) {
         const w = openWindow()
         const field = helpers.item( w, data.item )
         const value = field.value
         field.forceActiveFocus()
         tryVerify( () => field.activeFocus )
         keyClick( data.key )
-        // The stepper shows the next value
         compare( field.value, value + ( data.key === Qt.Key_Up ? 1 : -1 ) )
-        wait( 50 )
-        expectFailContinue( "", "The arrow keys don't emit valueModified()" )
         compare( appSettings[ data.setting ], data.value )
+    }
+
+    // Stepper.step(): value !== previous false, valueModified() isn't
+    // emitted at the limits (like the indicators)
+    function test_stepperArrowKeysAtLimit_data() {
+        return [
+            { tag: "up_maximum", key: Qt.Key_Up,
+              precision: appSettings.maxDisplayPrecision },
+            { tag: "down_minimum", key: Qt.Key_Down,
+              precision: appSettings.minDisplayPrecision }
+        ]
+    }
+
+    function test_stepperArrowKeysAtLimit( data ) {
+        appSettings.setDisplayPrecision( data.precision )
+        const w = openWindow()
+        const field = helpers.item( w, "displayPrecisionField" )
+        valueModifiedSpy.target = field
+        valueModifiedSpy.clear()
+        field.forceActiveFocus()
+        tryVerify( () => field.activeFocus )
+        keyClick( data.key )
+        compare( field.value, data.precision )
+        compare( valueModifiedSpy.count, 0 )
+        compare( appSettings.displayPrecision, data.precision )
     }
 
     // onValueModified of the editable steppers: formActive false (set by
