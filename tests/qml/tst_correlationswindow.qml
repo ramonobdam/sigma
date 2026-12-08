@@ -13,8 +13,6 @@ import Sigma
 // CorrelationsWindow.qml: the comment of a test names the decision and the
 // conditions it covers. The decisions of CorrelationEditWindow are covered by
 // tst_correlationeditwindow.qml, those of BaseWindow by tst_basewindow.qml.
-// Known bugs are tested in the test_bug_* functions, marked with
-// expectFailContinue().
 //
 // Not reachable through the user interface (set by the functions of the
 // window): openDelete() while the window is hidden or without correlations
@@ -245,30 +243,32 @@ TestCase {
         tryVerify( () => target.activeFocus )
     }
 
-    // Bug: Tab (or Right) on the last column and Backtab (or Left) on the
-    // first column of the table keep the focus in the table, so the keyboard
-    // focus can only leave it with Up and Down. The table doesn't set
-    // rightKeyFocusTarget and leftKeyFocusTarget (the default is the table
-    // itself), while the New and Close buttons do lead to the table.
-    function test_bug_tabLeavesTable() {
+    // Leaving the table with the keyboard: Tab and Right on the last column
+    // go to the Close button (rightKeyFocusTarget), Backtab and Left on the
+    // first column go to the New button (leftKeyFocusTarget). Regression
+    // test: the targets weren't set, so the focus stayed in the table and
+    // could only leave it with Up and Down.
+    function test_leaveTable_data() {
+        return [
+            { tag: "tab", key: Qt.Key_Tab, column: 2,
+              target: "closeButton" },
+            { tag: "right", key: Qt.Key_Right, column: 2,
+              target: "closeButton" },
+            { tag: "backtab", key: Qt.Key_Backtab, column: 0,
+              target: "addCorrelationButton" },
+            { tag: "left", key: Qt.Key_Left, column: 0,
+              target: "addCorrelationButton" }
+        ]
+    }
+
+    function test_leaveTable( data ) {
         addCorrelation( "A1", "A2", 0.5 )
         const w = createWindow()
         helpers.openWindow( w )
-        const closeButton = helpers.item( w, "closeButton" )
-        const addButton = helpers.item( w, "addCorrelationButton" )
-
-        focusTableCell( w, 0, 2 )
-        keyClick( Qt.Key_Tab )
-        wait( 50 )
-        expectFailContinue( "", "Tab on the last column stays in the table" )
-        verify( closeButton.activeFocus )
-
-        focusTableCell( w, 0, 0 )
-        keyClick( Qt.Key_Backtab )
-        wait( 50 )
-        expectFailContinue( "",
-                            "Backtab on the first column stays in the table" )
-        verify( addButton.activeFocus )
+        focusTableCell( w, 0, data.column )
+        keyClick( data.key )
+        const target = helpers.item( w, data.target )
+        tryVerify( () => target.activeFocus )
     }
 
     // --------------------------------------------------- add, edit and delete

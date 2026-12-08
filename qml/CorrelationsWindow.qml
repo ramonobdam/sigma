@@ -183,6 +183,8 @@ BaseWindow {
             onOpenRequested: ( edit ) => control.openCorrelation( edit )
             upKeyFocusTarget: addCorrelationButton
             downKeyFocusTarget: closeButton
+            leftKeyFocusTarget: addCorrelationButton
+            rightKeyFocusTarget: closeButton
             Component.onDestruction:
                 control.storeCorrelationColumnWidths( tableView )
         }
