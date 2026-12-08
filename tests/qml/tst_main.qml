@@ -258,12 +258,18 @@ TestCase {
         return dialog
     }
 
+    function ignoreLoadFailed() {
+        // The failed load is logged (and the test fails when it isn't)
+        testLog.ignoreCritical( "Project file '.*' could not be loaded" )
+    }
+
     function failReload() {
         // Reload the project file that can no longer be loaded: the
         // ProjectFailed dialog is shown
         addInput( "X1" )
         saveProjectFile()
         const dialog = changeProjectFile()
+        ignoreLoadFailed()
         mouseClick( dialog.primaryButton )
         tryVerify( () => !dialog.visible )
         return waitShown( "projectFailed" )
@@ -549,6 +555,9 @@ TestCase {
             verify( calculation.saveProject( testCase.projectFile ) )
             calculation.undo()
             compare( inputCount(), 1 )
+        }
+        else {
+            ignoreLoadFailed()
         }
         mouseClick( dialog.primaryButton )
         tryVerify( () => !dialog.visible )

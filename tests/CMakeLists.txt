@@ -144,6 +144,7 @@ target_link_libraries( tst_qml PRIVATE
     SigmaLib
     SigmaLibplugin
     Qt6::QuickTest
+    Qt6::Test
 )
 
 target_compile_definitions( tst_qml PRIVATE

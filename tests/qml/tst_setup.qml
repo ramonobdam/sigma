@@ -32,6 +32,7 @@ TestCase {
         verify( calculation )
         verify( appSettings )
         verify( captionHelper )
+        verify( testLog )
         verify( !calculation.outputLocked )
     }
 

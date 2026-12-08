@@ -10,6 +10,8 @@
 #include <QObject>
 #include <QQmlContext>
 #include <QQmlEngine>
+#include <QRegularExpression>
+#include <QTest>
 #include <QtQml/qqmlextensionplugin.h>
 #include <QtQuickTest>
 #include <memory>
@@ -19,8 +21,23 @@
 // application (SigmaLib), its plugin is imported.
 Q_IMPORT_QML_PLUGIN( SigmaPlugin )
 
+// The context property 'testLog' of the tests: TestCase.ignoreWarning()
+// only ignores qWarning() messages
+class TestLog : public QObject {
+    Q_OBJECT
+
+public:
+    // Ignore the next qCritical() message that matches the regular expression
+    // pattern, like TestCase.ignoreWarning(). The test fails when the message
+    // isn't logged.
+    Q_INVOKABLE void ignoreCritical( const QString &pattern ) {
+        QTest::ignoreMessage( QtCriticalMsg, QRegularExpression( pattern ) );
+    }
+};
+
+
 // Provides the same context properties as main.cpp (calculation, appSettings
-// and captionHelper), with the real application logic. Each tst_*.qml file
+// and captionHelper), with the real application logic, and testLog. Each tst_*.qml file
 // gets its own QML engine, the objects are shared by all files.
 class Setup : public QObject {
     Q_OBJECT
@@ -41,6 +58,7 @@ public slots:
             mAppSettings.get()
         );
         mCaptionHelper = std::make_unique<WindowsCaptionHelper>();
+        mTestLog = std::make_unique<TestLog>();
     }
 
     void qmlEngineAvailable( QQmlEngine *engine ) {
@@ -51,6 +69,7 @@ public slots:
             "captionHelper",
             mCaptionHelper.get()
         );
+        rootContext->setContextProperty( "testLog", mTestLog.get() );
 
         // QObject ownership should remain with C++
         for ( QObject *object : mCalculation->getQmlModels() ) {
@@ -60,6 +79,7 @@ public slots:
 
     void cleanupTestCase() {
         // Destroyed before the QGuiApplication
+        mTestLog.reset();
         mCaptionHelper.reset();
         mCalculation.reset();
         mAppSettings.reset();
@@ -69,6 +89,7 @@ private:
     std::unique_ptr<ApplicationSettings> mAppSettings;
     std::unique_ptr<UncertaintyCalculation> mCalculation;
     std::unique_ptr<WindowsCaptionHelper> mCaptionHelper;
+    std::unique_ptr<TestLog> mTestLog;
 };
 
 
