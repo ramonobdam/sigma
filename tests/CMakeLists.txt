@@ -129,6 +129,7 @@ add_executable( tst_qml
     qml/tst_correlationeditwindow.qml
     qml/tst_correlationswindow.qml
     qml/tst_inputparamwindow.qml
+    qml/tst_main.qml
     qml/tst_menustate.qml
     qml/tst_outputparamwindow.qml
     qml/tst_projectfilechanged.qml

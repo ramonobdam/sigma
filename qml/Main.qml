@@ -390,6 +390,7 @@ ApplicationWindow {
                 implicitWidth: 220
 
                 SigmaMenuBarMenuItem {
+                    objectName: "settingsMenuItem"
                     // Moved to Application Menu on Mac by the OS
                     text: "Settings..."
                     // StandardKey.Preferences gives Cmd+, on macOS, but on
@@ -403,6 +404,7 @@ ApplicationWindow {
                 ContextMenuRule {}
 
                 SigmaMenuBarMenuItem {
+                    objectName: "aboutMenuItem"
                     // Moved to Application Menu on Mac by the OS
                     text: "About " + Application.name + "..."
                     enabled: !Properties.windowOpen
@@ -412,6 +414,7 @@ ApplicationWindow {
                 ContextMenuRule {}
 
                 SigmaMenuBarMenuItem {
+                    objectName: "exitMenuItem"
                     // Moved to Application Menu on Mac by the OS
                     text: Properties.macOS ? "Quit" : "Exit"
                     shortcut: StandardKey.Close
@@ -425,6 +428,7 @@ ApplicationWindow {
                 implicitWidth: 320
 
                 SigmaMenuBarMenuItem {
+                    objectName: "newMenuItem"
                     text: "New..."
                     shortcut: StandardKey.New
                     enabled: MenuState.canOpen( Properties.outputLocked,
@@ -433,6 +437,7 @@ ApplicationWindow {
                 }
 
                 SigmaMenuBarMenuItem {
+                    objectName: "openMenuItem"
                     text: "Open..."
                     shortcut: StandardKey.Open
                     enabled: MenuState.canOpen( Properties.outputLocked,
@@ -443,6 +448,7 @@ ApplicationWindow {
                 ContextMenuRule {}
 
                 SigmaMenuBarMenuItem {
+                    objectName: "saveMenuItem"
                     text: "Save"
                     shortcut: StandardKey.Save
                     enabled: MenuState.canSave(
@@ -457,6 +463,7 @@ ApplicationWindow {
                 }
 
                 SigmaMenuBarMenuItem {
+                    objectName: "saveAsMenuItem"
                     text: "Save As..."
                     shortcut: StandardKey.SaveAs
                     enabled: MenuState.canOpen( Properties.outputLocked,
@@ -467,6 +474,7 @@ ApplicationWindow {
                 ContextMenuRule {}
 
                 SigmaMenuBarMenuItem {
+                    objectName: "autoSaveMenuItem"
                     text: "Auto Save"
                     checkable: true
                     checked: Properties.autoSaveProject
@@ -482,6 +490,7 @@ ApplicationWindow {
                 }
 
                 SigmaMenuBarMenuItem {
+                    objectName: "restoreLastProjectMenuItem"
                     text: "Restore last project on startup"
                     checkable: true
                     checked: Properties.restoreLastProject
@@ -491,6 +500,7 @@ ApplicationWindow {
                 ContextMenuRule {}
 
                 SigmaMenuBarMenuItem {
+                    objectName: "clearMenuItem"
                     text: "Clear..."
                     shortcut: "Ctrl+Delete"
                     onTriggered: { clearProject() }
@@ -501,6 +511,7 @@ ApplicationWindow {
                 ContextMenuRule {}
 
                 SigmaMenuBarMenuItem {
+                    objectName: "exportCSVMenuItem"
                     text: "Export results to CSV file..."
                     shortcut: "Ctrl+E"
                     onTriggered: { openCSV() }
@@ -514,6 +525,7 @@ ApplicationWindow {
                 implicitWidth: 250
 
                 SigmaMenuBarMenuItem {
+                    objectName: "undoMenuItem"
                     text: Properties.buttonTextUndo
                     shortcut: StandardKey.Undo
                     enabled: Properties.canUndo
@@ -521,6 +533,7 @@ ApplicationWindow {
                 }
 
                 SigmaMenuBarMenuItem {
+                    objectName: "redoMenuItem"
                     text: Properties.buttonTextRedo
                     shortcut: StandardKey.Redo
                     enabled: Properties.canRedo
@@ -530,6 +543,7 @@ ApplicationWindow {
                 ContextMenuRule {}
 
                 SigmaMenuBarMenuItem {
+                    objectName: "undoHistoryMenuItem"
                     text: "Undo history..."
                     shortcut: "Ctrl+Shift+H"
                     enabled: MenuState.canOpen( Properties.outputLocked,
@@ -540,6 +554,7 @@ ApplicationWindow {
                 ContextMenuRule {}
 
                 SigmaMenuBarMenuItem {
+                    objectName: "clearProjectMenuItem"
                     text: "Clear project..."
                     shortcut: "Ctrl+Delete"
                     onTriggered: { clearProject() }
@@ -553,6 +568,7 @@ ApplicationWindow {
                 implicitWidth: 270
 
                 SigmaMenuBarMenuItem {
+                    objectName: "addInputMenuItem"
                     text: "Add new..."
                     shortcut: "Ctrl+Shift+I"
                     enabled: MenuState.canOpen( Properties.outputLocked,
@@ -563,6 +579,7 @@ ApplicationWindow {
                 ContextMenuRule {}
 
                 SigmaMenuBarMenuItem {
+                    objectName: "editInputMenuItem"
                     text: "Edit" +
                           (
                                Properties.inputParamAvailable ?
@@ -579,6 +596,7 @@ ApplicationWindow {
                 }
 
                 SigmaMenuBarMenuItem {
+                    objectName: "deleteInputMenuItem"
                     text: "Delete" +
                           (
                               Properties.inputParamAvailable ?
@@ -597,6 +615,7 @@ ApplicationWindow {
                 ContextMenuRule {}
 
                 SigmaMenuBarMenuItem {
+                    objectName: "correlationsMenuItem"
                     text: "Correlations..."
                     shortcut: "Ctrl+Shift+C"
                     enabled: MenuState.canOpen( Properties.outputLocked,
@@ -610,6 +629,7 @@ ApplicationWindow {
                 implicitWidth: 270
 
                 SigmaMenuBarMenuItem {
+                    objectName: "addOutputMenuItem"
                     text: "Add new..."
                     shortcut: "Ctrl+Shift+O"
                     enabled: MenuState.canOpen( Properties.outputLocked,
@@ -620,6 +640,7 @@ ApplicationWindow {
                 ContextMenuRule {}
 
                 SigmaMenuBarMenuItem {
+                    objectName: "editOutputMenuItem"
                     text: "Edit" +
                           (
                               Properties.outputParamAvailable ?
@@ -636,6 +657,7 @@ ApplicationWindow {
                 }
 
                 SigmaMenuBarMenuItem {
+                    objectName: "deleteOutputMenuItem"
                     text: "Delete" +
                           (
                               Properties.outputParamAvailable ?
@@ -657,6 +679,7 @@ ApplicationWindow {
                 implicitWidth: 300
 
                 SigmaMenuBarMenuItem {
+                    objectName: "startMenuItem"
                     text: "Start"
                     shortcut: "Ctrl+R"
                     enabled: MenuState.canStartMonteCarlo(
@@ -668,6 +691,7 @@ ApplicationWindow {
                 }
 
                 SigmaMenuBarMenuItem {
+                    objectName: "startExportMenuItem"
                     text: "Start and export samples..."
                     enabled: MenuState.canStartMonteCarlo(
                         calculation.outputValid,
@@ -678,6 +702,7 @@ ApplicationWindow {
                 }
 
                 SigmaMenuBarMenuItem {
+                    objectName: "stopMenuItem"
                     text: "Stop"
                     shortcut: "Ctrl+T"
                     enabled: MenuState.canStopMonteCarlo(
@@ -792,6 +817,7 @@ ApplicationWindow {
 
                             SecondaryButton {
                                 id: addInputParamButton
+                                objectName: "addInputParamButton"
 
                                 text: Properties.buttonTextNew
                                 backgroundColor: Properties.colorRaised
@@ -813,6 +839,7 @@ ApplicationWindow {
 
                             SecondaryButton {
                                 id: correlationsButton
+                                objectName: "correlationsButton"
 
                                 text: "Correlations"
                                 backgroundColor: Properties.colorRaised
@@ -835,6 +862,7 @@ ApplicationWindow {
 
                         Table {
                             id: inputTable
+                            objectName: "inputTable"
 
                             anchors {
                                 top: inputParamCard.header.bottom
@@ -897,6 +925,7 @@ ApplicationWindow {
 
                             SecondaryButton {
                                 id: addOutputParamButton
+                                objectName: "addOutputParamButton"
 
                                 text: Properties.buttonTextNew
                                 backgroundColor: Properties.colorRaised
@@ -917,6 +946,7 @@ ApplicationWindow {
 
                         Table {
                             id: outputTable
+                            objectName: "outputTable"
 
                             anchors {
                                 top: outputParamCard.header.bottom
@@ -1070,6 +1100,7 @@ ApplicationWindow {
 
                     SecondaryButton {
                         id: runMonteCarloButton
+                        objectName: "runMonteCarloButton"
 
                         anchors {
                             right: parent.right
@@ -1164,6 +1195,7 @@ ApplicationWindow {
 
                         GraphsView {
                             id: histogram
+                            objectName: "histogram"
 
                             anchors {
                                 top: histogramHeading.bottom
@@ -1283,6 +1315,7 @@ ApplicationWindow {
 
                         SigmaBusyIndicator {
                             id: monteCarloBusyIndicator
+                            objectName: "monteCarloBusyIndicator"
 
                             anchors.centerIn: histogram
                             anchors.verticalCenterOffset: -Properties.spacingXL
@@ -1292,6 +1325,7 @@ ApplicationWindow {
 
                         ProgressBar {
                             id: monteCarloProgressBar
+                            objectName: "monteCarloProgressBar"
 
                             anchors {
                                 left: parent.left
@@ -1332,78 +1366,93 @@ ApplicationWindow {
     // Instantiate the various dialogs
     InputParamWindow {
         id: inputParamWindow
+        objectName: "inputParamWindow"
 
         tableView: inputTable.tableView
     }
 
     OutputParamWindow {
         id: outputParamWindow
+        objectName: "outputParamWindow"
 
         tableView: outputTable.tableView
     }
 
     CorrelationsWindow {
         id: correlationsWindow
+        objectName: "correlationsWindow"
 
         tableView: inputTable.tableView
     }
 
     DeleteInputParameterDialog {
         id: deleteInputParamDialog
+        objectName: "deleteInputParamDialog"
 
         transientParent: window
     }
 
     DeleteOutputParameterDialog {
         id: deleteOutputParamDialog
+        objectName: "deleteOutputParamDialog"
 
         transientParent: window
     }
 
     SettingsWindow {
         id: settingsWindow
+        objectName: "settingsWindow"
     }
 
     AboutWindow {
         id: aboutWindow
+        objectName: "aboutWindow"
     }
 
     UndoHistoryWindow {
         id: undoHistoryWindow
+        objectName: "undoHistoryWindow"
     }
 
     ProjectDialog {
         id: fileDialog
+        objectName: "fileDialog"
     }
 
     ClearDialog {
         id: clearDialog
+        objectName: "clearDialog"
 
         transientParent: window
     }
 
     DiscardUnsavedChanges {
         id: discardUnsavedChanges
+        objectName: "discardUnsavedChanges"
 
         transientParent: window
     }
 
     ProjectFailed {
         id: projectFailed
+        objectName: "projectFailed"
 
         transientParent: window
     }
 
     CSVDialog {
         id: csvDialog
+        objectName: "csvDialog"
     }
 
     SamplesDialog {
         id: samplesDialog
+        objectName: "samplesDialog"
     }
 
     ProjectFileChanged {
         id: projectFileChanged
+        objectName: "projectFileChanged"
 
         transientParent: window
     }

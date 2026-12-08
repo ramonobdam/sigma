@@ -1,0 +1,780 @@
+// Sigma – Measurement Uncertainty Toolkit
+// Copyright (c) 2025–2026 Ramon Obdam
+// Licensed under the MIT License. See LICENSE file for details.
+
+import QtQuick
+import QtCore
+import QtTest
+import Sigma
+
+// Qt Quick tests of the main window (Main.qml) with all its windows and
+// dialogs, through the user interface (shortcuts, mouse and keyboard) with the
+// real calculation and settings (stored in the settings of the tests, see
+// tst_qml.cpp). One instance of Main is used by all tests: init() hides all
+// windows and dialogs and starts a new project. The internal items are found
+// by their objectName. The menu items without a shortcut are triggered
+// through their action (the menu bar is native on macOS). The tests aim for
+// masking MC/DC coverage of the decisions of Main.qml: the comment of a test
+// names the decision and the conditions it covers. The functions of MenuState
+// are covered by tst_menustate.qml, the windows and dialogs by their own test
+// files.
+//
+// Not covered:
+// - The branches that open the native file dialog (it can't be driven by a
+//   test): openProject() and newProject() without unsaved changes,
+//   saveProjectAs(), Save without a project file and the fileDialog.visible
+//   term of undoRedoLockingOpen (and the file dialogs of csvDialog.windowOpen
+//   and samplesDialog.windowOpen: their result dialogs are covered).
+// - saveProject() when saving fails: needs a locked or unwritable project
+//   file.
+// - onActiveChanged in isolation: the file watcher also reports a changed
+//   project file. checkProjectFile() is called directly.
+// - The Window menu (minimize, maximize, full screen): depends on the
+//   platform and the window manager (offscreen on Linux).
+// - store*ColumnWidths(): only called when Main is destroyed.
+// - The bar colors of the histogram (the 'outside' delegate property).
+TestCase {
+    id: testCase
+
+    name: "Main"
+    when: windowShown
+
+    // The helpers shared by the test files
+    TestHelpers {
+        id: helpers
+
+        test: testCase
+    }
+
+    Component {
+        id: mainComponent
+
+        Main {}
+    }
+
+    // Used to add the parameters and correlations to the models
+    InputParameter {
+        id: inputFixture
+    }
+
+    OutputParameter {
+        id: outputFixture
+    }
+
+    Correlation {
+        id: correlationFixture
+    }
+
+    // The main window used by all tests
+    property var main: null
+
+    // The settings before the tests, restored afterwards (appSettings is
+    // shared by all test files)
+    property var initialSettings: ({})
+
+    // The project file of the tests (overwritten by each run)
+    readonly property url projectFile:
+        StandardPaths.writableLocation( StandardPaths.TempLocation ) +
+        "/tst_main." + Properties.fileExtension
+
+    // The windows and dialogs hidden by init(), the nested ones before their
+    // parent window. Not the native file dialogs: they're never shown.
+    readonly property var windowNames: [
+        "editCorrelation",
+        "deleteCorrelation",
+        "inputParamWindow",
+        "outputParamWindow",
+        "correlationsWindow",
+        "deleteInputParamDialog",
+        "deleteOutputParamDialog",
+        "settingsWindow",
+        "aboutWindow",
+        "undoHistoryWindow",
+        "clearDialog",
+        "discardUnsavedChanges",
+        "projectFailed",
+        "csvFailedDialog",
+        "samplesResultDialog",
+        "projectFileChanged"
+    ]
+
+    // ---------------------------------------------------------------- helpers
+
+    function initTestCase() {
+        testCase.initialSettings = {
+            autoSaveProject: appSettings.autoSaveProject,
+            monteCarloDigits: appSettings.monteCarloDigits,
+            monteCarloBatchSize: appSettings.monteCarloBatchSize,
+            monteCarloMaxNumOfBatches: appSettings.monteCarloMaxNumOfBatches
+        }
+        appSettings.setAutoSaveProject( false )
+        calculation.newProject()
+        testCase.main = mainComponent.createObject( null )
+        verify( testCase.main )
+    }
+
+    function init() {
+        stopSimulation()
+        hideAll()
+        item( "discardUnsavedChanges" ).discardChanges = false
+        item( "projectFileChanged" ).resetCancelled()
+        appSettings.setAutoSaveProject( false )
+        appSettings.setMonteCarloDigits(
+            testCase.initialSettings.monteCarloDigits )
+        appSettings.setMonteCarloBatchSize(
+            testCase.initialSettings.monteCarloBatchSize )
+        appSettings.setMonteCarloMaxNumOfBatches(
+            testCase.initialSettings.monteCarloMaxNumOfBatches )
+        verify( calculation.newProject() )
+        showMain()
+        verify( !Properties.windowOpen )
+        verify( !Properties.undoRedoLocked )
+    }
+
+    function cleanupTestCase() {
+        stopSimulation()
+        hideAll()
+        testCase.main.destroy()
+        wait( 0 )
+        const s = testCase.initialSettings
+        appSettings.setAutoSaveProject( s.autoSaveProject )
+        appSettings.setMonteCarloDigits( s.monteCarloDigits )
+        appSettings.setMonteCarloBatchSize( s.monteCarloBatchSize )
+        appSettings.setMonteCarloMaxNumOfBatches( s.monteCarloMaxNumOfBatches )
+        // Without the project file path of the tests
+        calculation.newProject()
+    }
+
+    function item( objectName ) {
+        // The item with the objectName in the main window
+        return helpers.item( testCase.main, objectName )
+    }
+
+    function stopSimulation() {
+        if ( Properties.outputLocked ) {
+            calculation.stopMonteCarlo()
+            tryVerify( () => !Properties.outputLocked, 30000 )
+        }
+    }
+
+    function hideAll() {
+        for ( let name of testCase.windowNames ) {
+            const w = item( name )
+            if ( w.visible ) {
+                w.hide()
+                tryVerify( () => !w.visible, 5000, name )
+            }
+        }
+        const dialog = item( "projectFileChanged" )
+        tryVerify( () => !dialog.closing )
+    }
+
+    function showMain() {
+        if ( !testCase.main.visible ) {
+            testCase.main.show()
+        }
+        testCase.main.requestActivate()
+        tryVerify( () => testCase.main.active )
+    }
+
+    function waitShown( objectName ) {
+        const w = item( objectName )
+        tryVerify( () => w.visible, 5000, objectName )
+        return w
+    }
+
+    function trigger( objectName ) {
+        // Trigger a menu item like a click (through its action)
+        const menuItem = item( objectName )
+        verify( menuItem.enabled, objectName )
+        menuItem.action.trigger()
+    }
+
+    function addInput( name ) {
+        inputFixture.setName( name )
+        inputFixture.setUnit( "m" )
+        inputFixture.setNominalValue( 2 )
+        inputFixture.setStdUncertainty( 0.5 )
+        inputFixture.setDistribution( "normal" )
+        const model = calculation.inputItemModel()
+        const rows = model.rowCount()
+        calculation.addInputParameter( inputFixture )
+        tryVerify( () => model.rowCount() === rows + 1 )
+    }
+
+    function addOutput( name, formula ) {
+        // Selected after adding it: a valid output parameter
+        outputFixture.setName( name )
+        outputFixture.setFormula( formula )
+        outputFixture.setUnit( "m" )
+        outputFixture.setConfidence( 0.95 )
+        const model = calculation.outputItemModel()
+        const rows = model.rowCount()
+        calculation.addOutputParameter( outputFixture )
+        tryVerify( () => model.rowCount() === rows + 1 )
+        tryVerify( () => calculation.outputValid )
+    }
+
+    function addCorrelation( a, b, coefficient ) {
+        correlationFixture.setInputParameterAByName( a )
+        correlationFixture.setInputParameterBByName( b )
+        correlationFixture.setCorrelation( coefficient )
+        const model = calculation.correlationItemModel()
+        const rows = model.rowCount()
+        calculation.addCorrelation( correlationFixture )
+        tryVerify( () => model.rowCount() === rows + 1 )
+    }
+
+    function inputCount() {
+        return calculation.inputItemModel().rowCount()
+    }
+
+    function focusTable( table, row ) {
+        // Make the row current and give the table the focus (like a user
+        // clicking a cell)
+        tryVerify( () => table.rows > row )
+        table.selectionModel.setCurrentIndex(
+            table.tableView.index( row, 0 ),
+            ItemSelectionModel.ClearAndSelect | ItemSelectionModel.Rows
+        )
+        tryCompare( table.tableView, "currentRow", row )
+        table.tableView.forceActiveFocus()
+        tryVerify( () => table.tableView.activeFocus )
+    }
+
+    function saveProjectFile() {
+        verify( calculation.saveProject( testCase.projectFile ) )
+        verify( !Properties.unsavedChanges )
+        compare( Properties.projectFilePath, testCase.projectFile )
+    }
+
+    function changeProjectFile() {
+        // Overwrite the project file with a CSV file (it can no longer be
+        // loaded): the ProjectFileChanged dialog is shown
+        verify( calculation.saveCSV( testCase.projectFile ) )
+        calculation.checkProjectFile()
+        const dialog = waitShown( "projectFileChanged" )
+        compare( dialog.mode, ProjectFileChanged.Changed )
+        return dialog
+    }
+
+    function failReload() {
+        // Reload the project file that can no longer be loaded: the
+        // ProjectFailed dialog is shown
+        addInput( "X1" )
+        saveProjectFile()
+        const dialog = changeProjectFile()
+        mouseClick( dialog.primaryButton )
+        tryVerify( () => !dialog.visible )
+        return waitShown( "projectFailed" )
+    }
+
+    function openWindow( name ) {
+        // Open a window or dialog through the user interface (shortcuts,
+        // keys, menu items without a shortcut) and return it
+        switch ( name ) {
+        case "inputParamWindow":
+            keyClick( Qt.Key_I, Qt.ControlModifier | Qt.ShiftModifier )
+            break
+        case "outputParamWindow":
+            keyClick( Qt.Key_O, Qt.ControlModifier | Qt.ShiftModifier )
+            break
+        case "correlationsWindow":
+            keyClick( Qt.Key_C, Qt.ControlModifier | Qt.ShiftModifier )
+            break
+        case "undoHistoryWindow":
+            keyClick( Qt.Key_H, Qt.ControlModifier | Qt.ShiftModifier )
+            break
+        case "editCorrelation": {
+            addInput( "A1" )
+            addInput( "A2" )
+            const correlations = openWindow( "correlationsWindow" )
+            // Enabled once the input table has two rows (TableView updates
+            // its rows later)
+            const addButton = helpers.item( correlations,
+                                            "addCorrelationButton" )
+            tryVerify( () => addButton.enabled )
+            mouseClick( addButton )
+            break
+        }
+        case "deleteCorrelation": {
+            addInput( "A1" )
+            addInput( "A2" )
+            addCorrelation( "A1", "A2", 0.5 )
+            const correlations = openWindow( "correlationsWindow" )
+            focusTable( helpers.item( correlations, "correlationsTable" ), 0 )
+            keyClick( Qt.Key_Delete )
+            break
+        }
+        case "deleteInputParamDialog":
+            addInput( "A1" )
+            focusTable( item( "inputTable" ), 0 )
+            keyClick( Qt.Key_Delete )
+            break
+        case "deleteOutputParamDialog":
+            addInput( "A1" )
+            addOutput( "Y1", "A1" )
+            focusTable( item( "outputTable" ), 0 )
+            keyClick( Qt.Key_Delete )
+            break
+        case "settingsWindow":
+            // Ctrl+, (Cmd+, on macOS)
+            keyClick( Qt.Key_Comma, Qt.ControlModifier )
+            break
+        case "aboutWindow":
+            trigger( "aboutMenuItem" )
+            break
+        case "clearDialog":
+            trigger( "clearMenuItem" )
+            break
+        case "discardUnsavedChanges":
+            // New project with unsaved changes
+            addInput( "A1" )
+            verify( Properties.unsavedChanges )
+            keyClick( Qt.Key_N, Qt.ControlModifier )
+            break
+        case "projectFailed":
+            return failReload()
+        case "csvFailedDialog":
+        case "samplesResultDialog":
+            // The non-native dialogs of the file dialogs: shown after a
+            // failed export
+            item( name ).show()
+            break
+        case "projectFileChanged":
+            addInput( "A1" )
+            saveProjectFile()
+            return changeProjectFile()
+        default:
+            fail( "unknown window " + name )
+        }
+        return waitShown( name )
+    }
+
+    // ------------------------------------------- undoRedoLocked, windowOpen
+
+    // undoRedoLockingOpen (the Binding of Properties.undoRedoLocked):
+    // masking MC/DC of the OR, each window or dialog open on its own and none
+    // open. They also make Properties.windowOpen true (otherWindowOpen).
+    // Undo isn't available while one is open.
+    function test_undoRedoLocked_data() {
+        return [
+            { tag: "none", window: "" },
+            { tag: "inputParamWindow", window: "inputParamWindow" },
+            { tag: "outputParamWindow", window: "outputParamWindow" },
+            { tag: "editCorrelation", window: "editCorrelation" },
+            { tag: "deleteCorrelation", window: "deleteCorrelation" },
+            { tag: "deleteInputParamDialog",
+              window: "deleteInputParamDialog" },
+            { tag: "deleteOutputParamDialog",
+              window: "deleteOutputParamDialog" },
+            { tag: "settingsWindow", window: "settingsWindow" },
+            { tag: "aboutWindow", window: "aboutWindow" },
+            { tag: "clearDialog", window: "clearDialog" },
+            { tag: "discardUnsavedChanges", window: "discardUnsavedChanges" },
+            { tag: "projectFailed", window: "projectFailed" },
+            { tag: "csvDialog", window: "csvFailedDialog" },
+            { tag: "samplesDialog", window: "samplesResultDialog" }
+        ]
+    }
+
+    function test_undoRedoLocked( data ) {
+        // A step to undo
+        addInput( "X0" )
+        const locked = data.window !== ""
+        if ( locked ) {
+            openWindow( data.window )
+        }
+        compare( Properties.undoRedoLocked, locked )
+        compare( Properties.windowOpen, locked )
+        verify( calculation.canUndo )
+        compare( Properties.canUndo, !locked )
+        compare( item( "undoMenuItem" ).enabled, !locked )
+    }
+
+    // otherWindowOpen (the Binding of Properties.windowOpen): the windows
+    // that don't lock undo/redo (correlationsWindow.windowOpen,
+    // undoHistoryWindow.visible) and the extra term of both Bindings
+    // (projectFileChanged.visible)
+    function test_windowOpen_data() {
+        return [
+            { tag: "correlationsWindow", window: "correlationsWindow",
+              locked: false },
+            { tag: "undoHistoryWindow", window: "undoHistoryWindow",
+              locked: false },
+            { tag: "projectFileChanged", window: "projectFileChanged",
+              locked: true }
+        ]
+    }
+
+    function test_windowOpen( data ) {
+        addInput( "X0" )
+        openWindow( data.window )
+        verify( Properties.windowOpen )
+        compare( Properties.undoRedoLocked, data.locked )
+        compare( Properties.canUndo, !data.locked )
+    }
+
+    // ------------------------------------------------------------- the menu
+
+    // The menu items that are disabled while another window is open
+    // (!Properties.windowOpen or MenuState with Properties.windowOpen)
+    function test_menuItemsEnabled_data() {
+        return [
+            { tag: "noWindowOpen", window: "" },
+            { tag: "windowOpen", window: "undoHistoryWindow" }
+        ]
+    }
+
+    function test_menuItemsEnabled( data ) {
+        // Unsaved changes in a project file, a selected input and output
+        // parameter and a valid output: everything can be enabled
+        addInput( "X1" )
+        saveProjectFile()
+        addOutput( "Y1", "X1" )
+        verify( Properties.unsavedChanges )
+        const windowOpen = data.window !== ""
+        if ( windowOpen ) {
+            openWindow( data.window )
+        }
+        for ( let name of [ "settingsMenuItem", "aboutMenuItem",
+                            "exitMenuItem", "newMenuItem", "openMenuItem",
+                            "saveMenuItem", "saveAsMenuItem",
+                            "autoSaveMenuItem", "clearMenuItem",
+                            "exportCSVMenuItem", "undoHistoryMenuItem",
+                            "clearProjectMenuItem", "addInputMenuItem",
+                            "editInputMenuItem", "deleteInputMenuItem",
+                            "correlationsMenuItem", "addOutputMenuItem",
+                            "editOutputMenuItem", "deleteOutputMenuItem",
+                            "startMenuItem", "startExportMenuItem" ] ) {
+            compare( item( name ).enabled, !windowOpen, name )
+        }
+        compare( item( "runMonteCarloButton" ).enabled, !windowOpen )
+    }
+
+    // The shortcuts of the menu don't work while a (modal) window is open:
+    // their menu items are disabled
+    function test_shortcutsWhileWindowOpen() {
+        addInput( "X1" )
+        openWindow( "settingsWindow" )
+        keyClick( Qt.Key_I, Qt.ControlModifier | Qt.ShiftModifier )
+        keyClick( Qt.Key_H, Qt.ControlModifier | Qt.ShiftModifier )
+        keyClick( Qt.Key_Z, Qt.ControlModifier )
+        wait( 100 )
+        verify( !item( "inputParamWindow" ).visible )
+        verify( !item( "undoHistoryWindow" ).visible )
+        compare( inputCount(), 1 )
+    }
+
+    // Undo (Ctrl+Z) and redo (Ctrl+Shift+Z or Ctrl+Y) when no window is open
+    function test_undoRedoShortcuts() {
+        addInput( "X1" )
+        keyClick( Qt.Key_Z, Qt.ControlModifier )
+        tryVerify( () => inputCount() === 0 )
+        verify( Properties.canRedo )
+        trigger( "redoMenuItem" )
+        tryVerify( () => inputCount() === 1 )
+    }
+
+    // The Clear... menu item (Ctrl+Delete) opens the clear dialog. The
+    // shortcut is also used by 'Clear project...' in the Edit menu.
+    function test_clearShortcut() {
+        keyClick( Qt.Key_Delete, Qt.ControlModifier )
+        waitShown( "clearDialog" )
+    }
+
+    // The text of the Edit and Delete menu items: inputParamAvailable ? name
+    // : "" and outputParamAvailable ? name : ""
+    function test_editDeleteText_data() {
+        return [
+            { tag: "noParameters", parameters: false },
+            { tag: "parameters", parameters: true }
+        ]
+    }
+
+    function test_editDeleteText( data ) {
+        if ( data.parameters ) {
+            addInput( "X1" )
+            addOutput( "Y1", "X1" )
+        }
+        const input = data.parameters ? " X1" : ""
+        const output = data.parameters ? " Y1" : ""
+        compare( item( "editInputMenuItem" ).text, "Edit" + input + "..." )
+        compare( item( "deleteInputMenuItem" ).text,
+                 "Delete" + input + "..." )
+        compare( item( "editOutputMenuItem" ).text, "Edit" + output + "..." )
+        compare( item( "deleteOutputMenuItem" ).text,
+                 "Delete" + output + "..." )
+    }
+
+    // The window title: Properties.macOS ? "" : Properties.windowTitle (one
+    // outcome per platform)
+    function test_title() {
+        compare( testCase.main.title,
+                 Properties.macOS ? "" : Properties.windowTitle )
+    }
+
+    // ------------------------------------------------------ the project file
+
+    // reloadProject(): !calculation.loadProject( url ) (Reload in the
+    // ProjectFileChanged dialog). Failed: the ProjectFailed dialog is shown
+    // for opening the project file. Loaded: the project of the file.
+    function test_reloadProject_data() {
+        return [
+            { tag: "failed", valid: false },
+            { tag: "loaded", valid: true }
+        ]
+    }
+
+    function test_reloadProject( data ) {
+        addInput( "X1" )
+        saveProjectFile()
+        const dialog = changeProjectFile()
+        if ( data.valid ) {
+            // The file is changed again: a valid project with X2, while the
+            // project itself doesn't have X2
+            addInput( "X2" )
+            verify( calculation.saveProject( testCase.projectFile ) )
+            calculation.undo()
+            compare( inputCount(), 1 )
+        }
+        mouseClick( dialog.primaryButton )
+        tryVerify( () => !dialog.visible )
+        if ( data.valid ) {
+            tryVerify( () => inputCount() === 2 )
+            verify( !Properties.unsavedChanges )
+            wait( 50 )
+            verify( !item( "projectFailed" ).visible )
+        }
+        else {
+            const failed = waitShown( "projectFailed" )
+            verify( !failed.save )
+            compare( failed.fileURL, testCase.projectFile )
+            compare( failed.afterSave, null )
+            compare( inputCount(), 1 )
+        }
+    }
+
+    // saveProject( afterSave ): success && afterSave (masking MC/DC of the
+    // success outcomes): saved with Ctrl+S (no next step) and saved before
+    // closing the window (Save in the DiscardUnsavedChanges dialog: closing
+    // is the next step)
+    function test_saveProject_data() {
+        return [
+            { tag: "noNextStep", close: false },
+            { tag: "closeAfterSave", close: true }
+        ]
+    }
+
+    function test_saveProject( data ) {
+        addInput( "X1" )
+        saveProjectFile()
+        addInput( "X2" )
+        verify( Properties.unsavedChanges )
+        if ( data.close ) {
+            testCase.main.close()
+            const dialog = waitShown( "discardUnsavedChanges" )
+            compare( dialog.mode, DiscardUnsavedChanges.Close )
+            mouseClick( dialog.primaryButton )
+            tryVerify( () => !testCase.main.visible )
+        }
+        else {
+            keyClick( Qt.Key_S, Qt.ControlModifier )
+            verify( testCase.main.visible )
+        }
+        tryVerify( () => !Properties.unsavedChanges )
+        verify( !item( "projectFailed" ).visible )
+    }
+
+    // openProject() and newProject(): checkForUnsavedChanges &&
+    // Properties.unsavedChanges true, the DiscardUnsavedChanges dialog is
+    // shown in the mode of the action (Ctrl+O and Ctrl+N)
+    function test_unsavedChangesDialog_data() {
+        return [
+            { tag: "openProject", key: Qt.Key_O,
+              mode: DiscardUnsavedChanges.OpenProject },
+            { tag: "newProject", key: Qt.Key_N,
+              mode: DiscardUnsavedChanges.NewProject }
+        ]
+    }
+
+    function test_unsavedChangesDialog( data ) {
+        addInput( "X1" )
+        verify( Properties.unsavedChanges )
+        keyClick( data.key, Qt.ControlModifier )
+        const dialog = waitShown( "discardUnsavedChanges" )
+        compare( dialog.mode, data.mode )
+        // Cancel: the project is kept
+        mouseClick( dialog.tertiaryButton )
+        tryVerify( () => !dialog.visible )
+        compare( inputCount(), 1 )
+        verify( Properties.unsavedChanges )
+    }
+
+    // onClosing: Properties.unsavedChanges &&
+    // !discardUnsavedChanges.discardChanges (masking MC/DC: both true, no
+    // unsaved changes, the changes discarded in the dialog)
+    function test_closing_data() {
+        return [
+            { tag: "unsavedChanges", unsaved: true, discard: false,
+              closed: false },
+            { tag: "noUnsavedChanges", unsaved: false, discard: false,
+              closed: true },
+            { tag: "changesDiscarded", unsaved: true, discard: true,
+              closed: true }
+        ]
+    }
+
+    function test_closing( data ) {
+        if ( data.unsaved ) {
+            addInput( "X1" )
+        }
+        compare( Properties.unsavedChanges, data.unsaved )
+        testCase.main.close()
+        if ( data.unsaved ) {
+            const dialog = waitShown( "discardUnsavedChanges" )
+            compare( dialog.mode, DiscardUnsavedChanges.Close )
+            verify( testCase.main.visible )
+            if ( data.discard ) {
+                // Discard changes: the window is closed again
+                mouseClick( dialog.secondaryButton )
+            }
+        }
+        if ( data.closed ) {
+            tryVerify( () => !testCase.main.visible )
+        }
+        else {
+            wait( 50 )
+            verify( testCase.main.visible )
+        }
+    }
+
+    // Auto Save menu item: this.checked && Properties.unsavedChanges
+    // (masking MC/DC: both true, switched off, no unsaved changes). Without a
+    // project file Auto Save can't save, so changes stay unsaved while it's
+    // on.
+    function test_autoSave_data() {
+        return [
+            { tag: "switchedOnUnsaved", initial: false, file: true,
+              unsaved: true, unsavedAfter: false },
+            { tag: "switchedOff", initial: true, file: false,
+              unsaved: true, unsavedAfter: true },
+            { tag: "switchedOnSaved", initial: false, file: true,
+              unsaved: false, unsavedAfter: false }
+        ]
+    }
+
+    function test_autoSave( data ) {
+        appSettings.setAutoSaveProject( data.initial )
+        addInput( "X1" )
+        if ( data.file ) {
+            saveProjectFile()
+            if ( data.unsaved ) {
+                addInput( "X2" )
+            }
+        }
+        compare( Properties.unsavedChanges, data.unsaved )
+        const menuItem = item( "autoSaveMenuItem" )
+        compare( menuItem.checked, data.initial )
+        trigger( "autoSaveMenuItem" )
+        compare( appSettings.autoSaveProject, !data.initial )
+        tryCompare( menuItem, "checked", !data.initial )
+        tryCompare( Properties, "unsavedChanges", data.unsavedAfter )
+    }
+
+    // ------------------------------------------------ Monte Carlo simulation
+
+    // runMonteCarloButton.enabled: calculation.outputValid &&
+    // !Properties.windowOpen (masking MC/DC: both true, each false)
+    function test_monteCarloButtonEnabled_data() {
+        return [
+            { tag: "enabled", output: true, window: "", enabled: true },
+            { tag: "noValidOutput", output: false, window: "",
+              enabled: false },
+            { tag: "windowOpen", output: true, window: "correlationsWindow",
+              enabled: false }
+        ]
+    }
+
+    function test_monteCarloButtonEnabled( data ) {
+        addInput( "X1" )
+        if ( data.output ) {
+            addOutput( "Y1", "X1 * 2" )
+        }
+        if ( data.window !== "" ) {
+            openWindow( data.window )
+        }
+        compare( item( "runMonteCarloButton" ).enabled, data.enabled )
+    }
+
+    // A running simulation (Properties.outputLocked true and false): the text
+    // and action of runMonteCarloButton (start or stop), the buttons that
+    // add parameters and show the correlations, the busy indicator and the
+    // progress bar. Settings for a long simulation, stopped before it
+    // converges.
+    function test_monteCarloRunning() {
+        appSettings.setMonteCarloDigits( appSettings.maxMonteCarloDigits )
+        appSettings.setMonteCarloMaxNumOfBatches(
+            appSettings.maxMonteCarloMaxNumOfBatches )
+        addInput( "X1" )
+        addOutput( "Y1", "X1 * 2" )
+        const button = item( "runMonteCarloButton" )
+        compare( button.text, Properties.buttonTextStart )
+        verify( !item( "monteCarloBusyIndicator" ).visible )
+        verify( !item( "monteCarloProgressBar" ).visible )
+
+        mouseClick( button )
+        tryVerify( () => Properties.outputLocked )
+        compare( button.text, Properties.buttonTextStop )
+        verify( button.enabled )
+        verify( !item( "addInputParamButton" ).enabled )
+        verify( !item( "correlationsButton" ).enabled )
+        verify( !item( "addOutputParamButton" ).enabled )
+        verify( item( "monteCarloBusyIndicator" ).visible )
+        verify( item( "monteCarloProgressBar" ).visible )
+        verify( !item( "histogram" ).visible )
+
+        mouseClick( button )
+        tryVerify( () => !Properties.outputLocked, 30000 )
+        compare( button.text, Properties.buttonTextStart )
+        verify( item( "addInputParamButton" ).enabled )
+        verify( item( "correlationsButton" ).enabled )
+        verify( item( "addOutputParamButton" ).enabled )
+        verify( !item( "monteCarloBusyIndicator" ).visible )
+    }
+
+    // onClosing: Properties.outputLocked true, closing the window stops the
+    // running simulation (started with Ctrl+R). The unsaved changes keep the
+    // window open.
+    function test_closingStopsSimulation() {
+        appSettings.setMonteCarloDigits( appSettings.maxMonteCarloDigits )
+        appSettings.setMonteCarloMaxNumOfBatches(
+            appSettings.maxMonteCarloMaxNumOfBatches )
+        addInput( "X1" )
+        addOutput( "Y1", "X1 * 2" )
+        keyClick( Qt.Key_R, Qt.ControlModifier )
+        tryVerify( () => Properties.outputLocked )
+        testCase.main.close()
+        tryVerify( () => !Properties.outputLocked, 30000 )
+        waitShown( "discardUnsavedChanges" )
+        verify( testCase.main.visible )
+    }
+
+    // histogram.visible: !monteCarloBusyIndicator.running &&
+    // calculation.histogramValid (masking MC/DC: both true, no valid
+    // histogram before the simulation, running during the simulation in
+    // test_monteCarloRunning). Settings for a short simulation.
+    function test_histogram() {
+        appSettings.setMonteCarloDigits( appSettings.minMonteCarloDigits )
+        addInput( "X1" )
+        addOutput( "Y1", "X1 * 2" )
+        const histogram = item( "histogram" )
+        verify( !calculation.histogramValid )
+        verify( !histogram.visible )
+        keyClick( Qt.Key_R, Qt.ControlModifier )
+        tryVerify( () => calculation.histogramValid, 30000 )
+        // The bindings follow the notification of histogramValid
+        tryVerify( () => histogram.visible )
+        verify( !item( "monteCarloBusyIndicator" ).running )
+    }
+}

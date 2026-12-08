@@ -459,6 +459,7 @@ When saving a project or using `--to-json`, *Sigma* adds a `monteCarlo` object w
 | `tst_correlationeditwindow.qml` | CorrelationEditWindow: opening, focus, the validity and consistency of the correlation, a removed input parameter, saving, the conversion of the coefficient |
 | `tst_correlationswindow.qml` | CorrelationsWindow: opening, the New button, keyboard navigation, adding, editing and deleting a correlation, the column widths |
 | `tst_inputparamwindow.qml` | InputParamWindow: opening, focus, the distribution none, the degrees of freedom, saving, the units |
+| `tst_main.qml` | The main window (Main.qml): undo/redo and the menu unavailable while another window or dialog is open, the shortcuts, reloading and saving the project, unsaved changes when opening, creating or closing, Auto Save, starting and stopping a Monte Carlo simulation, the histogram |
 | `tst_menustate.qml` | The MenuState singleton: the enabled state of the menu items, unavailable while another window or dialog is open |
 | `tst_outputparamwindow.qml` | OutputParamWindow: opening, focus, evaluating the measurement function, inserting input parameters, the level of confidence, saving |
 | `tst_projectfilechanged.qml` | Texts, actions, Cancel and keyboard navigation of the ProjectFileChanged dialog |

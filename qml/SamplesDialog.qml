@@ -36,6 +36,7 @@ FileDialog {
 
     BaseDialog {
         id: resultDialog
+        objectName: "samplesResultDialog"
 
         property bool exported: false
 
