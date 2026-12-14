@@ -177,6 +177,7 @@ public:
         const QModelIndex &parent = QModelIndex()
     ) override {
         if ( parent.isValid() ) return false;     // Flat table, no children
+        if ( count <= 0 ) return false;           // E.g. clear() when empty
 
         const int last { row + count - 1 };
         if ( row < 0 || last >= rowCount() ) return false;
@@ -253,6 +254,8 @@ public:
 
 
     void emitAllDataChanged() {
+        if ( rowCount() == 0 ) return;            // No valid index to signal
+
         emit dataChanged(
             index( 0, 0 ),
             index( rowCount() - 1, columnCount() - 1 ),
