@@ -1046,7 +1046,7 @@ void UncertaintyCalculation::onUndoCleanChanged() {
 
 QList<double> UncertaintyCalculation::getHistogramValues() const {
     const OutputParameter *parameter { OutputParameter::getSelected() };
-    if ( parameter && parameter->getValid() ) {
+    if ( parameter && parameter->getValid() && !parameter->getLocked() ) {
         return parameter->getHistogramValues();
     }
     return QList<double> {};
@@ -1221,7 +1221,7 @@ bool UncertaintyCalculation::getUnsavedChanges() const {
 
 double UncertaintyCalculation::getHistogramXMax() const {
     const OutputParameter *parameter { OutputParameter::getSelected() };
-    if ( parameter && parameter->getValid() ) {
+    if ( parameter && parameter->getValid() && !parameter->getLocked() ) {
         return parameter->getHistogramXMax();
     }
     return 1.;
@@ -1230,7 +1230,7 @@ double UncertaintyCalculation::getHistogramXMax() const {
 
 double UncertaintyCalculation::getHistogramXMin() const {
     const OutputParameter *parameter { OutputParameter::getSelected() };
-    if ( parameter && parameter->getValid() ) {
+    if ( parameter && parameter->getValid() && !parameter->getLocked() ) {
         return parameter->getHistogramXMin();
     }
     return -1.;
@@ -1239,7 +1239,7 @@ double UncertaintyCalculation::getHistogramXMin() const {
 
 double UncertaintyCalculation::getHistogramYMax() const {
     const OutputParameter *parameter { OutputParameter::getSelected() };
-    if ( parameter && parameter->getValid() ) {
+    if ( parameter && parameter->getValid() && !parameter->getLocked() ) {
         return parameter->getHistogramYMax();
     }
     return 1.;
@@ -1257,7 +1257,7 @@ double UncertaintyCalculation::getMonteCarloConvergenceFactor() const {
 
 int UncertaintyCalculation::getHistogramHigherIndex() const {
     const OutputParameter *parameter { OutputParameter::getSelected() };
-    if ( parameter && parameter->getValid() ) {
+    if ( parameter && parameter->getValid() && !parameter->getLocked() ) {
         return parameter->getHistogramHigherIndex();
     }
     return -1;
@@ -1266,7 +1266,7 @@ int UncertaintyCalculation::getHistogramHigherIndex() const {
 
 int UncertaintyCalculation::getHistogramLowerIndex() const {
     const OutputParameter *parameter { OutputParameter::getSelected() };
-    if ( parameter && parameter->getValid() ) {
+    if ( parameter && parameter->getValid() && !parameter->getLocked() ) {
         return parameter->getHistogramLowerIndex();
     }
     return -1;

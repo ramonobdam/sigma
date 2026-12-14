@@ -50,6 +50,15 @@ OutputParameter::OutputParameter( const OutputParameter &op )
 }
 
 
+OutputParameter::~OutputParameter() {
+    // Stop a running simulation and wait for its thread, which uses the members
+    // of this object. This can't be left to the destructor of mMonteCarlo: the
+    // members declared after it are already destroyed by then.
+    mMonteCarlo.stop();
+    mMonteCarlo.wait();
+}
+
+
 OutputParameter & OutputParameter::operator= ( const OutputParameter &op ) {
     if ( this != &op ) {
         Parameter::operator=( op );

@@ -11,6 +11,7 @@
 #include <QJsonObject>
 #include <QList>
 #include <QRegularExpression>
+#include <QScopeGuard>
 #include <QStringList>
 #include <QTemporaryDir>
 #include <QTest>
@@ -19,6 +20,7 @@
 #include <tuple>
 #include <QtNumeric>
 #include <cmath>
+#include <memory>
 
 // Unit tests for MonteCarlo: performs the Monte Carlo simulation (GUM
 // JCGM 101:2008) for an OutputParameter and stores its results (mean,
@@ -34,6 +36,7 @@ private slots:
 
     void defaultConstructed_hasEmptyResults();
     void resetResults_restoresDefaults();
+    void setStatus_statusCanBeReadBySlot();
 
     void run_additiveNormalModel_convergesToAnalyticStatistics();
     void run_requestStop_stopsWithoutConverging();
@@ -42,6 +45,8 @@ private slots:
     void run_convergesAfterMinimumNumberOfBatches();
     void run_perfectCorrelation_matchesGumFramework();
     void run_inconsistentCorrelations_isNotPossible();
+    void run_inThread_stateCanBeRead();
+    void destructor_stopsRunningSimulation();
 
     void run_exportSamples_writesAllSamplesToCsv();
     void run_exportSamples_stopped_writesNoFile();
@@ -92,6 +97,25 @@ void tst_montecarlo::resetResults_restoresDefaults() {
         mc.getStatus(),
         QString( "Click 'Start' to run Monte Carlo simulation" )
     );
+}
+
+
+void tst_montecarlo::setStatus_statusCanBeReadBySlot() {
+    // The status mutex must be released before the signal is emitted,
+    // otherwise reading the status in a directly connected slot is a deadlock
+    MonteCarlo mc {};
+    QString status {};
+    connect(
+        &mc,
+        &MonteCarlo::monteCarloStatusChanged,
+        &mc,
+        [ & ]() { status = mc.getStatus(); },
+        Qt::DirectConnection
+    );
+
+    mc.setStatus( "New status" );
+    QCOMPARE( status, "New status" );
+    QCOMPARE( mc.getStatus( true ), "\"New status\"" );
 }
 
 
@@ -331,6 +355,98 @@ namespace {
         output.setConfidence( 0.95 );
         output.compile();
     }
+}
+
+
+void tst_montecarlo::run_inThread_stateCanBeRead() {
+    // Read the state that the GUI shows while the simulation runs in its own
+    // thread. Run with ThreadSanitizer, this also detects data races.
+    OutputParameter output {};
+    createSumModel( output );
+    QVERIFY( output.getValid() );
+
+    const QStringList expectedStatuses {
+        "Click 'Start' to run Monte Carlo simulation",
+        "Monte Carlo Simulation running",
+        "Converged after"
+    };
+    MonteCarlo mc { &output };
+    mc.resetResults();
+    mc.start();
+
+    double factor { 0. };
+    while ( !mc.isFinished() ) {
+        // The status is always one of the complete texts
+        const QString status { mc.getStatus() };
+        bool expected { false };
+        for ( const QString &expectedStatus : expectedStatuses ) {
+            expected = expected || status.startsWith( expectedStatus );
+        }
+        QVERIFY2( expected, qPrintable( status ) );
+
+        // The convergence factor (progress) doesn't decrease
+        const double newFactor { mc.getConvergenceFactor() };
+        QVERIFY( newFactor >= factor && newFactor <= 1. );
+        factor = newFactor;
+
+        // A converged simulation has valid results once it releases the lock
+        if ( factor >= 1. && !output.getLocked() ) {
+            QVERIFY( mc.getValid() );
+        }
+    }
+    QVERIFY( mc.wait( 30000 ) );
+
+    QVERIFY( mc.getValid() );
+    QVERIFY( !output.getLocked() );
+    QCOMPARE( mc.getConvergenceFactor(), 1. );
+    QVERIFY( mc.getStatus().startsWith( "Converged after" ) );
+}
+
+
+void tst_montecarlo::destructor_stopsRunningSimulation() {
+    // The destructor must stop the simulation, instead of waiting until it
+    // converges. Use a simulation that takes long enough to destroy the object
+    // while it runs.
+    const int digits { Settings::getMonteCarloDigits() };
+    const int batchSize { Settings::getMonteCarloBatchSize() };
+    const int maxBatches { Settings::getMonteCarloMaxNumOfBatches() };
+    const auto restoreSettings = qScopeGuard( [ = ]() {
+        Settings::setMonteCarloDigits( digits );
+        Settings::setMonteCarloBatchSize( batchSize );
+        Settings::setMonteCarloMaxNumOfBatches( maxBatches );
+    } );
+    QVERIFY( Settings::setMonteCarloDigits( 3 ) );
+    QVERIFY( Settings::setMonteCarloBatchSize( 100000 ) );
+    QVERIFY( Settings::setMonteCarloMaxNumOfBatches( 1000 ) );
+
+    OutputParameter output {};
+    createSumModel( output );
+    QVERIFY( output.getValid() );
+    auto mc = std::make_unique<MonteCarlo>( &output );
+
+    // The simulation thread releases the lock as its last step. Without a
+    // context object the lambda is called in that thread, while the destructor
+    // waits for it.
+    QString finalStatus {};
+    const MonteCarlo *pointer { mc.get() };
+    connect(
+        &output,
+        &OutputParameter::lockedChanged,
+        [ &finalStatus, &output, pointer ]() {
+            if ( !output.getLocked() ) {
+                finalStatus = pointer->getStatus();
+            }
+        }
+    );
+
+    mc->start();
+    QTRY_VERIFY_WITH_TIMEOUT( output.getLocked(), 10000 );
+    mc.reset();
+
+    QVERIFY2(
+        finalStatus.startsWith( "Stopped after" ),
+        qPrintable( finalStatus )
+    );
 }
 
 

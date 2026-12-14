@@ -15,6 +15,7 @@
 #include <QJsonArray>
 #include <QJsonValue>
 #include <QLocale>
+#include <QMutexLocker>
 #include <QtConcurrentMap>
 #include <algorithm>
 #include <cmath>
@@ -35,7 +36,7 @@ MonteCarlo::MonteCarlo( OutputParameter *outputParameter, QObject *parent )
         mStatus {},
         mValid { false },
         mOutputStat {},
-        mConvergenceFactor {},
+        mConvergenceFactor { 0. },
         mNumericalTolerance { 0.01 },
         mMutex {},
         mHistogramValues {},
@@ -44,7 +45,7 @@ MonteCarlo::MonteCarlo( OutputParameter *outputParameter, QObject *parent )
         mHistogramYMax { 1. },
         mHistogramLowerIndex {},
         mHistogramHigherIndex {},
-        mRequestStop {},
+        mRequestStop { false },
         mSampleExportUrl {},
         mSampleExportMessage {},
         mSamplesExported { false }
@@ -52,7 +53,8 @@ MonteCarlo::MonteCarlo( OutputParameter *outputParameter, QObject *parent )
 
 
 MonteCarlo::~MonteCarlo() {
-    quit();
+    // Stop a running simulation and wait for its thread
+    stop();
     wait();
 }
 
@@ -177,7 +179,8 @@ QString MonteCarlo::getNumericalToleranceAsString() const {
 
 
 QString MonteCarlo::getStatus( bool csvMode ) const {
-    return csvMode ? StringUtils::addQuotes ( mStatus ) : mStatus;
+    const QMutexLocker locker ( &mStatusMutex );
+    return csvMode ? StringUtils::addQuotes( mStatus ) : mStatus;
 }
 
 
@@ -639,7 +642,7 @@ void MonteCarlo::run() {
             else {
                 sampleWriter.cancel();
                 mSampleExportMessage = sampleWriter.getError().isEmpty() ?
-                    sSamplesNotExportedString.arg( mStatus ) :
+                    sSamplesNotExportedString.arg( getStatus() ) :
                     sSamplesNotExportedString.arg( sampleWriter.getError() );
             }
         }
@@ -748,7 +751,12 @@ bool MonteCarlo::setSampleExportUrl( const QUrl &url ) {
 
 
 void MonteCarlo::setStatus( const QString &status ) {
-    mStatus = status;
+    {
+        // Release the mutex before emitting the signal: a directly connected
+        // slot can read the status
+        const QMutexLocker locker ( &mStatusMutex );
+        mStatus = status;
+    }
     emit monteCarloStatusChanged();
 }
 

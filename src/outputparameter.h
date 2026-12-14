@@ -33,6 +33,14 @@ typedef exprtk::parser<double> parser_t;
 // and uncertainty budget results (GUM JCGM:100) are calculated using the
 // compile() method. The class contains a MonteCarlo object to perform the
 // Monte Carlo simulation (GUM JCGM:101), started via startMonteCarlo().
+//
+// MonteCarlo::run() uses this object from other threads while it's locked (see
+// getLocked()). Don't change it then, and don't call functions that read the
+// simulation results: the histogram getters, histogramToCSVString(),
+// getMonteCarlo() and toJson(). They are not thread-safe and don't check the
+// lock, the caller must do that. The status, valid flag and convergence factor
+// of the simulation can always be read, and getMonteCarloResults() omits the
+// results while locked.
 class OutputParameter: public Parameter {
     Q_OBJECT
     QML_ELEMENT
@@ -42,6 +50,7 @@ class OutputParameter: public Parameter {
 public:
     OutputParameter( QObject *parent = nullptr );
     OutputParameter( const OutputParameter &op );
+    ~OutputParameter() override;
 
     OutputParameter& operator= ( const OutputParameter &op );
     bool operator== ( const OutputParameter &op ) const;

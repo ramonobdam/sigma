@@ -18,6 +18,8 @@
 #include <QTest>
 #include <QUuid>
 #include <QUrl>
+#include <QVariant>
+#include <QVariantMap>
 #include <QtNumeric>
 #include <cmath>
 
@@ -58,6 +60,7 @@ private slots:
     void saveCSV_writesExpectedSections();
 
     void runMonteCarlo_updatesSelectedOutputAndIsUndoable();
+    void histogram_lockedOutput_returnsDefaults();
     void undoRedoRestoreState_whileMonteCarloRuns_areIgnored();
     void loadSaveNewProject_whileMonteCarloRuns_areIgnored();
 
@@ -1072,6 +1075,45 @@ void tst_uncertaintycalculation::runMonteCarlo_updatesSelectedOutputAndIsUndoabl
     QVERIFY( UndoStack::instance().canUndo() );
     calc.undo();
     QVERIFY( !selected->getMonteCarloValid() );
+}
+
+
+void tst_uncertaintycalculation::histogram_lockedOutput_returnsDefaults() {
+    // The simulation thread writes the histogram while the output parameter is
+    // locked, so the results must not be read then
+    UncertaintyCalculation calc {};
+    QVERIFY( addProjectWithMonteCarloResults( calc ) );
+    OutputParameter *selected { OutputParameter::getSelected() };
+    QVERIFY( selected );
+
+    const QVariantMap defaults {
+        { "histogramValues", QVariant::fromValue( QList<double> {} ) },
+        { "histogramXMin", -1. },
+        { "histogramXMax", 1. },
+        { "histogramYMax", 1. },
+        { "histogramLowerIndex", -1 },
+        { "histogramHigherIndex", -1 }
+    };
+    const auto histogram = [ & ]() {
+        QVariantMap values {};
+        for ( const QString &name : defaults.keys() ) {
+            values[ name ] = calc.property( qPrintable( name ) );
+        }
+        return values;
+    };
+
+    const QVariantMap before { histogram() };
+    selected->setLocked( true );
+    const QVariantMap locked { histogram() };
+    const bool validWhileLocked { calc.property( "histogramValid" ).toBool() };
+    selected->setLocked( false );
+
+    for ( const QString &name : defaults.keys() ) {
+        QVERIFY2( before[ name ] != defaults[ name ], qPrintable( name ) );
+        QVERIFY2( locked[ name ] == defaults[ name ], qPrintable( name ) );
+    }
+    QVERIFY( !validWhileLocked );
+    QCOMPARE( histogram(), before );
 }
 
 

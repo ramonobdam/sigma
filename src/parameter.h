@@ -9,6 +9,7 @@
 #include "QLatin1StringView"
 #include <QObject>
 #include <QString>
+#include <atomic>
 #include <string>
 
 // Abstract Parameter class with the attributes name, unit, nominal value,
@@ -48,7 +49,8 @@ public:
 protected:
     QString mName;
     QString mUnit;
-    bool mLocked;
+    // Set by the Monte Carlo simulation thread and read by the GUI thread
+    std::atomic<bool> mLocked;
     bool mValid;
     double mNominalValue;
 

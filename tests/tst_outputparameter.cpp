@@ -8,11 +8,13 @@
 #include "outputparameter.h"
 #include "settings.h"
 #include <QRegularExpression>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QTest>
 #include <QtNumeric>
 #include <cmath>
 #include <limits>
+#include <memory>
 
 // Unit tests for OutputParameter::compile(): the core of the analytic
 // uncertainty budget calculation (GUM JCGM 100:2008) — combined standard
@@ -54,6 +56,8 @@ private slots:
     void setConfidence_isClampedToValidRange();
     void setConfidence_nanIsCorrected();
     void setLocked_emitsLockedChanged();
+    void destructor_stopsRunningSimulation_data();
+    void destructor_stopsRunningSimulation();
 
 private:
     static InputParameter *addInput(
@@ -670,6 +674,66 @@ void tst_outputparameter::setLocked_emitsLockedChanged() {
     output.setLocked( false );
     QCOMPARE( spy.count(), 2 );
     QVERIFY( !output.getLocked() );
+}
+
+
+void tst_outputparameter::destructor_stopsRunningSimulation_data() {
+    QTest::addColumn<bool>( "waitForLock" );
+    QTest::newRow( "directly after the start" ) << false;
+    QTest::newRow( "while running" ) << true;
+}
+
+
+void tst_outputparameter::destructor_stopsRunningSimulation() {
+    // The destructor must stop the simulation and wait for its thread, which
+    // uses the members of the OutputParameter. Waiting until the simulation
+    // converges would freeze the application.
+    QFETCH( bool, waitForLock );
+
+    // A simulation that takes long enough to destroy the object while it runs
+    const int digits { Settings::getMonteCarloDigits() };
+    const int batchSize { Settings::getMonteCarloBatchSize() };
+    const int maxBatches { Settings::getMonteCarloMaxNumOfBatches() };
+    const auto restoreSettings = qScopeGuard( [ = ]() {
+        Settings::setMonteCarloDigits( digits );
+        Settings::setMonteCarloBatchSize( batchSize );
+        Settings::setMonteCarloMaxNumOfBatches( maxBatches );
+    } );
+    QVERIFY( Settings::setMonteCarloDigits( 3 ) );
+    QVERIFY( Settings::setMonteCarloBatchSize( 100000 ) );
+    QVERIFY( Settings::setMonteCarloMaxNumOfBatches( 1000 ) );
+
+    QVERIFY( addInput( "X1", 0., 1. ) );
+    auto output = std::make_unique<OutputParameter>();
+    output->setFormula( "X1" );
+    output->compile();
+    QVERIFY( output->getValid() );
+
+    // The simulation thread releases the lock as its last step. Without a
+    // context object the lambda is called in that thread, while the destructor
+    // waits for it.
+    QString finalStatus {};
+    const OutputParameter *pointer { output.get() };
+    connect(
+        pointer,
+        &OutputParameter::lockedChanged,
+        [ &finalStatus, pointer ]() {
+            if ( !pointer->getLocked() ) {
+                finalStatus = pointer->getMonteCarloStatus();
+            }
+        }
+    );
+
+    output->startMonteCarlo();
+    if ( waitForLock ) {
+        QTRY_VERIFY_WITH_TIMEOUT( output->getLocked(), 10000 );
+    }
+    output.reset();
+
+    QVERIFY2(
+        finalStatus.startsWith( "Stopped after" ),
+        qPrintable( finalStatus )
+    );
 }
 
 
