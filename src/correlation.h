@@ -139,7 +139,7 @@ public:
     static void notifyLockedChanged();
     static void setSelectionLocked( bool locked );
 
-    inline const static QList<int> columnWidths { 155, 155, 158 };
+    inline const static QList<int> columnWidths { 164, 146, 158 };
     inline const static QStringList headerLabels {
         "Input parameter A",
         "Input parameter B",
