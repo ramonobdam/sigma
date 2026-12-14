@@ -788,8 +788,10 @@ bool UncertaintyCalculation::runMonteCarlo( const QUrl &sampleExportUrl ) {
     }
     if ( !parameter->getValid() ) {
         // No samples can be generated for an invalid output parameter
-        qCritical().noquote() <<
-            sInvalidMonteCarloString.arg( parameter->getName() );
+        qCritical().noquote() << sInvalidMonteCarloString.arg(
+            parameter->getName(),
+            parameter->getError()
+        );
         return false;
     }
     mDiffUtil.takeSnapshot( parameter );

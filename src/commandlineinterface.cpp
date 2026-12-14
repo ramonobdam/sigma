@@ -4,7 +4,6 @@
 
 #include "commandlineinterface.h"
 #include "exitcodes.h"
-#include "outputparameter.h"
 #include "samplewriter.h"
 #include <QDir>
 #include <QEventLoop>
@@ -271,16 +270,9 @@ int CommandLineInterface::runMonteCarlo(
             &QEventLoop::quit
         );
         if ( !mCalculation->runMonteCarlo( sampleExportUrl ) ) {
-            // The simulation was refused, so monteCarloFinished() is not
-            // emitted: don't start the event loop. Report why the output
-            // parameter is invalid.
-            const OutputParameter *parameter { OutputParameter::getSelected() };
-            qCritical().noquote() << QString(
-                "Monte Carlo simulation failed for output parameter '" +
-                name +
-                "': " +
-                ( parameter ? parameter->getError() : QString {} )
-            );
+            // The output parameter is invalid, which is logged by
+            // runMonteCarlo(). Don't start the event loop:
+            // monteCarloFinished() is not emitted.
             return static_cast<int>( ExitCode::SimulationError );
         }
         loop.exec();  // wait for Monte Carlo to finish

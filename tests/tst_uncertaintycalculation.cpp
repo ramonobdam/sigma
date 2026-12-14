@@ -1107,11 +1107,13 @@ void tst_uncertaintycalculation::runMonteCarlo_invalidOutput_isRefused() {
     const int stackSize { UndoStack::instance().getStackSize() };
     const QString status { selected->getMonteCarloStatus() };
 
-    QTest::ignoreMessage(
-        QtCriticalMsg,
+    // The message contains the reason
+    QVERIFY( selected->getError().contains( "X2" ) );
+    const QString message {
         "Monte Carlo simulation of invalid output parameter 'Y1' could not be "
-        "started."
-    );
+        "started: " + selected->getError() + "."
+    };
+    QTest::ignoreMessage( QtCriticalMsg, qPrintable( message ) );
     QVERIFY( !calc.runMonteCarlo() );
     QVERIFY( !finishedSpy.wait( 200 ) );
     QVERIFY( !selected->getLocked() );

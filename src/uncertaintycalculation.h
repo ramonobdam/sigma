@@ -345,7 +345,7 @@ private:
     };
     static constexpr QLatin1StringView sInvalidMonteCarloString {
         "Monte Carlo simulation of invalid output parameter '%1' could not be "
-        "started."
+        "started: %2."
     };
     static constexpr QLatin1StringView sLoadFailedString {
         "Project file '%1' could not be loaded."
