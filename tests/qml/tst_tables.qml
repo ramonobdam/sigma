@@ -40,6 +40,7 @@ TestCase {
     // The options of the delegates of scaleView
     property bool useScale: false
     property bool useValid: false
+    property bool useLocked: false
 
     // The window of the tables (like the main window in the application), with
     // the items that get the focus when the keys leave the table
@@ -123,7 +124,7 @@ TestCase {
             model: ListModel {
                 id: scaleModel
 
-                ListElement { display: "1.5"; decoration: 2 }
+                ListElement { display: "1.5"; decoration: 2; locked: false }
             }
             selectionModel: ItemSelectionModel {
                 model: scaleModel
@@ -131,6 +132,7 @@ TestCase {
             delegate: DefaultTableDelegate {
                 useScale: testCase.useScale
                 useValid: testCase.useValid
+                useLocked: testCase.useLocked
             }
         }
 
@@ -183,8 +185,10 @@ TestCase {
         testCase.editCount = 0
         testCase.useScale = false
         testCase.useValid = false
+        testCase.useLocked = false
         scaleModel.setProperty( 0, "display", "1.5" )
         scaleModel.setProperty( 0, "decoration", 2 )
+        scaleModel.setProperty( 0, "locked", false )
         scaleView.selectionModel.clearCurrentIndex()
         verify( calculation.newProject() )
         tryCompare( inputTable, "rows", 0 )
@@ -559,6 +563,52 @@ TestCase {
                  data.useValid ? Properties.validIconWidth : 0 )
         compare( item( c, "separatorLeft" ).width,
                  data.useValid ? Properties.borderWidth : 0 )
+    }
+
+    // The lock symbol. useIcon: useValid || useLocked, showLock: useIcon &&
+    // locked, showIcon: useValid || showLock (masking MC/DC). The lock symbol
+    // replaces the (in)valid icon. With only useLocked, the space of the icon
+    // is reserved, but empty when the row isn't locked.
+    function test_locked_data() {
+        return [
+            { tag: "validLocked", useValid: true, useLocked: false,
+              locked: true, reserved: true, shown: true },
+            { tag: "validNotLocked", useValid: true, useLocked: false,
+              locked: false, reserved: true, shown: true },
+            { tag: "lockedOnly", useValid: false, useLocked: true,
+              locked: true, reserved: true, shown: true },
+            { tag: "lockedOnlyNotLocked", useValid: false, useLocked: true,
+              locked: false, reserved: true, shown: false },
+            { tag: "noIconLocked", useValid: false, useLocked: false,
+              locked: true, reserved: false, shown: false }
+        ]
+    }
+
+    function test_locked( data ) {
+        testCase.useValid = data.useValid
+        testCase.useLocked = data.useLocked
+        scaleModel.setProperty( 0, "decoration", 1 )
+        scaleModel.setProperty( 0, "locked", data.locked )
+        const c = cell( scaleView, 0, 0 )
+        tryCompare( c, "decoration", 1 )
+        tryCompare( c, "locked", data.locked )
+        const lock = data.locked && data.reserved
+        compare( c.icon, lock ? Properties.lockIcon : Properties.validIcon )
+        verify( Qt.colorEqual( c.validColor,
+                               lock ? Properties.colorWarning500 :
+                                      Properties.colorSuccess500 ) )
+        const validRectangle = item( c, "validRectangle" )
+        const separator = item( c, "separatorLeft" )
+        compare( validRectangle.visible, data.shown )
+        compare( separator.visible, data.shown )
+        compare( validRectangle.width,
+                 data.reserved ? Properties.validIconWidth : 0 )
+        compare( separator.width, data.reserved ? Properties.borderWidth : 0 )
+    }
+
+    // locked: model?.locked ?? false (a model without the 'locked' role)
+    function test_locked_noRole() {
+        compare( cell( plainView, 0, 0 ).locked, false )
     }
 
     // The colour of the text: currentRow ? backgroundColor : colorTextWeak

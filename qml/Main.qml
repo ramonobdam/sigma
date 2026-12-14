@@ -871,9 +871,13 @@ ApplicationWindow {
                             model: calculation.inputItemModel()
                             selectionModel: calculation.inputSelectionModel()
                             headerDelegate: HeaderDelegate {
+                                // The first column shows the lock symbol
+                                useLocked: column === 0
                                 columnWidthProvider: window.getInputColumnWidth
                             }
                             delegate: DefaultTableDelegate {
+                                // The first column shows the lock symbol
+                                useLocked: column === 0
                                 columnWidthProvider: window.getInputColumnWidth
                                 TableView.editDelegate: Component {
                                     Item {
@@ -964,7 +968,7 @@ ApplicationWindow {
                             }
                             delegate: DefaultTableDelegate {
                                 // The first column table delegate shows the
-                                // (in)valid icon
+                                // (in)valid icon or the lock symbol
                                 useValid: column === 0
                                 columnWidthProvider: window.getOutputColumnWidth
                                 TableView.editDelegate: Component {

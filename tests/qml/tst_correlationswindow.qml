@@ -77,7 +77,34 @@ TestCase {
         id: correlationFixture
     }
 
+    OutputParameter {
+        id: outputFixture
+    }
+
+    // The settings of the Monte Carlo simulation, restored after each test
+    // (they're shared by all test files)
+    property var initialSettings: ({})
+
     // ---------------------------------------------------------------- helpers
+
+    function initTestCase() {
+        testCase.initialSettings = {
+            monteCarloDigits: appSettings.monteCarloDigits,
+            monteCarloMaxNumOfBatches: appSettings.monteCarloMaxNumOfBatches
+        }
+    }
+
+    function cleanup() {
+        // Also after a failed test
+        if ( calculation.monteCarloRunning ) {
+            calculation.stopAllMonteCarlo()
+            tryVerify( () => !calculation.monteCarloRunning, 30000 )
+        }
+        appSettings.setMonteCarloDigits(
+            testCase.initialSettings.monteCarloDigits )
+        appSettings.setMonteCarloMaxNumOfBatches(
+            testCase.initialSettings.monteCarloMaxNumOfBatches )
+    }
 
     function init() {
         calculation.newProject()
@@ -174,6 +201,62 @@ TestCase {
         const button = helpers.item( w, "addCorrelationButton" )
         compare( button.enabled, data.enabled )
         compare( button.toolTipText, data.toolTip )
+    }
+
+    // The lock symbol of the correlations table: in the first column of the
+    // header, and of the correlation A1-A2 while the simulation of
+    // Y1 = A1 + A2 runs (also when its row isn't selected)
+    function test_lockSymbols() {
+        addCorrelation( "A1", "A2", 0.5 )
+        addCorrelation( "A2", "A3", 0.2 )       // selected
+        outputFixture.setName( "Y1" )
+        outputFixture.setFormula( "A1 + A2" )
+        outputFixture.setConfidence( 0.95 )
+        calculation.addOutputParameter( outputFixture )
+        tryVerify( () => calculation.outputValid )
+        const w = createWindow()
+        helpers.openWindow( w )
+        const table = helpers.item( w, "correlationsTable" )
+        tryCompare( table, "rows", 2 )
+
+        const header = helpers.item( table, "headerView" )
+        for ( let column of [ 0, 1 ] ) {
+            let c = null
+            tryVerify( () => ( c = header.itemAtCell( Qt.point( column, 0 ) ) )
+                             !== null )
+            const icon = helpers.item( c, "headerIcon" )
+            compare( icon.visible, column === 0 )
+            if ( column === 0 ) {
+                compare( icon.text, Properties.lockIcon )
+            }
+        }
+        checkLockSymbols( table, [ false, false ] )
+
+        // Settings for a long simulation, stopped before it converges
+        appSettings.setMonteCarloDigits( appSettings.maxMonteCarloDigits )
+        appSettings.setMonteCarloMaxNumOfBatches(
+            appSettings.maxMonteCarloMaxNumOfBatches )
+        verify( calculation.runMonteCarlo() )
+        checkLockSymbols( table, [ true, false ] )
+
+        calculation.stopAllMonteCarlo()
+        tryVerify( () => !calculation.monteCarloRunning, 30000 )
+        checkLockSymbols( table, [ false, false ] )
+    }
+
+    function checkLockSymbols( table, locked ) {
+        // Whether the rows are locked: only these show a symbol
+        for ( let row = 0; row < locked.length; ++row ) {
+            let c = null
+            tryVerify( () => ( c = table.tableView.itemAtCell(
+                                   Qt.point( 0, row ) ) ) !== null )
+            tryCompare( c, "locked", locked[ row ] )
+            compare( helpers.item( c, "validRectangle" ).visible,
+                     locked[ row ] )
+            if ( locked[ row ] ) {
+                compare( c.icon, Properties.lockIcon )
+            }
+        }
     }
 
     // Escape (onEscapePressed of the container) and the Close button hide the

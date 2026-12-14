@@ -16,6 +16,7 @@ Rectangle {
     required property string display
     required property int row
     required property int column
+    required property var model
     readonly property TableView tv: TableView.view
     property var columnWidthProvider:
         function( column ) { return Properties.defaultTableWidth }
@@ -25,6 +26,9 @@ Rectangle {
 
     property bool enableContextMenu: true
     property bool enableHover: true
+    // The object of this row is used by or affects a running Monte Carlo
+    // simulation. Always false for models without the 'locked' role.
+    readonly property bool locked: control.model?.locked ?? false
     property bool currentRow: tv.currentRow === row
     property bool hoveredRow: tv.hoveredRow === row
     property string backgroundColor: Properties.colorRaised

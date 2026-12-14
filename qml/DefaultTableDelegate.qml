@@ -5,17 +5,31 @@
 import QtQuick
 import Sigma
 
-// Table delegate with optional valid icon on the left and color scale on the
-// right
+// Table delegate with optional icon on the left and color scale on the right.
+// The icon shows whether the object is valid (useValid), and a lock symbol when
+// it's locked by a running Monte Carlo simulation (useValid or useLocked). With
+// only useLocked, the space of the icon is empty when the object isn't locked.
 TableDelegate {
     id: control
 
     property bool useScale: false
     property bool useValid: false
-    property string icon: decoration ? Properties.validIcon :
-                                       Properties.invalidIcon
-    property string validColor: decoration ? Properties.colorSuccess500 :
-                                             Properties.colorError500
+    property bool useLocked: false
+    readonly property bool useIcon: useValid || useLocked
+    readonly property bool showLock: useIcon && locked
+    readonly property bool showIcon: useValid || showLock
+    property string icon: showLock ? Properties.lockIcon :
+                                     (
+                                         decoration ? Properties.validIcon :
+                                                      Properties.invalidIcon
+                                     )
+    property string validColor: showLock ?
+                                    Properties.colorWarning500 :
+                                    (
+                                        decoration ?
+                                            Properties.colorSuccess500 :
+                                            Properties.colorError500
+                                    )
     required property int decoration
 
     Rectangle {
@@ -27,8 +41,8 @@ TableDelegate {
             top: parent.top
             bottom: line.top
         }
-        width: control.useValid ? Properties.validIconWidth : 0
-        visible: control.useValid
+        width: control.useIcon ? Properties.validIconWidth : 0
+        visible: control.showIcon
         color: control.validColor
 
         Text {
@@ -52,9 +66,9 @@ TableDelegate {
             top: parent.top
             bottom: line.top
         }
-        width: control.useValid ? Properties.borderWidth : 0
+        width: control.useIcon ? Properties.borderWidth : 0
 
-        visible: control.useValid
+        visible: control.showIcon
         color: control.backgroundColor
         antialiasing: true
     }

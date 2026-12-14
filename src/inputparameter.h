@@ -147,7 +147,7 @@ public:
     static void setSelectionLocked( bool locked );
 
     static constexpr QLatin1StringView defaultName { "X" };
-    inline static const QList<int> columnWidths { 90, 55, 105, 148, 92, 144 };
+    inline static const QList<int> columnWidths { 108, 55, 105, 148, 92, 144 };
     inline static const QStringList headerLabels {
         "Input name",
         "Unit",

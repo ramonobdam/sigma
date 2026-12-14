@@ -841,6 +841,82 @@ TestCase {
         verify( !item( "monteCarloBusyIndicator" ).visible )
     }
 
+    // The headers of the input and output table: the lock symbol and the valid
+    // icon, only in the first column (HeaderDelegate useIcon: useValid ||
+    // useLocked, with each true and both false)
+    function test_headerIcons_data() {
+        return [
+            { tag: "input", table: "inputTable",
+              icon: Properties.lockIcon },
+            { tag: "output", table: "outputTable",
+              icon: Properties.validIcon }
+        ]
+    }
+
+    function test_headerIcons( data ) {
+        addInput( "X1" )
+        addOutput( "Y1", "X1 * 2" )
+        const header = helpers.item( item( data.table ), "headerView" )
+        for ( let column of [ 0, 1 ] ) {
+            let c = null
+            tryVerify( () => ( c = header.itemAtCell( Qt.point( column, 0 ) ) )
+                             !== null )
+            const icon = helpers.item( c, "headerIcon" )
+            compare( icon.visible, column === 0 )
+            compare( helpers.item( c, "headerIconSeparator" ).visible,
+                     column === 0 )
+            if ( column === 0 ) {
+                compare( icon.text, data.icon )
+            }
+            else {
+                compare( icon.width, 0 )
+            }
+        }
+    }
+
+    // The lock symbols while the simulation of Y2 = X2 * 2 runs, also of a row
+    // that isn't selected (X2), and after it has finished
+    function test_lockSymbols() {
+        appSettings.setMonteCarloDigits( appSettings.maxMonteCarloDigits )
+        appSettings.setMonteCarloMaxNumOfBatches(
+            appSettings.maxMonteCarloMaxNumOfBatches )
+        addInput( "X1" )
+        addInput( "X2" )
+        addOutput( "Y1", "X1 * 2" )
+        addOutput( "Y2", "X2 * 2" )
+        focusTable( item( "inputTable" ), 0 )
+        checkLockSymbols( [ false, false ] )
+
+        calculation.runMonteCarlo()
+        tryVerify( () => Properties.outputLocked )
+        checkLockSymbols( [ false, true ] )
+
+        stopSimulation()
+        checkLockSymbols( [ false, false ] )
+    }
+
+    function checkLockSymbols( locked ) {
+        // Whether the rows of the input and output table are locked. Only the
+        // first column shows a symbol.
+        for ( let row = 0; row < locked.length; ++row ) {
+            const input = cell( item( "inputTable" ), row, 0 )
+            tryCompare( input, "locked", locked[ row ] )
+            compare( helpers.item( input, "validRectangle" ).visible,
+                     locked[ row ] )
+            if ( locked[ row ] ) {
+                compare( input.icon, Properties.lockIcon )
+            }
+            const unit = cell( item( "inputTable" ), row, 1 )
+            verify( !helpers.item( unit, "validRectangle" ).visible )
+
+            const output = cell( item( "outputTable" ), row, 0 )
+            tryCompare( output, "locked", locked[ row ] )
+            verify( helpers.item( output, "validRectangle" ).visible )
+            compare( output.icon, locked[ row ] ? Properties.lockIcon :
+                                                  Properties.validIcon )
+        }
+    }
+
     // onClosing: Properties.outputLocked true, closing the window stops the
     // running simulation (started with Ctrl+R). The unsaved changes keep the
     // window open.

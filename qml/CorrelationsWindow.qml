@@ -168,9 +168,13 @@ BaseWindow {
             model: calculation.correlationItemModel()
             selectionModel: calculation.correlationSelectionModel()
             headerDelegate: HeaderDelegate {
+                // The first column shows the lock symbol
+                useLocked: column === 0
                 columnWidthProvider: control.getCorrelationColumnWidth
             }
             delegate: DefaultTableDelegate {
+                // The first column shows the lock symbol
+                useLocked: column === 0
                 backgroundColor: control.color
                 columnWidthProvider: control.getCorrelationColumnWidth
                 TableView.editDelegate: Component {

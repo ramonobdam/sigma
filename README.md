@@ -460,16 +460,16 @@ When saving a project or using `--to-json`, *Sigma* adds a `monteCarlo` object w
 | `tst_basewindow.qml` | BaseWindow, the base type of the windows: the title, restoring and storing the window position |
 | `tst_contextmenus.qml` | The context menus of the tables and cards: which items and separators are shown, the texts, the signal of each item and forwarding it to the table, copying a value, starting, stopping and exporting the Monte Carlo results, the items disabled while a simulation runs, scrolling a menu that doesn't fit in its window, no context menu on an open menu |
 | `tst_correlationeditwindow.qml` | CorrelationEditWindow: opening, focus, the validity and consistency of the correlation, a removed input parameter, saving, the conversion of the coefficient |
-| `tst_correlationswindow.qml` | CorrelationsWindow: opening, the New button, keyboard navigation, adding, editing and deleting a correlation, the column widths |
+| `tst_correlationswindow.qml` | CorrelationsWindow: opening, the New button, keyboard navigation, adding, editing and deleting a correlation, the column widths, the lock symbols |
 | `tst_inputparamwindow.qml` | InputParamWindow: opening, focus, the distribution none, the degrees of freedom, saving, the units |
-| `tst_main.qml` | The main window (Main.qml): undo/redo and the menu unavailable while another window or dialog is open, the shortcuts, reloading and saving the project, unsaved changes when opening, creating or closing, Auto Save, starting and stopping a Monte Carlo simulation, the histogram, the windows and dialogs opened by the context menus and by double-clicking a cell |
+| `tst_main.qml` | The main window (Main.qml): undo/redo and the menu unavailable while another window or dialog is open, the shortcuts, reloading and saving the project, unsaved changes when opening, creating or closing, Auto Save, starting and stopping a Monte Carlo simulation, the lock symbols in the tables, the histogram, the windows and dialogs opened by the context menus and by double-clicking a cell |
 | `tst_menustate.qml` | The MenuState singleton: the enabled state of the menu items, unavailable while another window or dialog is open |
 | `tst_outputparamwindow.qml` | OutputParamWindow: opening, focus, evaluating the measurement function, inserting input parameters, the level of confidence, saving |
 | `tst_projectfilechanged.qml` | Texts, actions, Cancel and keyboard navigation of the ProjectFileChanged dialog |
 | `tst_projectfilemonitor.qml` | When ProjectFileMonitor shows or postpones the ProjectFileChanged dialog |
 | `tst_properties.qml` | The Properties singleton: undo and redo are unavailable while another window or dialog is open |
 | `tst_settingswindow.qml` | SettingsWindow: the validation of the fields, saving with Auto Save switched on, the settings changed at once and restored by Cancel, Reset all |
-| `tst_tables.qml` | The tables: leaving a table with the arrow keys and (back)tab, Delete, the current and hovered row, the focus border, the context menu of a cell, the valid icon and the colour scale of a cell, opening the edit window by double-click or Return, the header |
+| `tst_tables.qml` | The tables: leaving a table with the arrow keys and (back)tab, Delete, the current and hovered row, the focus border, the context menu of a cell, the valid icon, the lock symbol and the colour scale of a cell, opening the edit window by double-click or Return, the header |
 | `tst_undohistorywindow.qml` | UndoHistoryWindow: the selection following the undo cursor, restoring a state, the Undo and Redo buttons, keyboard navigation |
 
 ### Build integration

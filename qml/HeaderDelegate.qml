@@ -5,14 +5,17 @@
 import QtQuick
 import Sigma
 
-// Delegate component for table headers with an optional valid/invalid icon on
-// the left side
+// Delegate component for table headers with an optional icon on the left side:
+// the valid icon (useValid), or the lock symbol (useLocked) for tables without
+// a valid icon
 Item {
     id: control
 
     required property int column
     required property string display
     property bool useValid: false
+    property bool useLocked: false
+    readonly property bool useIcon: useValid || useLocked
     property bool lastColumn: column === ( TableView.view.columns - 1 )
     property var columnWidthProvider:
         function( column ) { return Properties.defaultTableWidth }
@@ -40,18 +43,19 @@ Item {
 
     Text {
         id: icon
+        objectName: "headerIcon"
 
         anchors {
             left: separatorLeft.right
             top: parent.top
             bottom: line.top
         }
-        width: control.useValid ?
+        width: control.useIcon ?
                    ( Properties.validIconWidth - separatorLeft.width ) :
                    0
 
-        visible: control.useValid
-        text: Properties.validIcon
+        visible: control.useIcon
+        text: control.useValid ? Properties.validIcon : Properties.lockIcon
         font.family: Fonts.fontAwesome.font.family
         font.pixelSize: Properties.fontSizeValidIcon
         color: Properties.colorTextStrong
@@ -61,6 +65,7 @@ Item {
 
     Rectangle {
         id: iconSeparator
+        objectName: "headerIconSeparator"
 
         anchors {
             left: icon.right
@@ -69,9 +74,9 @@ Item {
             topMargin: ( Properties.rowHeight - Properties.separatorHeight ) / 2
             bottomMargin: anchors.topMargin + line.height
         }
-        width: control.useValid ? Properties.borderWidth : 0
+        width: control.useIcon ? Properties.borderWidth : 0
 
-        visible: control.useValid
+        visible: control.useIcon
         color: Properties.colorStrokeWeak
         antialiasing: true
     }
