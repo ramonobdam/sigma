@@ -55,6 +55,7 @@ public:
     bool getSamplesExported() const;
     bool selectOutputParameterByName( const QString &name );
     void projectFromJson( const QJsonObject &json );
+    // When parsing fails, 'error' is the reason, to be added to a message
     static bool parseProjectJson(
         const QByteArray &data,
         QJsonObject &project,
@@ -372,23 +373,23 @@ private:
         "correlations"
     };
     static constexpr QLatin1StringView sCSVFailedString {
-        "CSV file '%1' could not be saved."
+        "CSV file '%1' could not be saved"
     };
     static constexpr QLatin1StringView sElementNotAnObjectString {
-        "Field '%1' contains an element that is not an object."
+        "field '%1' contains an element that is not an object"
     };
     static constexpr QLatin1StringView sFieldNotAnArrayString {
-        "Field '%1' is not an array."
+        "field '%1' is not an array"
     };
     static constexpr QLatin1StringView sInputParametersString {
         "inputParameters"
     };
     static constexpr QLatin1StringView sInvalidJsonString {
-        "Invalid JSON at offset %1: %2."
+        "invalid JSON at offset %1: %2"
     };
     static constexpr QLatin1StringView sInvalidMonteCarloString {
         "Monte Carlo simulation of invalid output parameter '%1' could not be "
-        "started: %2."
+        "started: %2"
     };
     static constexpr QLatin1StringView sAddAffectingCorrelationString {
         "Correlation affecting a running simulation could not be inserted into "
@@ -417,23 +418,23 @@ private:
         "Locked output parameter '%1' could not be updated in the model"
     };
     static constexpr QLatin1StringView sLoadFailedString {
-        "Project file '%1' could not be loaded."
+        "Project file '%1' could not be loaded"
     };
     static constexpr QLatin1StringView sNoProjectFieldsString {
-        "The JSON object doesn't contain any of the project fields."
+        "the JSON object doesn't contain any of the project fields"
     };
     static constexpr QLatin1StringView sNotAnObjectString {
-        "The JSON data is not an object."
+        "the JSON data is not an object"
     };
     static constexpr QLatin1StringView sOutputParametersString {
         "outputParameters"
     };
     static constexpr QLatin1StringView sSampleFileInUseString {
         "Samples could not be exported: file '%1' is used by the running "
-        "simulation of output parameter '%2'."
+        "simulation of output parameter '%2'"
     };
     static constexpr QLatin1StringView sSaveFailedString {
-        "Project file '%1' could not be saved."
+        "Project file '%1' could not be saved"
     };
     static constexpr QLatin1StringView sVersionString { "Sigma version" };
     static constexpr int sMaxNameAttempts { 100 };

@@ -366,7 +366,7 @@ bool UncertaintyCalculation::loadProject( const QUrl &url ) {
     QString error {};
     if ( !parseProjectJson( loadFile.readAll(), project, error ) ) {
         qCritical().noquote() <<
-            QString( sLoadFailedString ).arg( displayPath ) + " " + error;
+            QString( sLoadFailedString ).arg( displayPath ) + ": " + error;
         return false;
     }
     // Clearing and loading don't create transactions, so the currently open

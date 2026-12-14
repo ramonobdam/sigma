@@ -948,7 +948,7 @@ void tst_uncertaintycalculation::loadProject_invalidUrl_fails() {
         QtCriticalMsg,
         // A URL that isn't a local file is shown as it is
         QRegularExpression(
-            "Project file 'not-a-local-file' could not be loaded."
+            "Project file 'not-a-local-file' could not be loaded"
         )
     );
     QVERIFY( !calc.loadProject( QUrl( "not-a-local-file" ) ) );
@@ -1026,7 +1026,10 @@ void tst_uncertaintycalculation::loadProject_invalidProject_keepsOpenProject() {
 
     QTest::ignoreMessage(
         QtCriticalMsg,
-        QRegularExpression( "Project file '.*invalid\\.sig' could not be loaded" )
+        QRegularExpression(
+            "Project file '.*invalid\\.sig' could not be loaded: "
+            "invalid JSON at offset \\d+: .*[^.]$"
+        )
     );
     QVERIFY( !calc.loadProject( QUrl::fromLocalFile( invalidPath ) ) );
 
@@ -1228,7 +1231,7 @@ void tst_uncertaintycalculation::runMonteCarlo_invalidOutput_isRefused() {
     QVERIFY( selected->getError().contains( "X2" ) );
     const QString message {
         "Monte Carlo simulation of invalid output parameter 'Y1' could not be "
-        "started: " + selected->getError() + "."
+        "started: " + selected->getError()
     };
     QTest::ignoreMessage( QtCriticalMsg, qPrintable( message ) );
     QVERIFY( !calc.runMonteCarlo() );
@@ -1372,7 +1375,7 @@ void tst_uncertaintycalculation::runMonteCarlo_exportFileInUse_isRefused() {
     const QString message {
         "Samples could not be exported: file '" +
         QDir::toNativeSeparators( sameUrl.toLocalFile() ) +
-        "' is used by the running simulation of output parameter 'Y1'."
+        "' is used by the running simulation of output parameter 'Y1'"
     };
     QTest::ignoreMessage( QtCriticalMsg, qPrintable( message ) );
     QVERIFY( !calc.runMonteCarlo( sameUrl ) );

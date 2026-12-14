@@ -687,7 +687,7 @@ void tst_projectfilemonitor::detection_matchesLoadedData_data() {
         [ = ]( QJsonObject &p ) { append( p, in, 5 ); }
     )
         << QString(
-            "Field 'inputParameters' contains an element that is not an object"
+            "field 'inputParameters' contains an element that is not an object"
         );
     QTest::newRow( "added input X3" ) << Edit( [ = ]( QJsonObject &p ) {
         append( p, in, input( sId5, "X3" ) );
