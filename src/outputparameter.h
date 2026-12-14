@@ -183,6 +183,8 @@ public:
     static void onDisplayPrecisionChanged();
     static void recompileAllExpressions( bool resetMonteCarlo = false );
     static void setCollectVariables( bool collect );
+    // Notify the model that the locked state of its objects can have changed
+    static void notifyLockedChanged();
     static void setSelectionLocked( bool locked );
 
     static constexpr QLatin1StringView defaultName { "Y" };

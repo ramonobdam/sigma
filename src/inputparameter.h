@@ -142,6 +142,8 @@ public:
         const QJsonArray &jsonArray,
         QObject *parent = nullptr
     );
+    // Notify the model that the locked state of its objects can have changed
+    static void notifyLockedChanged();
     static void setSelectionLocked( bool locked );
 
     static constexpr QLatin1StringView defaultName { "X" };

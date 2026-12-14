@@ -135,6 +135,8 @@ public:
     );
     static void notifyInputParameterChanged( const QUuid &id );
     static void onDisplayPrecisionChanged();
+    // Notify the model that the locked state of its objects can have changed
+    static void notifyLockedChanged();
     static void setSelectionLocked( bool locked );
 
     inline const static QList<int> columnWidths { 155, 155, 158 };

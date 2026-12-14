@@ -8,9 +8,13 @@
 #include "settings.h"
 #include "uncertaintycalculation.h"
 #include "undostack.h"
+#include <QAbstractItemModel>
 #include <QByteArray>
 #include <QDir>
 #include <QFile>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QList>
 #include <QRegularExpression>
 #include <QScopeGuard>
 #include <QSignalSpy>
@@ -70,6 +74,12 @@ private slots:
     void histogram_lockedOutput_returnsDefaults();
     void undoRedoRestoreState_whileMonteCarloRuns_areIgnored();
     void loadSaveNewProject_whileMonteCarloRuns_areIgnored();
+
+    void locks_followTheRunningSimulations();
+    void changesOfLockedObjects_areRefused();
+    void changesOfOtherObjects_whileMonteCarloRuns_areAllowed();
+    void projectActions_otherOutputSelected_areRefused();
+    void stopAllMonteCarlo_stopsAllSimulations();
 
     void newProject_clearsEverything();
     void newProject_autoSave_keepsOpenProjectFile();
@@ -188,6 +198,54 @@ namespace {
         OutputParameter::selectRowByName( name );
         const OutputParameter *selected { OutputParameter::getSelected() };
         return selected && selected->getName() == name;
+    }
+
+
+    // Adds the input parameters X1, X2 and X3, the correlations X1-X2 and
+    // X2-X3, and the output parameters Y1 = X1 + X2 and Y2 = X2 + X3. Returns
+    // false when Y1 and Y2 aren't valid.
+    bool addOverlappingProject( UncertaintyCalculation &calc ) {
+        addSimpleProject( calc );
+        InputParameter x3 {};
+        x3.setName( "X3" );
+        x3.setStdUncertainty( 1. );
+        calc.addInputParameter( &x3 );
+        Correlation correlation {
+            nullptr,
+            InputParameter::getByName( "X2" )->getId(),
+            InputParameter::getByName( "X3" )->getId(),
+            0.2
+        };
+        calc.addCorrelation( &correlation );
+        OutputParameter y2 {};
+        y2.setName( "Y2" );
+        y2.setFormula( "X2 + X3" );
+        calc.addOutputParameter( &y2 );
+        const OutputParameter *y1 { OutputParameter::getByName( "Y1" ) };
+        const OutputParameter *addedY2 { OutputParameter::getByName( "Y2" ) };
+        return y1 && y1->getValid() && addedY2 && addedY2->getValid();
+    }
+
+
+    // Selects a row of the input parameters, correlations or output
+    // parameters, also while a simulation runs: the selection is still locked
+    // then
+    template <typename T>
+    bool selectRow( ModelControl<T> *control, int row ) {
+        control->setSelectionLocked( false );
+        control->selectRow( row );
+        return control->selectedRow() == row;
+    }
+
+
+    // The 'locked' role of all rows
+    QList<bool> lockedRows( const QAbstractItemModel *model ) {
+        const int role { Model<InputParameter>::lockedRole };
+        QList<bool> locked {};
+        for ( int row { 0 }; row < model->rowCount(); ++row ) {
+            locked.append( model->index( row, 0 ).data( role ).toBool() );
+        }
+        return locked;
     }
 
 
@@ -1530,6 +1588,371 @@ void tst_uncertaintycalculation::loadSaveNewProject_whileMonteCarloRuns_areIgnor
     QVERIFY( calc.loadProject( url ) );
     QVERIFY( calc.newProject() );
     QCOMPARE( OutputParameter::getAll().size(), 0 );
+}
+
+
+void tst_uncertaintycalculation::locks_followTheRunningSimulations() {
+    UncertaintyCalculation calc {};
+    QVERIFY( addOverlappingProject( calc ) );
+    OutputParameter *y1 { OutputParameter::getByName( "Y1" ) };
+    OutputParameter *y2 { OutputParameter::getByName( "Y2" ) };
+    const QAbstractItemModel *inputs { calc.inputItemModel() };
+    const QAbstractItemModel *correlations { calc.correlationItemModel() };
+    const QAbstractItemModel *outputs { calc.outputItemModel() };
+    const auto property = [ & ]( const char *name ) {
+        return calc.property( name ).toBool();
+    };
+    QSignalSpy finishedSpy {
+        &calc,
+        &UncertaintyCalculation::monteCarloFinished
+    };
+    QSignalSpy runningSpy {
+        &calc,
+        &UncertaintyCalculation::monteCarloRunningChanged
+    };
+    QSignalSpy inputLockedSpy {
+        &calc,
+        &UncertaintyCalculation::inputLockedChanged
+    };
+    QSignalSpy correlationLockedSpy {
+        &calc,
+        &UncertaintyCalculation::correlationLockedChanged
+    };
+    QSignalSpy outputLockedSpy {
+        &calc,
+        &UncertaintyCalculation::outputLockedChanged
+    };
+    QSignalSpy inputDataSpy { inputs, &QAbstractItemModel::dataChanged };
+
+    // No simulation runs
+    QCOMPARE( lockedRows( inputs ), QList<bool>( { false, false, false } ) );
+    QCOMPARE( lockedRows( correlations ), QList<bool>( { false, false } ) );
+    QCOMPARE( lockedRows( outputs ), QList<bool>( { false, false } ) );
+    QVERIFY( !property( "monteCarloRunning" ) );
+
+    // Y1 runs: X1, X2 and their correlation are locked
+    const LongSimulations longSimulations {};
+    QVERIFY( selectOutput( "Y1" ) );
+    inputLockedSpy.clear();
+    correlationLockedSpy.clear();
+    outputLockedSpy.clear();
+    QVERIFY( calc.runMonteCarlo() );
+    QCOMPARE( lockedRows( inputs ), QList<bool>( { true, true, false } ) );
+    QCOMPARE( lockedRows( correlations ), QList<bool>( { true, false } ) );
+    QCOMPARE( lockedRows( outputs ), QList<bool>( { true, false } ) );
+    QVERIFY( property( "monteCarloRunning" ) );
+    QCOMPARE( runningSpy.count(), 1 );
+    QCOMPARE( inputLockedSpy.count(), 1 );
+    QCOMPARE( correlationLockedSpy.count(), 1 );
+    QCOMPARE( outputLockedSpy.count(), 1 );
+    QCOMPARE( inputDataSpy.count(), 1 );
+    QCOMPARE(
+        inputDataSpy.at( 0 ).at( 2 ).value<QList<int>>(),
+        QList<int>( { Model<InputParameter>::lockedRole } )
+    );
+
+    // The other properties follow the selection
+    QVERIFY( selectRow( InputParameter::getInputModel(), 0 ) );
+    QVERIFY( property( "inputLocked" ) );
+    inputLockedSpy.clear();
+    QVERIFY( selectRow( InputParameter::getInputModel(), 2 ) );
+    QVERIFY( !property( "inputLocked" ) );
+    QCOMPARE( inputLockedSpy.count(), 1 );
+    QVERIFY( selectRow( Correlation::getCorrelationModel(), 0 ) );
+    QVERIFY( property( "correlationLocked" ) );
+    correlationLockedSpy.clear();
+    QVERIFY( selectRow( Correlation::getCorrelationModel(), 1 ) );
+    QVERIFY( !property( "correlationLocked" ) );
+    QCOMPARE( correlationLockedSpy.count(), 1 );
+    QVERIFY( property( "outputLocked" ) );
+    outputLockedSpy.clear();
+    QVERIFY( selectOutput( "Y2" ) );
+    QVERIFY( !property( "outputLocked" ) );
+    QCOMPARE( outputLockedSpy.count(), 1 );
+
+    // Y1 and Y2 run: everything is locked
+    QVERIFY( calc.runMonteCarlo() );
+    QCOMPARE( lockedRows( inputs ), QList<bool>( { true, true, true } ) );
+    QCOMPARE( lockedRows( correlations ), QList<bool>( { true, true } ) );
+    QCOMPARE( lockedRows( outputs ), QList<bool>( { true, true } ) );
+    QVERIFY( property( "inputLocked" ) );
+    QVERIFY( property( "correlationLocked" ) );
+    QCOMPARE( runningSpy.count(), 1 );
+
+    // Y1 has finished: X2 is still used by Y2
+    y1->stopMonteCarlo();
+    QVERIFY( finishedSpy.wait( 30000 ) );
+    QCOMPARE( lockedRows( inputs ), QList<bool>( { false, true, true } ) );
+    QCOMPARE( lockedRows( correlations ), QList<bool>( { false, true } ) );
+    QCOMPARE( lockedRows( outputs ), QList<bool>( { false, true } ) );
+    QVERIFY( property( "monteCarloRunning" ) );
+    QCOMPARE( runningSpy.count(), 1 );
+
+    // Both have finished
+    y2->stopMonteCarlo();
+    QVERIFY( finishedSpy.wait( 30000 ) );
+    QCOMPARE( lockedRows( inputs ), QList<bool>( { false, false, false } ) );
+    QCOMPARE( lockedRows( correlations ), QList<bool>( { false, false } ) );
+    QCOMPARE( lockedRows( outputs ), QList<bool>( { false, false } ) );
+    QVERIFY( !property( "monteCarloRunning" ) );
+    QVERIFY( !property( "inputLocked" ) );
+    QVERIFY( !property( "correlationLocked" ) );
+    QVERIFY( !property( "outputLocked" ) );
+    QCOMPARE( runningSpy.count(), 2 );
+}
+
+
+void tst_uncertaintycalculation::changesOfLockedObjects_areRefused() {
+    UncertaintyCalculation calc {};
+    QVERIFY( addOverlappingProject( calc ) );
+    const InputParameter *x1 { InputParameter::getByName( "X1" ) };
+    const InputParameter *x2 { InputParameter::getByName( "X2" ) };
+    QSignalSpy finishedSpy {
+        &calc,
+        &UncertaintyCalculation::monteCarloFinished
+    };
+    const int stackSize { UndoStack::instance().getStackSize() };
+    const QJsonArray inputs { InputParameter::parametersToJson() };
+    const QJsonArray correlations { Correlation::correlationsToJson() };
+    const auto expectMessage = []( const char *message ) {
+        QTest::ignoreMessage( QtCriticalMsg, message );
+    };
+
+    const LongSimulations longSimulations {};
+    QVERIFY( selectOutput( "Y1" ) );
+    QVERIFY( calc.runMonteCarlo() );
+
+    // Output parameter: also a change of only the unit is refused
+    OutputParameter newY1 {};
+    newY1.setName( "Y1" );
+    newY1.setFormula( "X1 + X2" );
+    newY1.setUnit( "mm" );
+    expectMessage(
+        "Locked output parameter 'Y1' could not be updated in the model"
+    );
+    QVERIFY( !calc.updateOutputParameter( &newY1 ) );
+    expectMessage(
+        "Locked output parameter 'Y1' could not be removed from the model"
+    );
+    calc.removeOutputParameter();
+    QCOMPARE( OutputParameter::getAll().size(), 2 );
+    QVERIFY( OutputParameter::getByName( "Y1" )->getUnit() != "mm" );
+
+    // Input parameter
+    QVERIFY( selectRow( InputParameter::getInputModel(), 0 ) );
+    InputParameter newX1 { *x1 };
+    newX1.setUnit( "mm" );
+    expectMessage(
+        "Locked input parameter 'X1' could not be updated in the model"
+    );
+    QVERIFY( !calc.updateInputParameter( &newX1 ) );
+    expectMessage(
+        "Locked input parameter 'X1' could not be removed from the model"
+    );
+    calc.removeInputParameter();
+
+    // Correlation between X1 and X2
+    QVERIFY( selectRow( Correlation::getCorrelationModel(), 0 ) );
+    Correlation affecting { nullptr, x1->getId(), x2->getId(), 0. };
+    expectMessage( "Locked correlation could not be updated in the model" );
+    QVERIFY( !calc.updateCorrelation( &affecting ) );
+    expectMessage( "Locked correlation could not be removed from the model" );
+    calc.removeCorrelation();
+
+    // A new or changed correlation that would be locked, also when it's 0
+    expectMessage(
+        "Correlation affecting a running simulation could not be inserted "
+        "into the model"
+    );
+    calc.addCorrelation( &affecting );
+    QVERIFY( selectRow( Correlation::getCorrelationModel(), 1 ) );
+    expectMessage(
+        "Correlation affecting a running simulation could not be updated in "
+        "the model"
+    );
+    QVERIFY( !calc.updateCorrelation( &affecting ) );
+
+    // Nothing has changed
+    QCOMPARE( InputParameter::parametersToJson(), inputs );
+    QCOMPARE( Correlation::correlationsToJson(), correlations );
+    QCOMPARE( UndoStack::instance().getStackSize(), stackSize );
+
+    // The locks are released when the simulation has finished
+    calc.stopMonteCarlo();
+    QVERIFY( finishedSpy.wait( 30000 ) );
+    QVERIFY( calc.updateInputParameter( &newX1 ) );
+    QVERIFY( calc.updateOutputParameter( &newY1 ) );
+    QVERIFY( selectRow( Correlation::getCorrelationModel(), 0 ) );
+    QVERIFY( calc.updateCorrelation( &affecting ) );
+}
+
+
+void tst_uncertaintycalculation::changesOfOtherObjects_whileMonteCarloRuns_areAllowed(
+) {
+    UncertaintyCalculation calc {};
+    QVERIFY( addOverlappingProject( calc ) );
+    const InputParameter *x1 { InputParameter::getByName( "X1" ) };
+    const InputParameter *x2 { InputParameter::getByName( "X2" ) };
+    const InputParameter *x3 { InputParameter::getByName( "X3" ) };
+    const OutputParameter *y1 { OutputParameter::getByName( "Y1" ) };
+    UndoStack &undoStack { UndoStack::instance() };
+    QSignalSpy finishedSpy {
+        &calc,
+        &UncertaintyCalculation::monteCarloFinished
+    };
+
+    // The results without changes or other simulations
+    const LongSimulations longSimulations {};
+    QVERIFY( Settings::setMonteCarloDigits( 2 ) );      // has to converge
+    QVERIFY( selectOutput( "Y1" ) );
+    QVERIFY( calc.runMonteCarlo() );
+    QVERIFY( finishedSpy.wait( 60000 ) );
+    QVERIFY( y1->getMonteCarloValid() );
+    const QJsonObject results { y1->getMonteCarlo().toJson() };
+
+    QVERIFY( calc.runMonteCarlo() );
+    int stackSize { undoStack.getStackSize() };
+
+    // Input parameter
+    QVERIFY( selectRow( InputParameter::getInputModel(), 2 ) );
+    InputParameter newX3 { *x3 };
+    newX3.setNominalValue( 5. );
+    QVERIFY( calc.updateInputParameter( &newX3 ) );
+    QCOMPARE( undoStack.getStackSize(), ++stackSize );
+    QCOMPARE( x3->getNominalValue(), 5. );
+    InputParameter x4 {};
+    x4.setName( "X4" );
+    calc.addInputParameter( &x4 );
+    QCOMPARE( undoStack.getStackSize(), ++stackSize );
+    QVERIFY( selectRow( InputParameter::getInputModel(), 3 ) );
+    calc.removeInputParameter();
+    QCOMPARE( undoStack.getStackSize(), ++stackSize );
+    QCOMPARE( InputParameter::getAll().size(), 3 );
+
+    // Correlations with one locked input parameter
+    QVERIFY( selectRow( Correlation::getCorrelationModel(), 1 ) );
+    Correlation correlation23 { nullptr, x2->getId(), x3->getId(), 0.3 };
+    QVERIFY( calc.updateCorrelation( &correlation23 ) );
+    QCOMPARE( undoStack.getStackSize(), ++stackSize );
+    Correlation correlation13 { nullptr, x1->getId(), x3->getId(), 0.1 };
+    calc.addCorrelation( &correlation13 );
+    QCOMPARE( undoStack.getStackSize(), ++stackSize );
+    QVERIFY( selectRow( Correlation::getCorrelationModel(), 2 ) );
+    calc.removeCorrelation();
+    QCOMPARE( undoStack.getStackSize(), ++stackSize );
+    QCOMPARE( Correlation::getAll().size(), 2 );
+
+    // Output parameter
+    OutputParameter y3 {};
+    y3.setName( "Y3" );
+    y3.setFormula( "X1" );
+    calc.addOutputParameter( &y3 );
+    QCOMPARE( undoStack.getStackSize(), ++stackSize );
+    QVERIFY( selectOutput( "Y3" ) );
+    y3.setFormula( "X1 * X3" );
+    QVERIFY( calc.updateOutputParameter( &y3 ) );
+    QCOMPARE( undoStack.getStackSize(), ++stackSize );
+    calc.removeOutputParameter();
+    QCOMPARE( undoStack.getStackSize(), ++stackSize );
+    QCOMPARE( OutputParameter::getAll().size(), 2 );
+
+    // The results of Y1 aren't affected, also not by the simulation of Y2
+    QVERIFY( y1->getLocked() );
+    QVERIFY( selectOutput( "Y2" ) );
+    QVERIFY( calc.runMonteCarlo() );
+    QTRY_COMPARE_WITH_TIMEOUT( finishedSpy.count(), 3, 60000 );
+    QCOMPARE( y1->getMonteCarlo().toJson(), results );
+}
+
+
+void tst_uncertaintycalculation::projectActions_otherOutputSelected_areRefused(
+) {
+    // The project actions are refused while any simulation runs, also when the
+    // selected output parameter isn't running
+    QTemporaryDir tempDir {};
+    QVERIFY( tempDir.isValid() );
+    const QUrl url { QUrl::fromLocalFile( tempDir.filePath( "project.sig" ) ) };
+    const QString otherPath { tempDir.filePath( "other.sig" ) };
+    const QString csvPath { tempDir.filePath( "results.csv" ) };
+    const QUrl otherUrl { QUrl::fromLocalFile( otherPath ) };
+    const QUrl csvUrl { QUrl::fromLocalFile( csvPath ) };
+
+    UncertaintyCalculation calc {};
+    QVERIFY( addOverlappingProject( calc ) );
+    QVERIFY( calc.saveProject( url ) );
+    UndoStack &undoStack { UndoStack::instance() };
+    QSignalSpy finishedSpy {
+        &calc,
+        &UncertaintyCalculation::monteCarloFinished
+    };
+
+    // Make both undo and redo possible
+    InputParameter x4 {};
+    x4.setName( "X4" );
+    calc.addInputParameter( &x4 );
+    calc.undo();
+    QVERIFY( undoStack.canUndo() );
+    QVERIFY( undoStack.canRedo() );
+    const int cursor { undoStack.getCursor() };
+    const int stackSize { undoStack.getStackSize() };
+
+    const LongSimulations longSimulations {};
+    QVERIFY( selectOutput( "Y1" ) );
+    QVERIFY( calc.runMonteCarlo() );
+    QVERIFY( selectOutput( "Y2" ) );
+    QVERIFY( !calc.property( "outputLocked" ).toBool() );
+
+    calc.undo();
+    QCOMPARE( undoStack.getCursor(), cursor );
+    calc.redo();
+    QCOMPARE( undoStack.getCursor(), cursor );
+    calc.restoreState( 0 );
+    QCOMPARE( undoStack.getCursor(), cursor );
+    QVERIFY( !calc.loadProject( url ) );
+    QVERIFY( !calc.newProject() );
+    QVERIFY( !calc.saveProject() );
+    QVERIFY( !calc.saveProject( otherUrl ) );
+    QVERIFY( !QFile::exists( otherPath ) );
+    QVERIFY( !calc.saveCSV( csvUrl ) );
+    QVERIFY( !QFile::exists( csvPath ) );
+    calc.userClearProject();
+    QCOMPARE( undoStack.getStackSize(), stackSize );
+    QCOMPARE( InputParameter::getAll().size(), 3 );
+    QCOMPARE( Correlation::getAll().size(), 2 );
+    QCOMPARE( OutputParameter::getAll().size(), 2 );
+
+    // They work again when the simulation has finished
+    calc.stopAllMonteCarlo();
+    QVERIFY( finishedSpy.wait( 30000 ) );
+    QVERIFY( calc.saveCSV( csvUrl ) );
+    QVERIFY( calc.saveProject( otherUrl ) );
+    calc.userClearProject();
+    QCOMPARE( OutputParameter::getAll().size(), 0 );
+    calc.undo();
+    QCOMPARE( OutputParameter::getAll().size(), 2 );
+}
+
+
+void tst_uncertaintycalculation::stopAllMonteCarlo_stopsAllSimulations() {
+    UncertaintyCalculation calc {};
+    QVERIFY( addOverlappingProject( calc ) );
+    const OutputParameter *y1 { OutputParameter::getByName( "Y1" ) };
+    const OutputParameter *y2 { OutputParameter::getByName( "Y2" ) };
+    QSignalSpy finishedSpy {
+        &calc,
+        &UncertaintyCalculation::monteCarloFinished
+    };
+
+    const LongSimulations longSimulations {};
+    QVERIFY( selectOutput( "Y1" ) );
+    QVERIFY( calc.runMonteCarlo() );
+    QVERIFY( selectOutput( "Y2" ) );
+    QVERIFY( calc.runMonteCarlo() );
+    calc.stopAllMonteCarlo();
+    QTRY_COMPARE_WITH_TIMEOUT( finishedSpy.count(), 2, 30000 );
+    QVERIFY( y1->getMonteCarloStatus().startsWith( "Stopped after" ) );
+    QVERIFY( y2->getMonteCarloStatus().startsWith( "Stopped after" ) );
+    QVERIFY( !calc.property( "monteCarloRunning" ).toBool() );
 }
 
 

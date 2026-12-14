@@ -91,6 +91,12 @@ public:
     }
 
 
+    void emitLockedChanged() {
+        // Only the locked state of the rows can have changed
+        mModel.emitAllDataChanged( { Model<T>::lockedRole } );
+    }
+
+
     T* updateByRow( int row, const T &record ) {
         return mModel.updateByRow( row, record );
     }

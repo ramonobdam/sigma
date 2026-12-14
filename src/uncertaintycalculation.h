@@ -22,6 +22,7 @@
 #include <QLatin1StringView>
 #include <QList>
 #include <QObject>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QStringListModel>
@@ -83,8 +84,9 @@ public:
     Q_INVOKABLE QString getSelectedInputParameterReferences() const;
     Q_INVOKABLE QString urlToFileName( const QUrl &url ) const;
     Q_INVOKABLE bool inputParameterIsConstant( const QString &name ) const;
-    // loadProject(), newProject() and saveProject() do nothing and return
-    // false while a Monte Carlo simulation runs
+    // loadProject(), newProject(), saveCSV() and saveProject() do nothing and
+    // return false while a Monte Carlo simulation runs (of any output
+    // parameter)
     Q_INVOKABLE bool loadProject( const QUrl &url );
     Q_INVOKABLE bool newProject();
     Q_INVOKABLE bool saveCSV( const QUrl &url );
@@ -109,6 +111,9 @@ public:
     Q_INVOKABLE QStringListModel *unitsModel();
     Q_INVOKABLE ResultsModel *resultsItemModel();
     Q_INVOKABLE UndoHistoryModel *undoHistoryModel();
+    // Objects that are used by or affect a running Monte Carlo simulation are
+    // locked (see getLocked()). Updating or removing them is refused and
+    // logged, as well as adding a correlation that would be locked.
     Q_INVOKABLE void addCorrelation( const Correlation *correlation );
     Q_INVOKABLE void addInputParameter( const InputParameter *parameter );
     Q_INVOKABLE void addOutputParameter( const OutputParameter *parameter );
@@ -124,6 +129,8 @@ public:
     Q_INVOKABLE void removeCorrelation();
     Q_INVOKABLE void removeInputParameter();
     Q_INVOKABLE void removeOutputParameter();
+    // restoreState(), undo(), redo() and userClearProject() do nothing while a
+    // Monte Carlo simulation runs
     Q_INVOKABLE void restoreState( int index );
     // Runs the Monte Carlo simulation for the selected output parameter. When
     // sampleExportUrl is not empty, the samples are exported to that CSV file
@@ -133,6 +140,8 @@ public:
     // file (logged and reported via sampleExportFinished());
     // monteCarloFinished() isn't emitted then.
     Q_INVOKABLE bool runMonteCarlo( const QUrl &sampleExportUrl = {} );
+    Q_INVOKABLE void stopAllMonteCarlo();
+    // Stops the simulation of the selected output parameter
     Q_INVOKABLE void stopMonteCarlo();
     Q_INVOKABLE bool updateCorrelation( const Correlation *correlation );
     Q_INVOKABLE bool updateInputParameter( const InputParameter *parameter );
@@ -186,11 +195,30 @@ public:
         READ canUndo
         NOTIFY canUndoChanged
     )
+    // The selected correlation is locked
+    Q_PROPERTY(
+        bool correlationLocked
+        READ getCorrelationLocked
+        NOTIFY correlationLockedChanged
+    )
     Q_PROPERTY(
         bool histogramValid
         READ getHistogramValid
         NOTIFY histogramValuesChanged
     )
+    // The selected input parameter is locked
+    Q_PROPERTY(
+        bool inputLocked
+        READ getInputLocked
+        NOTIFY inputLockedChanged
+    )
+    // The simulation of any output parameter runs
+    Q_PROPERTY(
+        bool monteCarloRunning
+        READ getMonteCarloRunning
+        NOTIFY monteCarloRunningChanged
+    )
+    // The simulation of the selected output parameter runs
     Q_PROPERTY(
         bool outputLocked
         READ getOutputLocked
@@ -250,7 +278,7 @@ public:
     )
 
 public slots:
-    void lockItemSelectionModels();
+    void onLockedChanged();
     void onMonteCarloFinished();
     void onTransactionApplied();
     void onUndoCleanChanged();
@@ -259,11 +287,14 @@ public slots:
 signals:
     void canUndoChanged();
     void canRedoChanged();
+    void correlationLockedChanged();
+    void inputLockedChanged();
     void inputParameterChanged();
     void monteCarloConvergenceFactorChanged();
     void monteCarloFinished();
     void monteCarloResultsChanged();
     void monteCarloResultsListChanged();
+    void monteCarloRunningChanged();
     void histogramValuesChanged();
     // Emitted after a Monte Carlo run with sample export has finished, or when
     // it's refused because the file is in use
@@ -296,7 +327,8 @@ private:
     QUrl getProjectFilePath() const;
     bool canRedo() const;
     bool canUndo() const;
-    // True when the simulation of any output parameter runs
+    bool getCorrelationLocked() const;
+    bool getInputLocked() const;
     bool getMonteCarloRunning() const;
     bool getOutputLocked() const;
     bool getOutputValid() const;
@@ -357,6 +389,32 @@ private:
     static constexpr QLatin1StringView sInvalidMonteCarloString {
         "Monte Carlo simulation of invalid output parameter '%1' could not be "
         "started: %2."
+    };
+    static constexpr QLatin1StringView sAddAffectingCorrelationString {
+        "Correlation affecting a running simulation could not be inserted into "
+        "the model"
+    };
+    static constexpr QLatin1StringView sUpdateAffectingCorrelationString {
+        "Correlation affecting a running simulation could not be updated in "
+        "the model"
+    };
+    static constexpr QLatin1StringView sRemoveLockedCorrelationString {
+        "Locked correlation could not be removed from the model"
+    };
+    static constexpr QLatin1StringView sRemoveLockedInputString {
+        "Locked input parameter '%1' could not be removed from the model"
+    };
+    static constexpr QLatin1StringView sRemoveLockedOutputString {
+        "Locked output parameter '%1' could not be removed from the model"
+    };
+    static constexpr QLatin1StringView sUpdateLockedCorrelationString {
+        "Locked correlation could not be updated in the model"
+    };
+    static constexpr QLatin1StringView sUpdateLockedInputString {
+        "Locked input parameter '%1' could not be updated in the model"
+    };
+    static constexpr QLatin1StringView sUpdateLockedOutputString {
+        "Locked output parameter '%1' could not be updated in the model"
     };
     static constexpr QLatin1StringView sLoadFailedString {
         "Project file '%1' could not be loaded."
@@ -423,6 +481,9 @@ private:
     // runMonteCarlo() and removed by onMonteCarloFinished().
     QHash<QUuid, DiffUtil> mMonteCarloDiffUtils;
     QHash<QUuid, QString> mSampleExportPaths;
+    // The output parameters that were locked at the last notification, used by
+    // onLockedChanged() to only signal actual changes
+    QSet<QUuid> mLockedOutputIds;
     QStringList mUnits;
     QStringListModel mDistributionModel;
     QStringListModel mUnitsModel;

@@ -657,6 +657,11 @@ void InputParameter::parametersFromJson(
 }
 
 
+void InputParameter::notifyLockedChanged() {
+    mInputModel.emitLockedChanged();
+}
+
+
 void InputParameter::setSelectionLocked( bool locked ) {
     mInputModel.setSelectionLocked( locked );
 }

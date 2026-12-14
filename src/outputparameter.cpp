@@ -1182,6 +1182,11 @@ void OutputParameter::setCollectVariables( bool collect ) {
 }
 
 
+void OutputParameter::notifyLockedChanged() {
+    mOutputModel.emitLockedChanged();
+}
+
+
 void OutputParameter::setSelectionLocked( bool locked ) {
     mOutputModel.setSelectionLocked( locked );
 }

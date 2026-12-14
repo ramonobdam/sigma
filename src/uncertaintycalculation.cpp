@@ -40,6 +40,7 @@ UncertaintyCalculation::UncertaintyCalculation(
         mUnsavedChanges { !UndoStack::instance().isClean() },
         mMonteCarloDiffUtils {},
         mSampleExportPaths {},
+        mLockedOutputIds {},
         mAppSettings { appSettings },
         mProjectFileWatcher {},
         mProjectFileCheckTimer {},
@@ -346,8 +347,8 @@ bool UncertaintyCalculation::inputParameterIsConstant(
 
 
 bool UncertaintyCalculation::loadProject( const QUrl &url ) {
-    // Loading would clear the output parameter of the running simulation
-    if ( getOutputLocked() ) {
+    // Loading would clear the output parameters of the running simulations
+    if ( getMonteCarloRunning() ) {
         return false;
     }
     QString path { url.toLocalFile() };
@@ -387,6 +388,10 @@ bool UncertaintyCalculation::loadProject( const QUrl &url ) {
 
 
 bool UncertaintyCalculation::saveCSV( const QUrl &url ) {
+    // The Monte Carlo results of the running simulations aren't complete yet
+    if ( getMonteCarloRunning() ) {
+        return false;
+    }
     QString path { url.toLocalFile() };
     // Path with native separators for the messages
     const QString displayPath { StringUtils::urlToLocalPath( url ) };
@@ -420,8 +425,8 @@ bool UncertaintyCalculation::saveProject() {
 
 
 bool UncertaintyCalculation::saveProject( const QUrl &url ) {
-    // The Monte Carlo results of the running simulation aren't complete yet
-    if ( getOutputLocked() ) {
+    // The Monte Carlo results of the running simulations aren't complete yet
+    if ( getMonteCarloRunning() ) {
         return false;
     }
     QString path { url.toLocalFile() };
@@ -535,6 +540,11 @@ UndoHistoryModel * UncertaintyCalculation::undoHistoryModel() {
 
 void UncertaintyCalculation::addCorrelation( const Correlation *correlation ) {
     if ( correlation ) {
+        if ( correlation->getLocked() ) {
+            qCritical().noquote() << sAddAffectingCorrelationString;
+            return;
+        }
+
         Correlation newCorrelation { *correlation };
         newCorrelation.resetId();   // Fresh Id in the model
         Correlation *addedCorrelation { newCorrelation.appendToModel() };
@@ -674,9 +684,9 @@ void UncertaintyCalculation::checkProjectFile() {
 
 
 bool UncertaintyCalculation::newProject() {
-    // Creating a new project would clear the output parameter of the running
-    // simulation
-    if ( getOutputLocked() ) {
+    // Creating a new project would clear the output parameters of the running
+    // simulations
+    if ( getMonteCarloRunning() ) {
         return false;
     }
     // Reset the project file path first: with Auto Save enabled, clearing the
@@ -697,6 +707,10 @@ void UncertaintyCalculation::removeCorrelation() {
     if ( !id.isNull() ) {
         Correlation *correlation { Correlation::getById( id ) };
         if ( correlation ) {
+            if ( correlation->getLocked() ) {
+                qCritical().noquote() << sRemoveLockedCorrelationString;
+                return;
+            }
             DiffUtil diffUtil {};
             diffUtil.takeSnapshot( correlation );
 
@@ -731,11 +745,18 @@ void UncertaintyCalculation::removeInputParameter() {
     InputParameter *parameter { InputParameter::getById( id ) };
     if ( !parameter ) return;
 
-    DiffUtil diffUtil {};
     const QString name { parameter->getName() };
+    if ( parameter->getLocked() ) {
+        // The simulation threads use the InputParameter
+        qCritical().noquote() << sRemoveLockedInputString.arg( name );
+        return;
+    }
+
+    DiffUtil diffUtil {};
 
     // Remove correlations that reference the deleted InputParameter first -
-    // ensures the InputParameter is restored before correlations on undo
+    // ensures the InputParameter is restored before correlations on undo. They
+    // aren't locked: that requires both InputParameters to be locked.
     const QList<Correlation *> &correlations {
         Correlation::getCorrelationsForInputParameter( id )
     };
@@ -760,11 +781,16 @@ void UncertaintyCalculation::removeOutputParameter() {
     if ( !id.isNull() ) {
         OutputParameter *parameter { OutputParameter::getById( id ) };
         if ( parameter ) {
+            // Store needed data before removal
+            const QString name { parameter->getName() };
+            if ( parameter->getLocked() ) {
+                qCritical().noquote() << sRemoveLockedOutputString.arg( name );
+                return;
+            }
+
             DiffUtil diffUtil {};
             diffUtil.takeSnapshot( parameter );
 
-            // Store needed data before removal
-            const QString name { parameter->getName() };
             if ( OutputParameter::remove( id ) ) {
                 diffUtil.commitChanges( "Delete output parameter " + name );
 
@@ -776,7 +802,7 @@ void UncertaintyCalculation::removeOutputParameter() {
 
 
 void UncertaintyCalculation::restoreState( int index ) {
-    if ( !getOutputLocked() ) {
+    if ( !getMonteCarloRunning() ) {
         UndoStack::instance().restoreState( index );
     }
 }
@@ -826,6 +852,15 @@ bool UncertaintyCalculation::runMonteCarlo( const QUrl &sampleExportUrl ) {
 }
 
 
+void UncertaintyCalculation::stopAllMonteCarlo() {
+    for ( OutputParameter *parameter : OutputParameter::getAll() ) {
+        if ( parameter->getLocked() ) {
+            parameter->stopMonteCarlo();
+        }
+    }
+}
+
+
 void UncertaintyCalculation::stopMonteCarlo() {
     OutputParameter *parameter { OutputParameter::getSelected() };
     if ( parameter && parameter->getLocked() ) {
@@ -841,6 +876,15 @@ bool UncertaintyCalculation::updateCorrelation(
     QUuid id { Correlation::getSelectedId() };
     Correlation *originalCorrelation { Correlation::getById( id ) };
     if ( correlation && originalCorrelation ) {
+        if ( originalCorrelation->getLocked() ) {
+            qCritical().noquote() << sUpdateLockedCorrelationString;
+            return false;
+        }
+        if ( correlation->getLocked() ) {
+            qCritical().noquote() << sUpdateAffectingCorrelationString;
+            return false;
+        }
+
         Correlation newCorrelation { *correlation };
         newCorrelation.setId( id );   // Keep the existing id in the model
 
@@ -899,6 +943,13 @@ bool UncertaintyCalculation::updateInputParameter(
     QUuid id { InputParameter::getSelectedId() };
     InputParameter *originalParameter { InputParameter::getById( id ) };
     if ( parameter && originalParameter ) {
+        if ( originalParameter->getLocked() ) {
+            qCritical().noquote() << sUpdateLockedInputString.arg(
+                originalParameter->getName()
+            );
+            return false;
+        }
+
         InputParameter newParameter { *parameter };
         newParameter.setId( id );   // Keep the existing id in the model
 
@@ -946,6 +997,13 @@ bool UncertaintyCalculation::updateOutputParameter(
     QUuid id { OutputParameter::getSelectedId() };
     OutputParameter *originalParameter { OutputParameter::getById( id ) };
     if ( parameter && originalParameter ) {
+        if ( originalParameter->getLocked() ) {
+            qCritical().noquote() << sUpdateLockedOutputString.arg(
+                originalParameter->getName()
+            );
+            return false;
+        }
+
         OutputParameter newParameter { *parameter };
         newParameter.setId( id );   // Keep the existing id in the model
 
@@ -986,6 +1044,9 @@ bool UncertaintyCalculation::updateOutputParameter(
 
 void UncertaintyCalculation::userClearProject() {
     // The project is cleared by the user and can be undone
+    if ( getMonteCarloRunning() ) {
+        return;
+    }
 
     // Take snapshot and remove all objects. The objects are removed in this
     // particular order - output parameters, correlations, input parameters - to
@@ -1015,25 +1076,49 @@ void UncertaintyCalculation::userClearProject() {
 
 
 void UncertaintyCalculation::undo() {
-    if ( !getOutputLocked() ) {
+    if ( !getMonteCarloRunning() ) {
         UndoStack::instance().undo();
     }
 }
 
 
 void UncertaintyCalculation::redo() {
-    if ( !getOutputLocked() ) {
+    if ( !getMonteCarloRunning() ) {
         UndoStack::instance().redo();
     }
 }
 
 
-void UncertaintyCalculation::lockItemSelectionModels() {
-    bool locked { getOutputLocked() };
-    InputParameter::setSelectionLocked( locked );
-    OutputParameter::setSelectionLocked( locked );
-    Correlation::setSelectionLocked( locked );
+void UncertaintyCalculation::onLockedChanged() {
+    // The running output parameters determine the locked state of all objects.
+    // Only notify when they have changed: lockedChanged() is emitted more than
+    // once per simulation.
+    QSet<QUuid> lockedOutputIds {};
+    for ( const OutputParameter *parameter : OutputParameter::getAll() ) {
+        if ( parameter->getLocked() ) {
+            lockedOutputIds.insert( parameter->getId() );
+        }
+    }
+    if ( lockedOutputIds == mLockedOutputIds ) return;
+
+    const bool wasRunning { !mLockedOutputIds.isEmpty() };
+    const bool running { !lockedOutputIds.isEmpty() };
+    mLockedOutputIds = lockedOutputIds;
+
+    InputParameter::setSelectionLocked( running );
+    OutputParameter::setSelectionLocked( running );
+    Correlation::setSelectionLocked( running );
+
+    InputParameter::notifyLockedChanged();
+    Correlation::notifyLockedChanged();
+    OutputParameter::notifyLockedChanged();
+
+    emit inputLockedChanged();
+    emit correlationLockedChanged();
     emit outputLockedChanged();
+    if ( running != wasRunning ) {
+        emit monteCarloRunningChanged();
+    }
 }
 
 
@@ -1250,6 +1335,18 @@ bool UncertaintyCalculation::canUndo() const {
 }
 
 
+bool UncertaintyCalculation::getCorrelationLocked() const {
+    const Correlation *correlation { Correlation::getSelected() };
+    return correlation && correlation->getLocked();
+}
+
+
+bool UncertaintyCalculation::getInputLocked() const {
+    const InputParameter *parameter { InputParameter::getSelected() };
+    return parameter && parameter->getLocked();
+}
+
+
 bool UncertaintyCalculation::getMonteCarloRunning() const {
     for ( const OutputParameter *parameter : OutputParameter::getAll() ) {
         if ( parameter->getLocked() ) {
@@ -1396,7 +1493,7 @@ void UncertaintyCalculation::connectToOutputParameter(
             parameter,
             &OutputParameter::lockedChanged,
             this,
-            &UncertaintyCalculation::lockItemSelectionModels,
+            &UncertaintyCalculation::onLockedChanged,
             Qt::UniqueConnection
         );
         connect(
@@ -1411,18 +1508,37 @@ void UncertaintyCalculation::connectToOutputParameter(
 
 
 void UncertaintyCalculation::createConnections() {
-    // Create connections to the input and output model
+    // Create connections to the selection models. The locked properties are
+    // those of the selected objects.
     connect(
-        InputParameter::getInputModel()->selectionModel(),
+        inputSelectionModel(),
         &QItemSelectionModel::currentRowChanged,
         this,
         &UncertaintyCalculation::inputParameterChanged
     );
     connect(
-        OutputParameter::getOutputModel()->selectionModel(),
+        outputSelectionModel(),
         &QItemSelectionModel::currentRowChanged,
         this,
         &UncertaintyCalculation::emitAllResultsChanged
+    );
+    connect(
+        inputSelectionModel(),
+        &QItemSelectionModel::currentRowChanged,
+        this,
+        &UncertaintyCalculation::inputLockedChanged
+    );
+    connect(
+        correlationSelectionModel(),
+        &QItemSelectionModel::currentRowChanged,
+        this,
+        &UncertaintyCalculation::correlationLockedChanged
+    );
+    connect(
+        outputSelectionModel(),
+        &QItemSelectionModel::currentRowChanged,
+        this,
+        &UncertaintyCalculation::outputLockedChanged
     );
 
     // Create connections to the undostack
@@ -1563,8 +1679,10 @@ void UncertaintyCalculation::recompileExpressions(
     // not reference the InputParameter(s) are left untouched.
     // The passed DiffUtil will be used to take snapshots of the before state of
     // recompiled parameters.
+    // Locked parameters are skipped: they are valid and the changed
+    // InputParameter(s) don't affect them, else the change would be refused.
     for ( OutputParameter *outputParameter : OutputParameter::getAll() ) {
-        if ( outputParameter && (
+        if ( outputParameter && !outputParameter->getLocked() && (
             ( recompileInvalidExpressions && !outputParameter->getValid() ) ||
                 (
                     outputParameter->isInputParameterReferenced( inputParamAId ) &&

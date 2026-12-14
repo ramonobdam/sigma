@@ -642,6 +642,11 @@ void Correlation::onDisplayPrecisionChanged() {
 }
 
 
+void Correlation::notifyLockedChanged() {
+    mCorrelationModel.emitLockedChanged();
+}
+
+
 void Correlation::setSelectionLocked( bool locked ) {
     mCorrelationModel.setSelectionLocked( locked );
 }
