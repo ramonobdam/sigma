@@ -16,6 +16,7 @@
 #include <QAbstractTableModel>
 #include <QByteArray>
 #include <QFileSystemWatcher>
+#include <QHash>
 #include <QItemSelectionModel>
 #include <QJsonObject>
 #include <QLatin1StringView>
@@ -128,7 +129,9 @@ public:
     // sampleExportUrl is not empty, the samples are exported to that CSV file
     // (only when the simulation converges). Returns true when the simulation
     // was started. It's refused when the output parameter is invalid (logged)
-    // or already runs; monteCarloFinished() isn't emitted then.
+    // or already runs, or when another running simulation exports to the same
+    // file (logged and reported via sampleExportFinished());
+    // monteCarloFinished() isn't emitted then.
     Q_INVOKABLE bool runMonteCarlo( const QUrl &sampleExportUrl = {} );
     Q_INVOKABLE void stopMonteCarlo();
     Q_INVOKABLE bool updateCorrelation( const Correlation *correlation );
@@ -262,7 +265,8 @@ signals:
     void monteCarloResultsChanged();
     void monteCarloResultsListChanged();
     void histogramValuesChanged();
-    // Emitted after a Monte Carlo run with sample export has finished
+    // Emitted after a Monte Carlo run with sample export has finished, or when
+    // it's refused because the file is in use
     void sampleExportFinished( bool exported, const QString &message );
     void outputLockedChanged();
     void projectFilePathChanged();
@@ -292,6 +296,8 @@ private:
     QUrl getProjectFilePath() const;
     bool canRedo() const;
     bool canUndo() const;
+    // True when the simulation of any output parameter runs
+    bool getMonteCarloRunning() const;
     bool getOutputLocked() const;
     bool getOutputValid() const;
     bool getProjectFileOutOfSync() const;
@@ -321,9 +327,14 @@ private:
     void setProjectFileOutOfSync( bool outOfSync );
     void setProjectFilePath( const QUrl &projectFilePath );
     void stopWatchingProjectFile();
+    // Auto Save is postponed while a Monte Carlo simulation runs
     void updateUnsavedChanges( bool autoSave = false );
     void updateUnits();
     void watchProjectFile();
+
+    // The running simulation that exports its samples to the file 'path' (see
+    // StringUtils::urlToAbsolutePath()), nullptr when the file isn't in use
+    const OutputParameter *getSampleExportUser( const QString &path ) const;
 
     static constexpr QLatin1StringView sCorrelationsString {
         "correlations"
@@ -358,6 +369,10 @@ private:
     };
     static constexpr QLatin1StringView sOutputParametersString {
         "outputParameters"
+    };
+    static constexpr QLatin1StringView sSampleFileInUseString {
+        "Samples could not be exported: file '%1' is used by the running "
+        "simulation of output parameter '%2'."
     };
     static constexpr QLatin1StringView sSaveFailedString {
         "Project file '%1' could not be saved."
@@ -403,8 +418,11 @@ private:
 
     ApplicationSettings *mAppSettings;
     BudgetModel mBudgetModel;
-    // Persistent DiffUtil for Monte Carlo — begin/commit in different methods:
-    DiffUtil mDiffUtil;
+    // The snapshot and the sample export file (if any) of each running Monte
+    // Carlo simulation, by the id of its output parameter. Added by
+    // runMonteCarlo() and removed by onMonteCarloFinished().
+    QHash<QUuid, DiffUtil> mMonteCarloDiffUtils;
+    QHash<QUuid, QString> mSampleExportPaths;
     QStringList mUnits;
     QStringListModel mDistributionModel;
     QStringListModel mUnitsModel;

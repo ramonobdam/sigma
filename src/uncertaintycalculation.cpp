@@ -38,7 +38,8 @@ UncertaintyCalculation::UncertaintyCalculation(
         mUnits { sDefaultUnits },
         mProjectFilePath {},
         mUnsavedChanges { !UndoStack::instance().isClean() },
-        mDiffUtil {},
+        mMonteCarloDiffUtils {},
+        mSampleExportPaths {},
         mAppSettings { appSettings },
         mProjectFileWatcher {},
         mProjectFileCheckTimer {},
@@ -794,9 +795,33 @@ bool UncertaintyCalculation::runMonteCarlo( const QUrl &sampleExportUrl ) {
         );
         return false;
     }
-    mDiffUtil.takeSnapshot( parameter );
+    const QString path {
+        StringUtils::urlToAbsolutePath( sampleExportUrl )
+    };
+    if ( const OutputParameter *user { getSampleExportUser( path ) } ) {
+        // The last simulation to finish would overwrite the samples
+        const QString message {
+            sSampleFileInUseString.arg(
+                StringUtils::urlToLocalPath( sampleExportUrl ),
+                user->getName()
+            )
+        };
+        qCritical().noquote() << message;
+        emit sampleExportFinished( false, message );
+        return false;
+    }
+
+    // Each simulation has its own transaction: the changes are committed in
+    // onMonteCarloFinished()
+    const QUuid id { parameter->getId() };
+    DiffUtil diffUtil {};
+    diffUtil.takeSnapshot( parameter );
+    mMonteCarloDiffUtils.insert( id, diffUtil );
+    mSampleExportPaths.remove( id );
+    if ( !path.isEmpty() ) {
+        mSampleExportPaths.insert( id, path );
+    }
     parameter->startMonteCarlo( sampleExportUrl );
-    // Note that commitChanges() is called in onMonteCarloFinished()
     return true;
 }
 
@@ -1013,15 +1038,39 @@ void UncertaintyCalculation::lockItemSelectionModels() {
 
 
 void UncertaintyCalculation::onMonteCarloFinished() {
-    const OutputParameter *parameter { OutputParameter::getSelected() };
-    QString name { parameter ? " " + parameter->getName() : "" };
-    mDiffUtil.commitChanges( "Run Monte Carlo simulation" + name );
+    // The output parameter of the simulation, which isn't necessarily the
+    // selected one
+    const OutputParameter *parameter {
+        qobject_cast<const OutputParameter *>( sender() )
+    };
+    if ( !parameter ) return;
+
+    // The result of the sample export (if requested for this run)
+    const QString exportMessage {
+        parameter->getMonteCarloSampleExportMessage()
+    };
+    const bool exported { parameter->getMonteCarloSamplesExported() };
+
+    // Committing changes also Auto Saves the project, unless another
+    // simulation still runs
+    const QUuid id { parameter->getId() };
+    mSampleExportPaths.remove( id );
+    DiffUtil diffUtil { mMonteCarloDiffUtils.take( id ) };
+    const bool committed {
+        diffUtil.commitChanges(
+            "Run Monte Carlo simulation " + parameter->getName()
+        )
+    };
     emit monteCarloFinished();
 
-    // Report the result of the sample export (if requested for this run)
-    const QString exportMessage { getSampleExportMessage() };
+    if ( !committed ) {
+        // The simulation gave the same results as before, so there was nothing
+        // to commit: Auto Save the changes made while it was running
+        updateUnsavedChanges( true );
+    }
+
     if ( !exportMessage.isEmpty() ) {
-        emit sampleExportFinished( getSamplesExported(), exportMessage );
+        emit sampleExportFinished( exported, exportMessage );
     }
 }
 
@@ -1198,6 +1247,16 @@ bool UncertaintyCalculation::canRedo() const {
 
 bool UncertaintyCalculation::canUndo() const {
     return UndoStack::instance().canUndo();
+}
+
+
+bool UncertaintyCalculation::getMonteCarloRunning() const {
+    for ( const OutputParameter *parameter : OutputParameter::getAll() ) {
+        if ( parameter->getLocked() ) {
+            return true;
+        }
+    }
+    return false;
 }
 
 
@@ -1658,8 +1717,11 @@ void UncertaintyCalculation::updateUnsavedChanges( bool autoSave ) {
     // changed or removed outside of Sigma, the clean state can no longer be
     // reached (see setProjectFileOutOfSync()): the project then has unsaved
     // changes until it's saved, loaded or new, and Auto Save is paused.
+    // Auto Save is postponed while a Monte Carlo simulation runs: its results
+    // aren't complete yet. onMonteCarloFinished() saves the changes.
     if (
         autoSave &&
+        !getMonteCarloRunning() &&
         !UndoStack::instance().isClean() &&
         Settings::getAutoSaveProject()
     ) {
@@ -1716,4 +1778,29 @@ void UncertaintyCalculation::watchProjectFile() {
     ) {
         mProjectFileWatcher.addPath( path );
     }
+}
+
+
+const OutputParameter * UncertaintyCalculation::getSampleExportUser(
+    const QString &path
+) const {
+    if ( path.isEmpty() ) return nullptr;
+
+    for (
+        auto it { mSampleExportPaths.cbegin() };
+        it != mSampleExportPaths.cend();
+        ++it
+    ) {
+        // Ignore case on all platforms: file names that differ only in case
+        // are usually the same file on Windows and macOS
+        if ( it.value().compare( path, Qt::CaseInsensitive ) == 0 ) {
+            const OutputParameter *parameter {
+                OutputParameter::getById( it.key() )
+            };
+            if ( parameter && parameter->getLocked() ) {
+                return parameter;
+            }
+        }
+    }
+    return nullptr;
 }

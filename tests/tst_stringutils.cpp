@@ -30,6 +30,8 @@ private slots:
 
     void std_towlower_GreekSymbols();
 
+    void urlToAbsolutePath_data();
+    void urlToAbsolutePath();
     void urlToLocalPath_data();
     void urlToLocalPath();
     void urlToFileName_data();
@@ -126,6 +128,34 @@ void tst_stringutils::std_towlower_GreekSymbols() {
     QCOMPARE( std::towlower( L'A' ), L'a' );
     QCOMPARE( std::towlower( L'Δ' ), L'δ' );
     QCOMPARE( std::towlower( L'Σ' ), L'σ' );
+}
+
+
+void tst_stringutils::urlToAbsolutePath_data() {
+    QTest::addColumn<QUrl>( "url" );
+    QTest::addColumn<QString>( "expected" );
+
+    // The files and folders don't have to exist
+    const QString folder { QDir::currentPath() };
+    const QString expected { folder + "/samples.csv" };
+    QTest::newRow( "absolute path" )
+        << QUrl::fromLocalFile( folder + "/samples.csv" ) << expected;
+    QTest::newRow( "parent folder" )
+        << QUrl::fromLocalFile( folder + "/sub/../samples.csv" ) << expected;
+    QTest::newRow( "current folder and double separator" )
+        << QUrl::fromLocalFile( folder + "/.//samples.csv" ) << expected;
+    QTest::newRow( "relative path" )
+        << QUrl::fromLocalFile( "samples.csv" ) << expected;
+    QTest::newRow( "not a local file" )
+        << QUrl( "https://example.com/dir/samples.csv" ) << QString();
+    QTest::newRow( "empty" ) << QUrl() << QString();
+}
+
+
+void tst_stringutils::urlToAbsolutePath() {
+    QFETCH( QUrl, url );
+    QFETCH( QString, expected );
+    QCOMPARE( StringUtils::urlToAbsolutePath( url ), expected );
 }
 
 

@@ -8,6 +8,8 @@
 #include "settings.h"
 #include "uncertaintycalculation.h"
 #include "undostack.h"
+#include <QByteArray>
+#include <QDir>
 #include <QFile>
 #include <QRegularExpression>
 #include <QScopeGuard>
@@ -63,6 +65,8 @@ private slots:
     void runMonteCarlo_updatesSelectedOutputAndIsUndoable();
     void runMonteCarlo_invalidOutput_isRefused();
     void runMonteCarlo_alreadyRunning_isRefused();
+    void runMonteCarlo_concurrent_haveTheirOwnTransactions();
+    void runMonteCarlo_exportFileInUse_isRefused();
     void histogram_lockedOutput_returnsDefaults();
     void undoRedoRestoreState_whileMonteCarloRuns_areIgnored();
     void loadSaveNewProject_whileMonteCarloRuns_areIgnored();
@@ -71,6 +75,8 @@ private slots:
     void newProject_autoSave_keepsOpenProjectFile();
     void autoSave_savesChangesOrKeepsThemUnsaved();
     void autoSave_undoRedo_savesRestoredState();
+    void autoSave_isPostponedUntilAllSimulationsFinished();
+    void autoSave_unchangedMonteCarloResults_savesOtherChanges();
 
     void unsavedChanges_initiallyFalse();
     void unsavedChanges_noOpEdits_keepProjectSaved();
@@ -158,6 +164,59 @@ namespace {
         y1.setName( "Y1" );
         y1.setFormula( "X1 + X2" );
         calc.addOutputParameter( &y1 );
+    }
+
+
+    // Adds the output parameter Y2 = X1 to the simple project. Returns false
+    // when Y1 and Y2 aren't valid.
+    bool addSimpleProjectWithTwoOutputs( UncertaintyCalculation &calc ) {
+        addSimpleProject( calc );
+        OutputParameter y2 {};
+        y2.setName( "Y2" );
+        y2.setFormula( "X1" );
+        calc.addOutputParameter( &y2 );
+        const OutputParameter *y1 { OutputParameter::getByName( "Y1" ) };
+        const OutputParameter *addedY2 { OutputParameter::getByName( "Y2" ) };
+        return y1 && y1->getValid() && addedY2 && addedY2->getValid();
+    }
+
+
+    // Selects an output parameter, also while a simulation runs: the selection
+    // is still locked then
+    bool selectOutput( const QString &name ) {
+        OutputParameter::setSelectionLocked( false );
+        OutputParameter::selectRowByName( name );
+        const OutputParameter *selected { OutputParameter::getSelected() };
+        return selected && selected->getName() == name;
+    }
+
+
+    // Settings for simulations that take long enough to test the behaviour
+    // while they run. The original settings are restored by the destructor.
+    class LongSimulations {
+    public:
+        LongSimulations() {
+            Settings::setMonteCarloDigits( 3 );
+            Settings::setMonteCarloBatchSize( 100000 );
+            Settings::setMonteCarloMaxNumOfBatches( 1000 );
+        }
+
+        ~LongSimulations() {
+            Settings::setMonteCarloDigits( mDigits );
+            Settings::setMonteCarloBatchSize( mBatchSize );
+            Settings::setMonteCarloMaxNumOfBatches( mMaxBatches );
+        }
+
+    private:
+        const int mDigits { Settings::getMonteCarloDigits() };
+        const int mBatchSize { Settings::getMonteCarloBatchSize() };
+        const int mMaxBatches { Settings::getMonteCarloMaxNumOfBatches() };
+    };
+
+
+    QByteArray readFile( const QString &path ) {
+        QFile file { path };
+        return file.open( QIODevice::ReadOnly ) ? file.readAll() : QByteArray();
     }
 
 
@@ -1171,6 +1230,125 @@ void tst_uncertaintycalculation::runMonteCarlo_alreadyRunning_isRefused() {
 }
 
 
+void tst_uncertaintycalculation::runMonteCarlo_concurrent_haveTheirOwnTransactions(
+) {
+    UncertaintyCalculation calc {};
+    QVERIFY( addSimpleProjectWithTwoOutputs( calc ) );
+    OutputParameter *y1 { OutputParameter::getByName( "Y1" ) };
+    OutputParameter *y2 { OutputParameter::getByName( "Y2" ) };
+    const QString statusBefore { y1->getMonteCarloStatus() };
+    UndoStack &undoStack { UndoStack::instance() };
+    const int stackSize { undoStack.getStackSize() };
+    QSignalSpy finishedSpy {
+        &calc,
+        &UncertaintyCalculation::monteCarloFinished
+    };
+
+    const LongSimulations longSimulations {};
+    QVERIFY( selectOutput( "Y2" ) );
+    QVERIFY( calc.runMonteCarlo() );
+    QVERIFY( selectOutput( "Y1" ) );
+    QVERIFY( calc.runMonteCarlo() );
+
+    // Y2 finishes first, while Y1 is selected and still runs
+    y2->stopMonteCarlo();
+    QVERIFY( finishedSpy.wait( 30000 ) );
+    QVERIFY( !y2->getLocked() );
+    QVERIFY( y1->getLocked() );
+    QCOMPARE( undoStack.getStackSize(), stackSize + 1 );
+    QCOMPARE(
+        undoStack.getLabelAt( stackSize ),
+        "Run Monte Carlo simulation Y2"
+    );
+
+    y1->stopMonteCarlo();
+    QVERIFY( finishedSpy.wait( 30000 ) );
+    QCOMPARE( undoStack.getStackSize(), stackSize + 2 );
+    QCOMPARE(
+        undoStack.getLabelAt( stackSize + 1 ),
+        "Run Monte Carlo simulation Y1"
+    );
+    QVERIFY( y1->getMonteCarloStatus().startsWith( "Stopped after" ) );
+
+    // Undo only affects the output parameter of the transaction
+    calc.undo();
+    QCOMPARE( y1->getMonteCarloStatus(), statusBefore );
+    QVERIFY( y2->getMonteCarloStatus().startsWith( "Stopped after" ) );
+    calc.undo();
+    QCOMPARE( y2->getMonteCarloStatus(), statusBefore );
+}
+
+
+void tst_uncertaintycalculation::runMonteCarlo_exportFileInUse_isRefused() {
+    QTemporaryDir tempDir {};
+    QVERIFY( tempDir.isValid() );
+    const QUrl url { QUrl::fromLocalFile( tempDir.filePath( "samples.csv" ) ) };
+    // The same file, written differently
+    const QUrl sameUrl {
+        QUrl::fromLocalFile( tempDir.filePath( "folder/../SAMPLES.csv" ) )
+    };
+    const QUrl otherUrl {
+        QUrl::fromLocalFile( tempDir.filePath( "other.csv" ) )
+    };
+
+    UncertaintyCalculation calc {};
+    QVERIFY( addSimpleProjectWithTwoOutputs( calc ) );
+    OutputParameter *y1 { OutputParameter::getByName( "Y1" ) };
+    OutputParameter *y2 { OutputParameter::getByName( "Y2" ) };
+    const int stackSize { UndoStack::instance().getStackSize() };
+    QSignalSpy finishedSpy {
+        &calc,
+        &UncertaintyCalculation::monteCarloFinished
+    };
+    QSignalSpy exportSpy {
+        &calc,
+        &UncertaintyCalculation::sampleExportFinished
+    };
+
+    const LongSimulations longSimulations {};
+    QVERIFY( selectOutput( "Y1" ) );
+    QVERIFY( calc.runMonteCarlo( url ) );
+
+    // The refusal is logged and reported
+    QVERIFY( selectOutput( "Y2" ) );
+    const QString message {
+        "Samples could not be exported: file '" +
+        QDir::toNativeSeparators( sameUrl.toLocalFile() ) +
+        "' is used by the running simulation of output parameter 'Y1'."
+    };
+    QTest::ignoreMessage( QtCriticalMsg, qPrintable( message ) );
+    QVERIFY( !calc.runMonteCarlo( sameUrl ) );
+    QVERIFY( !y2->getLocked() );
+    QCOMPARE( exportSpy.count(), 1 );
+    QVERIFY( !exportSpy.at( 0 ).at( 0 ).toBool() );
+    QCOMPARE( exportSpy.at( 0 ).at( 1 ).toString(), message );
+
+    // Another file can be used
+    QVERIFY( calc.runMonteCarlo( otherUrl ) );
+
+    // The result of the export of Y1 is reported, although Y2 is selected
+    y1->stopMonteCarlo();
+    QVERIFY( finishedSpy.wait( 30000 ) );
+    QVERIFY( y2->getLocked() );
+    QCOMPARE( exportSpy.count(), 2 );
+    QVERIFY( !exportSpy.at( 1 ).at( 0 ).toBool() );
+    QCOMPARE(
+        exportSpy.at( 1 ).at( 1 ).toString(),
+        y1->getMonteCarloSampleExportMessage()
+    );
+
+    // The first file is available again
+    y2->stopMonteCarlo();
+    QVERIFY( finishedSpy.wait( 30000 ) );
+    QCOMPARE( exportSpy.count(), 3 );
+    QCOMPARE( UndoStack::instance().getStackSize(), stackSize + 2 );
+    QVERIFY( calc.runMonteCarlo( url ) );
+    y2->stopMonteCarlo();
+    QVERIFY( finishedSpy.wait( 30000 ) );
+    QCOMPARE( exportSpy.count(), 4 );
+}
+
+
 void tst_uncertaintycalculation::histogram_lockedOutput_returnsDefaults() {
     // The simulation thread writes the histogram while the output parameter is
     // locked, so the results must not be read then
@@ -1489,6 +1667,92 @@ void tst_uncertaintycalculation::autoSave_undoRedo_savesRestoredState() {
     QVERIFY( afterRedo.contains( "\"X2\"" ) );
     QVERIFY( !unsavedAfterRestore );
     QVERIFY( !afterRestore.contains( "\"X1\"" ) );
+}
+
+
+void tst_uncertaintycalculation::autoSave_isPostponedUntilAllSimulationsFinished(
+) {
+    QTemporaryDir tempDir {};
+    QVERIFY( tempDir.isValid() );
+    const QString path { tempDir.filePath( "project.sig" ) };
+
+    UncertaintyCalculation calc {};
+    QVERIFY( addSimpleProjectWithTwoOutputs( calc ) );
+    OutputParameter *y1 { OutputParameter::getByName( "Y1" ) };
+    OutputParameter *y2 { OutputParameter::getByName( "Y2" ) };
+    QVERIFY( calc.saveProject( QUrl::fromLocalFile( path ) ) );
+    const QByteArray savedProject { readFile( path ) };
+    QVERIFY( !savedProject.isEmpty() );
+    QSignalSpy finishedSpy {
+        &calc,
+        &UncertaintyCalculation::monteCarloFinished
+    };
+
+    const LongSimulations longSimulations {};
+    const auto disableAutoSave = qScopeGuard( []() {
+        Settings::setAutoSaveProject( false );
+    } );
+    QVERIFY( Settings::setAutoSaveProject( true ) );
+    QVERIFY( selectOutput( "Y1" ) );
+    QVERIFY( calc.runMonteCarlo() );
+    QVERIFY( selectOutput( "Y2" ) );
+    QVERIFY( calc.runMonteCarlo() );
+
+    // A change while both simulations run
+    InputParameter x3 {};
+    x3.setName( "X3" );
+    calc.addInputParameter( &x3 );
+    QVERIFY( unsaved( calc ) );
+    QCOMPARE( readFile( path ), savedProject );
+
+    // The selected output parameter has finished, the other one still runs
+    y2->stopMonteCarlo();
+    QVERIFY( finishedSpy.wait( 30000 ) );
+    QVERIFY( y1->getLocked() );
+    QVERIFY( unsaved( calc ) );
+    QCOMPARE( readFile( path ), savedProject );
+
+    // All changes are saved after the last simulation
+    y1->stopMonteCarlo();
+    QVERIFY( finishedSpy.wait( 30000 ) );
+    QVERIFY( !unsaved( calc ) );
+    const QByteArray project { readFile( path ) };
+    QVERIFY( project.contains( "\"X3\"" ) );
+    QCOMPARE( project.count( "Stopped after" ), 2 );
+}
+
+
+void tst_uncertaintycalculation::autoSave_unchangedMonteCarloResults_savesOtherChanges(
+) {
+    // A simulation that gives the same results as before has no transaction,
+    // but the changes made while it was running must still be Auto Saved
+    QTemporaryDir tempDir {};
+    QVERIFY( tempDir.isValid() );
+    const QString path { tempDir.filePath( "project.sig" ) };
+
+    UncertaintyCalculation calc {};
+    QVERIFY( addProjectWithMonteCarloResults( calc ) );
+    QVERIFY( calc.saveProject( QUrl::fromLocalFile( path ) ) );
+    const int stackSize { UndoStack::instance().getStackSize() };
+    QSignalSpy finishedSpy {
+        &calc,
+        &UncertaintyCalculation::monteCarloFinished
+    };
+
+    const auto disableAutoSave = qScopeGuard( []() {
+        Settings::setAutoSaveProject( false );
+    } );
+    QVERIFY( Settings::setAutoSaveProject( true ) );
+    QVERIFY( calc.runMonteCarlo() );
+    InputParameter x4 {};
+    x4.setName( "X4" );
+    calc.addInputParameter( &x4 );
+    QVERIFY( unsaved( calc ) );
+
+    QVERIFY( finishedSpy.wait( 30000 ) );
+    QCOMPARE( UndoStack::instance().getStackSize(), stackSize + 1 );
+    QVERIFY( !unsaved( calc ) );
+    QVERIFY( readFile( path ).contains( "\"X4\"" ) );
 }
 
 
