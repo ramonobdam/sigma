@@ -51,7 +51,7 @@ OutputModel::OutputModel( QObject *parent )
         mInputParameterModel->itemModel(),
         &QAbstractItemModel::modelReset,
         this,
-        &OutputModel::onInputParameterDataChanged
+        &OutputModel::onInputParameterModelReset
     );
 }
 
@@ -61,10 +61,24 @@ QPersistentModelIndex OutputModel::getCurrentIndex() const {
 }
 
 
-void OutputModel::onInputParameterDataChanged() {
+void OutputModel::onInputParameterDataChanged(
+    const QModelIndex &topLeft,
+    const QModelIndex &bottomRight,
+    const QList<int> &roles
+) {
+    Q_UNUSED( topLeft )
+    Q_UNUSED( bottomRight )
+    if ( onlyLockedChanged( roles ) ) return;
+
     // An InputParameter was updated. If the InputParameter does not change
     // numerically, the OutputParameters are not recompiled. The OutputModel is
     // reset here to make sure the updated InputParameter is displayed.
+    beginResetModel();
+    endResetModel();
+}
+
+
+void OutputModel::onInputParameterModelReset() {
     beginResetModel();
     endResetModel();
 }
@@ -75,7 +89,7 @@ void OutputModel::onOutputParameterDataChanged(
     const QModelIndex &bottomRight,
     const QList<int> &roles
 ) {
-    if ( !mCurrentIndex.isValid() ) return;
+    if ( !mCurrentIndex.isValid() || onlyLockedChanged( roles ) ) return;
 
     const int row { mCurrentIndex.row() };
     if ( row < topLeft.row() || row > bottomRight.row() ) {
@@ -123,4 +137,10 @@ OutputParameter * OutputModel::getOutputParameter() const {
         return mOutputParameterModel->getByRow( mCurrentIndex.row() );
     }
     return nullptr;
+}
+
+
+bool OutputModel::onlyLockedChanged( const QList<int> &roles ) {
+    // An empty list means that all roles can have changed
+    return roles == QList<int> { Model<OutputParameter>::lockedRole };
 }

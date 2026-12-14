@@ -28,6 +28,7 @@ OutputParameter::OutputParameter( QObject *parent )
         mConfidence { sDefaultConfidence },
         mError {},
         mComponents {},
+        mMonteCarloRunning { false },
         mMonteCarlo { MonteCarlo( this ) },
         mLatentCorrelation {}
 {
@@ -42,6 +43,7 @@ OutputParameter::OutputParameter( const OutputParameter &op )
         mConfidence { op.getConfidence() },
         mError { op.getError() },
         mComponents { op.getComponents() },
+        mMonteCarloRunning { false },       // Not copied
         mMonteCarlo { op.getMonteCarlo() },
         mLatentCorrelation { op.getLatentCorrelation() }
 {
@@ -226,7 +228,7 @@ QStringList OutputParameter::getMonteCarloResults( bool csvMode ) const {
         results[ 0 ] = getName( csvMode );
         results[ 1 ] = getUnit( csvMode );
         results[ 2 ] = mMonteCarlo.getStatus( csvMode );
-        if ( !mLocked && mMonteCarlo.getValid() ) {
+        if ( !getLocked() && mMonteCarlo.getValid() ) {
             results[ 3 ] = mMonteCarlo.getNumericalToleranceAsString();
             results[ 4 ] = mMonteCarlo.getMeanAsString( csvMode );
             results[ 5 ] = mMonteCarlo.getStdDeviationAsString( csvMode );
@@ -312,6 +314,11 @@ UncertaintyComponent * OutputParameter::getComponent( int row ) const {
         return const_cast<UncertaintyComponent *> ( &mComponents[ row ] );
     }
     return nullptr;
+}
+
+
+bool OutputParameter::getLocked() const {
+    return mLocked || mMonteCarloRunning;
 }
 
 
@@ -596,6 +603,15 @@ void OutputParameter::setMonteCarlo( const MonteCarlo &monteCarlo ) {
 
 
 void OutputParameter::startMonteCarlo( const QUrl &sampleExportUrl ) {
+    if ( mMonteCarloRunning ) return;
+
+    // Lock the object before the thread starts
+    mMonteCarloRunning = true;
+    emit lockedChanged();
+
+    // Ignore a stop request that was made after the previous simulation had
+    // handled its own
+    mMonteCarlo.setRequestStop( false );
     mMonteCarlo.setSampleExportUrl( sampleExportUrl );
     mMonteCarlo.start();
 }
@@ -1239,6 +1255,14 @@ QString OutputParameter::getVariables() const {
 }
 
 
+void OutputParameter::onMonteCarloFinished() {
+    // Release the lock before the results are used
+    mMonteCarloRunning = false;
+    emit lockedChanged();
+    emit monteCarloFinished();
+}
+
+
 void OutputParameter::createConnections() {
     // Connect to the Monte Carlo object. The UniqueConnection flag is used in
     // case the assignment operator is used and the connections already exist.
@@ -1253,7 +1277,7 @@ void OutputParameter::createConnections() {
         &mMonteCarlo,
         &MonteCarlo::finished,
         this,
-        &OutputParameter::monteCarloFinished,
+        &OutputParameter::onMonteCarloFinished,
         Qt::UniqueConnection
     );
     connect(

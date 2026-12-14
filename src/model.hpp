@@ -7,6 +7,8 @@
 
 #include "record.h"
 #include <QAbstractTableModel>
+#include <QByteArray>
+#include <QHash>
 #include <QList>
 #include <QModelIndex>
 #include <QObject>
@@ -26,6 +28,10 @@ class Model : public QAbstractTableModel {
     );
 
 public:
+    // Role of the locked state of a record, 'locked' in QML
+    static constexpr int lockedRole { Qt::UserRole + 1 };
+
+
     Model( QObject *parent = nullptr ) : QAbstractTableModel { parent } {}
 
 
@@ -71,7 +77,17 @@ public:
         if ( role == Qt::DecorationRole ) {
             return record->getValid();
         }
+        if ( role == lockedRole ) {
+            return record->getLocked();
+        }
         return QVariant();
+    }
+
+
+    QHash<int, QByteArray> roleNames() const override {
+        QHash<int, QByteArray> names { QAbstractTableModel::roleNames() };
+        names.insert( lockedRole, "locked" );
+        return names;
     }
 
 
@@ -248,18 +264,24 @@ public:
         emit dataChanged(
             index( row, 0 ),
             index( row, columnCount() -1 ),
-            { Qt::DisplayRole, Qt::DecorationRole }
+            { Qt::DisplayRole, Qt::DecorationRole, lockedRole }
         );
     }
 
 
-    void emitAllDataChanged() {
+    void emitAllDataChanged(
+        const QList<int> &roles = {
+            Qt::DisplayRole,
+            Qt::DecorationRole,
+            lockedRole
+        }
+    ) {
         if ( rowCount() == 0 ) return;            // No valid index to signal
 
         emit dataChanged(
             index( 0, 0 ),
             index( rowCount() - 1, columnCount() - 1 ),
-            { Qt::DisplayRole, Qt::DecorationRole }
+            roles
         );
     }
 

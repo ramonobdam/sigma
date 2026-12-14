@@ -5,9 +5,12 @@
 #include "inputparameter.h"
 #include "model.hpp"
 #include <QAbstractItemModel>
+#include <QByteArray>
+#include <QList>
 #include <QModelIndex>
 #include <QSignalSpy>
 #include <QTest>
+#include <QVariant>
 
 // Unit tests for Model: the table model template that stores the input
 // parameters, correlations and output parameters. The tests use their own
@@ -18,6 +21,7 @@ class tst_model : public QObject {
 private slots:
     void empty_emitsNoSignals();
     void removeRows_invalidCountIsRefused();
+    void lockedRole_isNamedAndSignalled();
 };
 
 
@@ -77,6 +81,45 @@ void tst_model::removeRows_invalidCountIsRefused() {
     QVERIFY( model.removeRows( 1, 1 ) );
     QCOMPARE( model.rowCount(), 1 );
     QCOMPARE( removedSpy.count(), 1 );
+}
+
+
+void tst_model::lockedRole_isNamedAndSignalled() {
+    const int lockedRole { Model<InputParameter>::lockedRole };
+    Model<InputParameter> model {};
+
+    // The default roles are kept
+    QCOMPARE( model.roleNames().value( lockedRole ), QByteArray( "locked" ) );
+    QCOMPARE(
+        model.roleNames().value( Qt::DisplayRole ),
+        QByteArray( "display" )
+    );
+
+    InputParameter parameter {};
+    parameter.setName( "X1" );
+    model.appendRow( parameter );
+    const QVariant locked { model.data( model.index( 0, 0 ), lockedRole ) };
+    QVERIFY( locked.isValid() );
+    QVERIFY( !locked.toBool() );
+
+    // The locked role is part of the signals by default, and can be signalled
+    // separately
+    QSignalSpy spy { &model, &QAbstractItemModel::dataChanged };
+    model.emitRowChanged( 0 );
+    model.emitAllDataChanged();
+    model.emitAllDataChanged( { lockedRole } );
+    QCOMPARE( spy.count(), 3 );
+    const QList<int> allRoles {
+        Qt::DisplayRole,
+        Qt::DecorationRole,
+        lockedRole
+    };
+    QCOMPARE( spy.at( 0 ).at( 2 ).value<QList<int>>(), allRoles );
+    QCOMPARE( spy.at( 1 ).at( 2 ).value<QList<int>>(), allRoles );
+    QCOMPARE(
+        spy.at( 2 ).at( 2 ).value<QList<int>>(),
+        QList<int>( { lockedRole } )
+    );
 }
 
 

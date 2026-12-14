@@ -42,7 +42,7 @@ Parameter::Parameter( const Parameter &par )
         mName { par.getName() },
         mUnit { par.getUnit() },
         mNominalValue { par.getNominalValue() },
-        mLocked { par.getLocked() },
+        mLocked { false },      // Not copied
         mValid { par.getValid() }
 {}
 
@@ -53,7 +53,6 @@ Parameter & Parameter::operator=( const Parameter &par ) {
         setName( par.getName() );
         setUnit( par.getUnit() );
         setNominalValue( par.getNominalValue() );
-        setLocked( par.getLocked() );
         setValid( par.getValid() );
     }
 

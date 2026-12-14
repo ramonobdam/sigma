@@ -4,6 +4,7 @@
 
 #include "correlation.h"
 #include "inputparameter.h"
+#include "outputparameter.h"
 #include "settings.h"
 #include "stringutils.h"
 #include <QJsonValue>
@@ -449,6 +450,18 @@ QString InputParameter::parametersToCSVString() {
 
 QUuid InputParameter::getSelectedId() {
     return mInputModel.getSelectedId();
+}
+
+
+bool InputParameter::getLocked() const {
+    for ( const OutputParameter *output : OutputParameter::getAll() ) {
+        if (
+            output->getLocked() && output->isInputParameterReferenced( getId() )
+        ) {
+            return true;
+        }
+    }
+    return false;
 }
 
 

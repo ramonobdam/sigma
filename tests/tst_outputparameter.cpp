@@ -7,9 +7,13 @@
 #include "inputparameter.h"
 #include "outputparameter.h"
 #include "settings.h"
+#include <QAbstractItemModel>
+#include <QList>
+#include <QModelIndex>
 #include <QRegularExpression>
 #include <QScopeGuard>
 #include <QSignalSpy>
+#include <QStringList>
 #include <QTest>
 #include <QtNumeric>
 #include <cmath>
@@ -56,6 +60,10 @@ private slots:
     void setConfidence_isClampedToValidRange();
     void setConfidence_nanIsCorrected();
     void setLocked_emitsLockedChanged();
+    void getLocked_followsTheRunningOutputs();
+    void copy_isNotLocked();
+    void startMonteCarlo_isLockedUntilFinished();
+    void startMonteCarlo_ignoresAnOldStopRequest();
     void destructor_stopsRunningSimulation_data();
     void destructor_stopsRunningSimulation();
 
@@ -677,8 +685,194 @@ void tst_outputparameter::setLocked_emitsLockedChanged() {
 }
 
 
+void tst_outputparameter::getLocked_followsTheRunningOutputs() {
+    // Y1 = X1 + X2 and Y2 = X2 + X3: an input parameter is locked when a
+    // locked output parameter references it, and a correlation when one locked
+    // output parameter references both of its input parameters
+    const InputParameter *x1 { addInput( "X1", 0., 1. ) };
+    const InputParameter *x2 { addInput( "X2", 0., 1. ) };
+    const InputParameter *x3 { addInput( "X3", 0., 1. ) };
+    QVERIFY( x1 && x2 && x3 );
+    Correlation newCorrelation12 { nullptr, x1->getId(), x2->getId(), 0.5 };
+    const Correlation *correlation12 { newCorrelation12.appendToModel() };
+    QVERIFY( correlation12 );
+    // These correlations are not in the model. The order of the input
+    // parameters doesn't matter, nor does the coefficient.
+    const Correlation correlation32 { nullptr, x3->getId(), x2->getId(), 0. };
+    const Correlation correlation13 { nullptr, x1->getId(), x3->getId(), 0.1 };
+    const Correlation emptyCorrelation {};
+
+    OutputParameter newY1 {};
+    newY1.setName( "Y1" );
+    newY1.setFormula( "X1 + X2" );
+    newY1.compile();
+    OutputParameter *y1 { newY1.appendToModel() };
+    OutputParameter newY2 {};
+    newY2.setName( "Y2" );
+    newY2.setFormula( "X2 + X3" );
+    newY2.compile();
+    OutputParameter *y2 { newY2.appendToModel() };
+    QVERIFY( y1 && y2 );
+
+    // Returns the locked objects, via getLocked()
+    const auto locked = [ & ]() {
+        QStringList names {};
+        if ( y1->getLocked() ) names.append( "Y1" );
+        if ( y2->getLocked() ) names.append( "Y2" );
+        if ( x1->getLocked() ) names.append( "X1" );
+        if ( x2->getLocked() ) names.append( "X2" );
+        if ( x3->getLocked() ) names.append( "X3" );
+        if ( correlation12->getLocked() ) names.append( "X1-X2" );
+        if ( correlation32.getLocked() ) names.append( "X3-X2" );
+        if ( correlation13.getLocked() ) names.append( "X1-X3" );
+        if ( emptyCorrelation.getLocked() ) names.append( "empty" );
+        return names;
+    };
+    // Returns the locked rows of the model, via the locked role
+    const auto lockedRows = []( const QAbstractItemModel *model ) {
+        QList<int> rows {};
+        for ( int row { 0 }; row < model->rowCount(); ++row ) {
+            const QModelIndex index { model->index( row, 0 ) };
+            if ( index.data( Model<OutputParameter>::lockedRole ).toBool() ) {
+                rows.append( row );
+            }
+        }
+        return rows;
+    };
+    const QAbstractItemModel *inputs {
+        InputParameter::getInputModel()->itemModel()
+    };
+    const QAbstractItemModel *outputs {
+        OutputParameter::getOutputModel()->itemModel()
+    };
+    const QAbstractItemModel *correlations {
+        Correlation::getCorrelationModel()->itemModel()
+    };
+
+    QCOMPARE( locked(), QStringList {} );
+    QCOMPARE( lockedRows( inputs ), QList<int> {} );
+
+    y1->setLocked( true );
+    QCOMPARE( locked(), QStringList( { "Y1", "X1", "X2", "X1-X2" } ) );
+    QCOMPARE( lockedRows( outputs ), QList<int>( { 0 } ) );
+    QCOMPARE( lockedRows( inputs ), QList<int>( { 0, 1 } ) );
+    QCOMPARE( lockedRows( correlations ), QList<int>( { 0 } ) );
+
+    // X1 and X3 are both locked, but their correlation doesn't affect a
+    // simulation
+    y2->setLocked( true );
+    QCOMPARE(
+        locked(),
+        QStringList( { "Y1", "Y2", "X1", "X2", "X3", "X1-X2", "X3-X2" } )
+    );
+
+    y1->setLocked( false );
+    QCOMPARE( locked(), QStringList( { "Y2", "X2", "X3", "X3-X2" } ) );
+    QCOMPARE( lockedRows( outputs ), QList<int>( { 1 } ) );
+    QCOMPARE( lockedRows( inputs ), QList<int>( { 1, 2 } ) );
+    QCOMPARE( lockedRows( correlations ), QList<int> {} );
+
+    y2->setLocked( false );
+    QCOMPARE( locked(), QStringList {} );
+}
+
+
+void tst_outputparameter::copy_isNotLocked() {
+    // The simulation of the original doesn't run for its copy, so nothing
+    // would unlock the copy
+    OutputParameter original {};
+    original.setLocked( true );
+
+    const OutputParameter copy { original };
+    QVERIFY( !copy.getLocked() );
+
+    OutputParameter assigned {};
+    assigned = original;
+    QVERIFY( !assigned.getLocked() );
+
+    // Assigning to a locked object doesn't unlock it
+    original = assigned;
+    QVERIFY( original.getLocked() );
+}
+
+
+void tst_outputparameter::startMonteCarlo_isLockedUntilFinished() {
+    const InputParameter *x1 { addInput( "X1", 0., 1. ) };
+    QVERIFY( x1 );
+    OutputParameter newOutput {};
+    newOutput.setName( "Y1" );
+    newOutput.setFormula( "X1" );
+    newOutput.compile();
+    OutputParameter *output { newOutput.appendToModel() };
+    QVERIFY( output && output->getValid() );
+
+    // With a context object, signals of the simulation thread are handled in
+    // this thread by the event loop. It's destroyed before the variables that
+    // the lambdas use, which ends the connections.
+    int lockedChanges { 0 };
+    bool lockedWhenFinished { true };
+    QStringList resultsWhenFinished {};
+    QObject context {};
+    connect(
+        output,
+        &OutputParameter::lockedChanged,
+        &context,
+        [ & ]() { ++lockedChanges; }
+    );
+    connect(
+        output,
+        &OutputParameter::monteCarloFinished,
+        &context,
+        [ & ]() {
+            lockedWhenFinished = output->getLocked();
+            resultsWhenFinished = output->getMonteCarloResults();
+        }
+    );
+    QSignalSpy finishedSpy { output, &OutputParameter::monteCarloFinished };
+
+    // Locked directly after the start, without waiting for the thread. The
+    // event loop doesn't run here, so it stays locked: also when the
+    // simulation itself has already finished.
+    output->startMonteCarlo();
+    QCOMPARE( lockedChanges, 1 );
+    QVERIFY( output->getLocked() );
+    QVERIFY( x1->getLocked() );
+    QCOMPARE( output->getMonteCarloResults().at( 4 ), QString() );
+    output->startMonteCarlo();      // ignored
+
+    QVERIFY( finishedSpy.wait( 30000 ) );
+    QVERIFY( !lockedWhenFinished );
+    QVERIFY( !resultsWhenFinished.at( 4 ).isEmpty() );
+    QVERIFY( !output->getLocked() );
+    QVERIFY( !x1->getLocked() );
+    QVERIFY( output->getMonteCarloValid() );
+    QVERIFY( !finishedSpy.wait( 200 ) );
+    QCOMPARE( finishedSpy.count(), 1 );
+}
+
+
+void tst_outputparameter::startMonteCarlo_ignoresAnOldStopRequest() {
+    // Stop can be clicked when the simulation has just finished, but the GUI
+    // thread hasn't handled that yet. It must not stop the next simulation.
+    QVERIFY( addInput( "X1", 0., 1. ) );
+    OutputParameter output {};
+    output.setFormula( "X1" );
+    output.compile();
+    QVERIFY( output.getValid() );
+    QSignalSpy finishedSpy { &output, &OutputParameter::monteCarloFinished };
+
+    output.stopMonteCarlo();
+    output.startMonteCarlo();
+    QVERIFY( finishedSpy.wait( 30000 ) );
+    QVERIFY2(
+        output.getMonteCarloStatus().startsWith( "Converged after" ),
+        qPrintable( output.getMonteCarloStatus() )
+    );
+}
+
+
 void tst_outputparameter::destructor_stopsRunningSimulation_data() {
-    QTest::addColumn<bool>( "waitForLock" );
+    QTest::addColumn<bool>( "waitForThread" );
     QTest::newRow( "directly after the start" ) << false;
     QTest::newRow( "while running" ) << true;
 }
@@ -688,7 +882,7 @@ void tst_outputparameter::destructor_stopsRunningSimulation() {
     // The destructor must stop the simulation and wait for its thread, which
     // uses the members of the OutputParameter. Waiting until the simulation
     // converges would freeze the application.
-    QFETCH( bool, waitForLock );
+    QFETCH( bool, waitForThread );
 
     // A simulation that takes long enough to destroy the object while it runs
     const int digits { Settings::getMonteCarloDigits() };
@@ -709,24 +903,26 @@ void tst_outputparameter::destructor_stopsRunningSimulation() {
     output->compile();
     QVERIFY( output->getValid() );
 
-    // The simulation thread releases the lock as its last step. Without a
-    // context object the lambda is called in that thread, while the destructor
-    // waits for it.
+    // The simulation thread emits lockedChanged() when it starts and as its
+    // last step. Without a context object the lambda is called in that thread,
+    // while the destructor waits for it. The last call gets the final status.
     QString finalStatus {};
     const OutputParameter *pointer { output.get() };
     connect(
         pointer,
         &OutputParameter::lockedChanged,
         [ &finalStatus, pointer ]() {
-            if ( !pointer->getLocked() ) {
-                finalStatus = pointer->getMonteCarloStatus();
-            }
+            finalStatus = pointer->getMonteCarloStatus();
         }
     );
 
     output->startMonteCarlo();
-    if ( waitForLock ) {
-        QTRY_VERIFY_WITH_TIMEOUT( output->getLocked(), 10000 );
+    if ( waitForThread ) {
+        QTRY_COMPARE_WITH_TIMEOUT(
+            output->getMonteCarloStatus(),
+            QString( "Monte Carlo Simulation running" ),
+            10000
+        );
     }
     output.reset();
 

@@ -5,6 +5,7 @@
 #include "correlation.h"
 #include "inputparameter.h"
 #include "mixedcopulasampler.hpp"
+#include "outputparameter.h"
 #include "settings.h"
 #include "stringutils.h"
 #include <QHash>
@@ -140,6 +141,20 @@ QUuid Correlation::getInputParameterAId() const {
 
 QUuid Correlation::getInputParameterBId() const {
     return mInputParameterBId;
+}
+
+
+bool Correlation::getLocked() const {
+    for ( const OutputParameter *output : OutputParameter::getAll() ) {
+        if (
+            output->getLocked() &&
+            output->isInputParameterReferenced( mInputParameterAId ) &&
+            output->isInputParameterReferenced( mInputParameterBId )
+        ) {
+            return true;
+        }
+    }
+    return false;
 }
 
 

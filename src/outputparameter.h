@@ -79,6 +79,9 @@ public:
     QVariant getResult( int column, bool csvMode = false ) const;
     QVariant headerData( int column ) const override;
     UncertaintyComponent *getComponent( int row ) const;
+    // True from startMonteCarlo() until monteCarloFinished() is emitted, only
+    // use it in the GUI thread
+    bool getLocked() const override;
     bool getMonteCarloSamplesExported() const;
     bool getMonteCarloValid() const;
     bool isInputParameterReferenced( const QUuid &id ) const;
@@ -111,6 +114,7 @@ public:
     void setMonteCarlo( const MonteCarlo &monteCarlo );
     // Starts the Monte Carlo simulation in a separate thread. When
     // sampleExportUrl is not empty, the samples are exported to that CSV file.
+    // Does nothing when the simulation already runs.
     void startMonteCarlo( const QUrl &sampleExportUrl = {} );
     void stopMonteCarlo();
     void updateFromJson( const QJsonObject &json ) override;
@@ -218,6 +222,9 @@ signals:
     void monteCarloStarted();
     void monteCarloStatusChanged();
 
+private slots:
+    void onMonteCarloFinished();
+
 private:
     OutputParameter *insertIntoModel( int row );
     QString getCombinedStdUncertaintyAsString( bool csvMode = false ) const;
@@ -241,6 +248,10 @@ private:
     QList<UncertaintyComponent> mComponents;
     QString mError;
     QString mFormula;
+    // Only used in the GUI thread and not copied. mLocked is set when the
+    // simulation thread is already running and reset before it has finished,
+    // this flag also locks the object in between.
+    bool mMonteCarloRunning;
     double mConfidence;
 
     static ModelControl<OutputParameter *> mOutputModel;

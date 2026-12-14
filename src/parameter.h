@@ -14,7 +14,8 @@
 
 // Abstract Parameter class with the attributes name, unit, nominal value,
 // locked and valid. Derives from QObject to enable the 'signals and slots'
-// mechanism and Q_INVOKABLE methods that can be invoked from QML.
+// mechanism and Q_INVOKABLE methods that can be invoked from QML. The locked
+// state belongs to a single object: it's not copied.
 class Parameter : public QObject, public Data {
     Q_OBJECT
 

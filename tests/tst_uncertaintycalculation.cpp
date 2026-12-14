@@ -1156,8 +1156,9 @@ void tst_uncertaintycalculation::runMonteCarlo_alreadyRunning_isRefused() {
     QVERIFY( Settings::setMonteCarloBatchSize( 100000 ) );
     QVERIFY( Settings::setMonteCarloMaxNumOfBatches( 1000 ) );
 
+    // Refused directly after the start, also when the thread isn't running yet
     QVERIFY( calc.runMonteCarlo() );
-    QTRY_VERIFY_WITH_TIMEOUT( selected->getLocked(), 10000 );
+    QVERIFY( calc.property( "outputLocked" ).toBool() );
     const bool startedAgain { calc.runMonteCarlo() };
     calc.stopMonteCarlo();
     QVERIFY( finishedSpy.wait( 30000 ) );
