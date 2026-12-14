@@ -781,13 +781,21 @@ void UncertaintyCalculation::restoreState( int index ) {
 }
 
 
-void UncertaintyCalculation::runMonteCarlo( const QUrl &sampleExportUrl ) {
+bool UncertaintyCalculation::runMonteCarlo( const QUrl &sampleExportUrl ) {
     OutputParameter *parameter { OutputParameter::getSelected() };
-    if ( parameter && !parameter->getLocked() ) {
-        mDiffUtil.takeSnapshot( parameter );
-        parameter->startMonteCarlo( sampleExportUrl );
-        // Note that commitChanges() is called in onMonteCarloFinished()
+    if ( !parameter || parameter->getLocked() ) {
+        return false;
     }
+    if ( !parameter->getValid() ) {
+        // No samples can be generated for an invalid output parameter
+        qCritical().noquote() <<
+            sInvalidMonteCarloString.arg( parameter->getName() );
+        return false;
+    }
+    mDiffUtil.takeSnapshot( parameter );
+    parameter->startMonteCarlo( sampleExportUrl );
+    // Note that commitChanges() is called in onMonteCarloFinished()
+    return true;
 }
 
 

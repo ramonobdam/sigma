@@ -126,8 +126,10 @@ public:
     Q_INVOKABLE void restoreState( int index );
     // Runs the Monte Carlo simulation for the selected output parameter. When
     // sampleExportUrl is not empty, the samples are exported to that CSV file
-    // (only when the simulation converges).
-    Q_INVOKABLE void runMonteCarlo( const QUrl &sampleExportUrl = {} );
+    // (only when the simulation converges). Returns true when the simulation
+    // was started. It's refused when the output parameter is invalid (logged)
+    // or already runs; monteCarloFinished() isn't emitted then.
+    Q_INVOKABLE bool runMonteCarlo( const QUrl &sampleExportUrl = {} );
     Q_INVOKABLE void stopMonteCarlo();
     Q_INVOKABLE bool updateCorrelation( const Correlation *correlation );
     Q_INVOKABLE bool updateInputParameter( const InputParameter *parameter );
@@ -340,6 +342,10 @@ private:
     };
     static constexpr QLatin1StringView sInvalidJsonString {
         "Invalid JSON at offset %1: %2."
+    };
+    static constexpr QLatin1StringView sInvalidMonteCarloString {
+        "Monte Carlo simulation of invalid output parameter '%1' could not be "
+        "started."
     };
     static constexpr QLatin1StringView sLoadFailedString {
         "Project file '%1' could not be loaded."

@@ -10,6 +10,7 @@
 #include "undostack.h"
 #include <QFile>
 #include <QRegularExpression>
+#include <QScopeGuard>
 #include <QSignalSpy>
 #include <QStandardPaths>
 #include <QString>
@@ -60,6 +61,8 @@ private slots:
     void saveCSV_writesExpectedSections();
 
     void runMonteCarlo_updatesSelectedOutputAndIsUndoable();
+    void runMonteCarlo_invalidOutput_isRefused();
+    void runMonteCarlo_alreadyRunning_isRefused();
     void histogram_lockedOutput_returnsDefaults();
     void undoRedoRestoreState_whileMonteCarloRuns_areIgnored();
     void loadSaveNewProject_whileMonteCarloRuns_areIgnored();
@@ -1075,6 +1078,93 @@ void tst_uncertaintycalculation::runMonteCarlo_updatesSelectedOutputAndIsUndoabl
     QVERIFY( UndoStack::instance().canUndo() );
     calc.undo();
     QVERIFY( !selected->getMonteCarloValid() );
+}
+
+
+void tst_uncertaintycalculation::runMonteCarlo_invalidOutput_isRefused() {
+    // Regression test: the simulation of an invalid output parameter generated
+    // no samples, but reported that it had converged
+    UncertaintyCalculation calc {};
+    QSignalSpy finishedSpy {
+        &calc,
+        &UncertaintyCalculation::monteCarloFinished
+    };
+
+    // Nothing selected: no simulation and no message
+    QVERIFY( !calc.runMonteCarlo() );
+
+    InputParameter x1 {};
+    x1.setName( "X1" );
+    x1.setStdUncertainty( 1. );
+    calc.addInputParameter( &x1 );
+    OutputParameter y1 {};
+    y1.setName( "Y1" );
+    y1.setFormula( "X1 + X2" );     // X2 doesn't exist
+    calc.addOutputParameter( &y1 );
+    OutputParameter *selected { OutputParameter::getSelected() };
+    QVERIFY( selected );
+    QVERIFY( !selected->getValid() );
+    const int stackSize { UndoStack::instance().getStackSize() };
+    const QString status { selected->getMonteCarloStatus() };
+
+    QTest::ignoreMessage(
+        QtCriticalMsg,
+        "Monte Carlo simulation of invalid output parameter 'Y1' could not be "
+        "started."
+    );
+    QVERIFY( !calc.runMonteCarlo() );
+    QVERIFY( !finishedSpy.wait( 200 ) );
+    QVERIFY( !selected->getLocked() );
+    QCOMPARE( selected->getMonteCarloStatus(), status );
+    QCOMPARE( UndoStack::instance().getStackSize(), stackSize );
+
+    // The simulation runs once the output parameter is valid
+    InputParameter x2 {};
+    x2.setName( "X2" );
+    x2.setStdUncertainty( 1. );
+    calc.addInputParameter( &x2 );
+    QVERIFY( selected->getValid() );
+    QVERIFY( calc.runMonteCarlo() );
+    QVERIFY( finishedSpy.wait( 30000 ) );
+    QVERIFY( selected->getMonteCarloValid() );
+}
+
+
+void tst_uncertaintycalculation::runMonteCarlo_alreadyRunning_isRefused() {
+    UncertaintyCalculation calc {};
+    addSimpleProject( calc );
+    OutputParameter *selected { OutputParameter::getSelected() };
+    QVERIFY( selected );
+    const int stackSize { UndoStack::instance().getStackSize() };
+    QSignalSpy finishedSpy {
+        &calc,
+        &UncertaintyCalculation::monteCarloFinished
+    };
+
+    // A simulation that takes long enough to start it again while it runs
+    const int digits { Settings::getMonteCarloDigits() };
+    const int batchSize { Settings::getMonteCarloBatchSize() };
+    const int maxBatches { Settings::getMonteCarloMaxNumOfBatches() };
+    const auto restoreSettings = qScopeGuard( [ = ]() {
+        Settings::setMonteCarloDigits( digits );
+        Settings::setMonteCarloBatchSize( batchSize );
+        Settings::setMonteCarloMaxNumOfBatches( maxBatches );
+    } );
+    QVERIFY( Settings::setMonteCarloDigits( 3 ) );
+    QVERIFY( Settings::setMonteCarloBatchSize( 100000 ) );
+    QVERIFY( Settings::setMonteCarloMaxNumOfBatches( 1000 ) );
+
+    QVERIFY( calc.runMonteCarlo() );
+    QTRY_VERIFY_WITH_TIMEOUT( selected->getLocked(), 10000 );
+    const bool startedAgain { calc.runMonteCarlo() };
+    calc.stopMonteCarlo();
+    QVERIFY( finishedSpy.wait( 30000 ) );
+
+    // The running simulation isn't affected: it's one transaction
+    QVERIFY( !startedAgain );
+    QVERIFY( selected->getMonteCarloStatus().startsWith( "Stopped after" ) );
+    QCOMPARE( finishedSpy.count(), 1 );
+    QCOMPARE( UndoStack::instance().getStackSize(), stackSize + 1 );
 }
 
 
