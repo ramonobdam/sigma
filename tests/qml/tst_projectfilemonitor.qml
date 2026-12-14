@@ -79,7 +79,11 @@ TestCase {
     function test_postponed_data() {
         return [
             { tag: "windowNotActive", input: "windowActive", postpones: false },
-            { tag: "outputLocked", input: "outputLocked", postpones: true },
+            {
+                tag: "monteCarloRunning",
+                input: "monteCarloRunning",
+                postpones: true
+            },
             {
                 tag: "otherWindowOpen",
                 input: "otherWindowOpen",

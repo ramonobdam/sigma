@@ -162,9 +162,9 @@ TestCase {
     }
 
     function stopSimulation() {
-        if ( Properties.outputLocked ) {
-            calculation.stopMonteCarlo()
-            tryVerify( () => !Properties.outputLocked, 30000 )
+        if ( Properties.monteCarloRunning ) {
+            calculation.stopAllMonteCarlo()
+            tryVerify( () => !Properties.monteCarloRunning, 30000 )
         }
     }
 
@@ -552,29 +552,58 @@ TestCase {
 
     // ------------------------------------------------- a running simulation
 
-    // enabled: !Properties.outputLocked of the items that change the project
-    // or open a window (true in the other tests): disabled while a simulation
-    // runs. Copy stays enabled.
-    function test_outputLocked() {
+    // editItem.enabled and deleteItem.enabled: !locked, extraItem.enabled:
+    // extraEnabled, while a simulation runs. Add new and Copy stay enabled.
+    function test_locked_data() {
+        return [
+            { tag: "locked", locked: true, extraEnabled: true },
+            { tag: "notLocked", locked: false, extraEnabled: true },
+            { tag: "extraDisabled", locked: false, extraEnabled: false }
+        ]
+    }
+
+    function test_locked( data ) {
         startSimulation()
         const menu = tableMenu( { label: "input parameter",
                                   parameter: "X1",
                                   value: "1.5",
-                                  extra: "Correlations..." } )
+                                  extra: "Correlations...",
+                                  extraEnabled: data.extraEnabled,
+                                  locked: data.locked } )
         openMenu( menu )
-        for ( let name of [ "addNewItem", "editItem", "deleteItem",
-                            "extraItem" ] ) {
-            const i = menuItem( menu, name )
-            verify( i.visible, name )
-            verify( !i.enabled, name )
-        }
+        verify( menuItem( menu, "addNewItem" ).enabled )
+        compare( menuItem( menu, "editItem" ).enabled, !data.locked )
+        compare( menuItem( menu, "deleteItem" ).enabled, !data.locked )
         verify( menuItem( menu, "copyItem" ).enabled )
-        menu.close()
-        tryVerify( () => !menu.visible )
+        compare( menuItem( menu, "extraItem" ).enabled, data.extraEnabled )
+    }
 
-        const monteCarlo = monteCarloMenu( { value: "0.25" } )
-        openMenu( monteCarlo )
-        verify( !menuItem( monteCarlo, "exportItem" ).enabled )
-        verify( menuItem( monteCarlo, "copyItem" ).enabled )
+    // MonteCarloContextMenu while the simulation of Y1 runs: exporting the
+    // results isn't available (enabled: !Properties.monteCarloRunning), also
+    // when another output parameter is selected. Start and Stop apply to the
+    // selected output parameter.
+    function test_monteCarloRunning_data() {
+        return [
+            { tag: "runningSelected", selectOther: false },
+            { tag: "otherSelected", selectOther: true }
+        ]
+    }
+
+    function test_monteCarloRunning( data ) {
+        startSimulation()
+        if ( data.selectOther ) {
+            // Selected after adding it
+            outputFixture.setName( "Y2" )
+            calculation.addOutputParameter( outputFixture )
+            tryCompare( Properties, "outputName", "Y2" )
+        }
+        const menu = monteCarloMenu( { value: "0.25" } )
+        openMenu( menu )
+        verify( !menuItem( menu, "exportItem" ).enabled )
+        verify( menuItem( menu, "copyItem" ).enabled )
+        compare( menuItem( menu, "startItem" ).enabled, data.selectOther )
+        compare( menuItem( menu, "startExportItem" ).enabled,
+                 data.selectOther )
+        compare( menuItem( menu, "stopItem" ).enabled, !data.selectOther )
     }
 }

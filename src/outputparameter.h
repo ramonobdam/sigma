@@ -36,11 +36,11 @@ typedef exprtk::parser<double> parser_t;
 //
 // MonteCarlo::run() uses this object from other threads while it's locked (see
 // getLocked()). Don't change it then, and don't call functions that read the
-// simulation results: the histogram getters, histogramToCSVString(),
-// getMonteCarlo() and toJson(). They are not thread-safe and don't check the
-// lock, the caller must do that. The status, valid flag and convergence factor
-// of the simulation can always be read, and getMonteCarloResults() omits the
-// results while locked.
+// simulation results: the histogram getters, histogramToCSVString() and
+// toJson(). They are not thread-safe and don't check the lock, the caller must
+// do that. The status, valid flag and convergence factor of the simulation can
+// always be read. While locked, getMonteCarloResults() omits the results and
+// getMonteCarlo() is empty, so the object can be copied (without results).
 class OutputParameter: public Parameter {
     Q_OBJECT
     QML_ELEMENT

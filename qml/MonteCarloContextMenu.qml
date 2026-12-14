@@ -79,6 +79,6 @@ BaseContextMenu {
         objectName: "exportItem"
         text: "Export results to CSV file..."
         onTriggered: { control.extraRequested() }
-        enabled: !Properties.outputLocked
+        enabled: !Properties.monteCarloRunning
     }
 }

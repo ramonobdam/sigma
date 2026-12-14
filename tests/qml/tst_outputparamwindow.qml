@@ -79,7 +79,44 @@ TestCase {
         id: probe
     }
 
+    // The settings of the Monte Carlo simulation, restored after each test
+    // (they're shared by all test files)
+    property var initialSettings: ({})
+
     // ---------------------------------------------------------------- helpers
+
+    function initTestCase() {
+        testCase.initialSettings = {
+            monteCarloDigits: appSettings.monteCarloDigits,
+            monteCarloMaxNumOfBatches: appSettings.monteCarloMaxNumOfBatches
+        }
+    }
+
+    function cleanup() {
+        // Also after a failed test
+        stopSimulation()
+        appSettings.setMonteCarloDigits(
+            testCase.initialSettings.monteCarloDigits )
+        appSettings.setMonteCarloMaxNumOfBatches(
+            testCase.initialSettings.monteCarloMaxNumOfBatches )
+    }
+
+    function startSimulation() {
+        // Starts the simulation of the selected output parameter. Settings for
+        // a long simulation, stopped before it converges.
+        appSettings.setMonteCarloDigits( appSettings.maxMonteCarloDigits )
+        appSettings.setMonteCarloMaxNumOfBatches(
+            appSettings.maxMonteCarloMaxNumOfBatches )
+        tryVerify( () => calculation.outputValid )
+        verify( calculation.runMonteCarlo() )
+    }
+
+    function stopSimulation() {
+        if ( Properties.monteCarloRunning ) {
+            calculation.stopAllMonteCarlo()
+            tryVerify( () => !Properties.monteCarloRunning, 30000 )
+        }
+    }
 
     function init() {
         calculation.newProject()
@@ -182,6 +219,46 @@ TestCase {
         verify( w.allAcceptableInputs )
         compare( helpers.item( w, "unitCombo" ).currentIndex,
                  helpers.item( w, "unitCombo" ).find( "kg" ) )
+    }
+
+    // open(): editMode && Properties.outputLocked (masking MC/DC: both true, a
+    // new parameter, the selected parameter isn't locked). A locked parameter
+    // can't be edited, the window stays hidden. A new one is added while the
+    // simulation of the selected parameter runs.
+    function test_open_locked_data() {
+        return [
+            { tag: "editLocked", row: 0, edit: true, opened: false },
+            { tag: "addLocked", row: 0, edit: false, opened: true },
+            { tag: "editNotLocked", row: 1, edit: true, opened: true }
+        ]
+    }
+
+    function test_open_locked( data ) {
+        addInputParameter( "X1" )
+        addOutputParameter( "Y1", "X1*2" )
+        addOutputParameter( "Y2", "X1*3" )
+        select( 0, 0 )
+        startSimulation()
+        select( data.row, 0 )
+        compare( Properties.outputLocked, data.row === 0 )
+        const w = createWindow()
+        if ( data.opened ) {
+            helpers.openWindow( w, data.edit )
+            compare( w.edit, data.edit )
+            if ( !data.edit ) {
+                replaceFormula( w, "X1*4" )
+                mouseClick( helpers.item( w, "saveButton" ) )
+                tryVerify( () => !w.visible )
+                tryCompare( outputTable, "rows", 3 )
+                // The new parameter is selected, the simulation still runs
+                verify( !Properties.outputLocked )
+                verify( Properties.monteCarloRunning )
+            }
+        }
+        else {
+            w.open( data.edit )
+            verify( !w.visible )
+        }
     }
 
     // onVisibleChanged, !edit true: a new name and an empty formula, the

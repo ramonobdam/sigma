@@ -15,6 +15,7 @@ TableView {
     property string label: ""
     property string parameter: ""
     property string extra: ""
+    property bool extraEnabled: true
     property var upKeyFocusTarget: control
     property var downKeyFocusTarget: control
     property var leftKeyFocusTarget: control

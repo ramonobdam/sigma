@@ -12,6 +12,9 @@ FocusScope {
     id: control
 
     property bool empty: rows === 0
+    // The current object is locked by a running Monte Carlo simulation: it
+    // can't be edited
+    property bool locked: false
     property alias resizableColumns: headerView.resizableColumns
     property alias headerDelegate: headerView.delegate
     property alias model: tableView.model
@@ -28,6 +31,7 @@ FocusScope {
     property alias label: tableView.label
     property alias parameter: tableView.parameter
     property alias extra: tableView.extra
+    property alias extraEnabled: tableView.extraEnabled
     property alias showHeader: headerView.visible
 
     signal openRequested( edit: bool )
@@ -102,7 +106,7 @@ FocusScope {
             resizableColumns: false
             selectionBehavior: TableView.SelectRows
             selectionMode: TableView.SingleSelection
-            editTriggers: Properties.outputLocked ? TableView.NoEditTriggers :
+            editTriggers: control.locked ? TableView.NoEditTriggers :
                           ( TableView.DoubleTapped | TableView.EditKeyPressed )
             boundsMovement: Flickable.StopAtBounds
         }

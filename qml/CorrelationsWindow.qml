@@ -27,7 +27,12 @@ BaseWindow {
     }
 
     function openDelete() {
-        if ( control.visible && control.correlationAvailable ) {
+        // A locked correlation can't be deleted
+        if (
+            control.visible &&
+            control.correlationAvailable &&
+            !Properties.correlationLocked
+        ) {
             deleteCorrelation.show()
         }
     }
@@ -184,6 +189,7 @@ BaseWindow {
                 }
             }
             label: "correlation"
+            locked: Properties.correlationLocked
             onDeleteRequested: { control.openDelete() }
             onOpenRequested: ( edit ) => control.openCorrelation( edit )
             upKeyFocusTarget: addCorrelationButton

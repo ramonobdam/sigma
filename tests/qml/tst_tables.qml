@@ -107,6 +107,7 @@ TestCase {
                 }
                 label: "input parameter"
                 parameter: "P"
+                locked: Properties.inputLocked
                 extra: "Correlations..."
                 upKeyFocusTarget: upTarget
                 downKeyFocusTarget: downTarget
@@ -182,6 +183,7 @@ TestCase {
         stopSimulation()
         inputTable.tableView.closeEditor()
         inputTable.showHeader = true
+        inputTable.extraEnabled = true
         testCase.editCount = 0
         testCase.useScale = false
         testCase.useValid = false
@@ -212,9 +214,9 @@ TestCase {
     }
 
     function stopSimulation() {
-        if ( Properties.outputLocked ) {
-            calculation.stopMonteCarlo()
-            tryVerify( () => !Properties.outputLocked, 30000 )
+        if ( Properties.monteCarloRunning ) {
+            calculation.stopAllMonteCarlo()
+            tryVerify( () => !Properties.monteCarloRunning, 30000 )
         }
     }
 
@@ -232,7 +234,7 @@ TestCase {
     }
 
     function startSimulation() {
-        // Needs the input parameter X1
+        // Locks the input parameter X1, which is needed
         outputFixture.setName( "Y1" )
         outputFixture.setFormula( "X1 * 2" )
         outputFixture.setUnit( "m" )
@@ -463,8 +465,8 @@ TestCase {
         }
     }
 
-    // hasFocus: current && tv.activeFocus && !Properties.outputLocked (all
-    // true, and each false), shown by the border of the text box
+    // hasFocus: current && tv.activeFocus (both true, and each false), shown
+    // by the border of the text box. Also for a locked row.
     function test_hasFocus_data() {
         return [
             { tag: "focus", row: 0, focusTable: true, running: false,
@@ -473,20 +475,17 @@ TestCase {
               hasFocus: false },
             { tag: "tableNotFocused", row: 0, focusTable: false,
               running: false, hasFocus: false },
-            { tag: "outputLocked", row: 0, focusTable: true, running: true,
-              hasFocus: false }
+            { tag: "lockedRow", row: 0, focusTable: true, running: true,
+              hasFocus: true }
         ]
     }
 
     function test_hasFocus( data ) {
         addInputs( 3 )
-        // The current cell is set first: the selection is locked while a
-        // simulation runs
-        focusCell( 0, 0 )
         if ( data.running ) {
             startSimulation()
-            verify( inputTable.tableView.activeFocus )
         }
+        focusCell( 0, 0 )
         if ( !data.focusTable ) {
             upTarget.forceActiveFocus()
             tryVerify( () => !inputTable.tableView.activeFocus )
@@ -495,6 +494,62 @@ TestCase {
         compare( c.hasFocus, data.hasFocus )
         compare( item( c, "textBox" ).border.width,
                  data.hasFocus ? Properties.borderWidth : 0 )
+    }
+
+    // Selecting rows with the mouse and the keyboard while the simulation of
+    // X1 * 2 runs: from a row that isn't locked (X2) to the locked row (X1)
+    // and back
+    function test_selectLockedRow_data() {
+        return [
+            { tag: "mouse", mouse: true },
+            { tag: "keyboard", mouse: false }
+        ]
+    }
+
+    function test_selectLockedRow( data ) {
+        addInputs( 3 )
+        startSimulation()
+        focusCell( 1, 0 )
+        const tv = inputTable.tableView
+        for ( let row of [ 0, 1 ] ) {
+            if ( data.mouse ) {
+                mouseClick( cell( tv, row, 0 ) )
+            }
+            else {
+                keyClick( row === 0 ? Qt.Key_Up : Qt.Key_Down )
+            }
+            tryCompare( tv, "currentRow", row )
+            compare( inputTable.locked, row === 0 )
+            compare( cell( tv, row, 0 ).locked, row === 0 )
+            tryCompare( cell( tv, row, 0 ), "hasFocus", true )
+        }
+        compare( testCase.editCount, 0 )
+    }
+
+    // The context menu of a cell while a simulation runs: Edit and Delete
+    // depend on the clicked row (the delegate's locked), not on the row that
+    // was current before. The extra item follows extraEnabled of the table.
+    function test_contextMenu_locked_data() {
+        return [
+            { tag: "lockedRow", current: 1, row: 0, extraEnabled: true },
+            { tag: "otherRow", current: 0, row: 1, extraEnabled: false }
+        ]
+    }
+
+    function test_contextMenu_locked( data ) {
+        addInputs( 3 )
+        startSimulation()
+        focusCell( data.current, 0 )
+        inputTable.extraEnabled = data.extraEnabled
+        openContextMenu( inputTable.tableView, data.row, 0 )
+        const locked = data.row === 0
+        verify( menuItem( "addNewItem" ).enabled )
+        compare( menuItem( "editItem" ).enabled, !locked )
+        compare( menuItem( "deleteItem" ).enabled, !locked )
+        compare( menuItem( "extraItem" ).enabled, data.extraEnabled )
+        const menu = menuItem( "editItem" ).menu
+        menu.close()
+        tryVerify( () => !menu.visible )
     }
 
     // The context menu: if ( enableContextMenu ) (the cell becomes current
@@ -670,33 +725,44 @@ TestCase {
 
     // ------------------------------------------------------------------ Table
 
-    // editTriggers: Properties.outputLocked ? NoEditTriggers : ( DoubleTapped
-    // | EditKeyPressed ) (a double-click and Return open the edit delegate,
-    // but not while a simulation runs)
+    // editTriggers: locked ? NoEditTriggers : ( DoubleTapped |
+    // EditKeyPressed ) (a double-click and Return open the edit delegate, but
+    // not for a locked row). While the simulation of X1 * 2 runs, only row 0
+    // is locked. A double-click on another row than the current one first
+    // makes it current.
     function test_editTriggers_data() {
         return [
-            { tag: "doubleClick", key: false, running: false, count: 1 },
-            { tag: "returnKey", key: true, running: false, count: 1 },
-            { tag: "doubleClickLocked", key: false, running: true, count: 0 },
-            { tag: "returnKeyLocked", key: true, running: true, count: 0 }
+            { tag: "doubleClick", key: false, running: false, current: 0,
+              row: 0, count: 1 },
+            { tag: "returnKey", key: true, running: false, current: 0,
+              row: 0, count: 1 },
+            { tag: "doubleClickLocked", key: false, running: true, current: 0,
+              row: 0, count: 0 },
+            { tag: "returnKeyLocked", key: true, running: true, current: 0,
+              row: 0, count: 0 },
+            { tag: "doubleClickNotLocked", key: false, running: true,
+              current: 1, row: 1, count: 1 },
+            { tag: "returnKeyNotLocked", key: true, running: true, current: 1,
+              row: 1, count: 1 },
+            { tag: "doubleClickFromOtherToLocked", key: false, running: true,
+              current: 1, row: 0, count: 0 },
+            { tag: "doubleClickFromLockedToOther", key: false, running: true,
+              current: 0, row: 1, count: 1 }
         ]
     }
 
     function test_editTriggers( data ) {
         addInputs( 3 )
-        // The current cell is set first: the selection is locked while a
-        // simulation runs
-        focusCell( 1, 0 )
         if ( data.running ) {
             startSimulation()
-            verify( inputTable.tableView.activeFocus )
         }
+        focusCell( data.current, 0 )
         if ( data.key ) {
             keyClick( Qt.Key_Return )
         }
         else {
             // Not mouseDoubleClickSequence(): see TestInput in tst_qml.cpp
-            testInput.doubleClick( cell( inputTable.tableView, 1, 0 ) )
+            testInput.doubleClick( cell( inputTable.tableView, data.row, 0 ) )
         }
         if ( data.count > 0 ) {
             tryCompare( testCase, "editCount", data.count )

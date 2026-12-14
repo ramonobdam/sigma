@@ -64,6 +64,7 @@ private slots:
     void copy_isNotLocked();
     void startMonteCarlo_isLockedUntilFinished();
     void startMonteCarlo_ignoresAnOldStopRequest();
+    void copy_ofRunningSimulation_hasNoResults();
     void destructor_stopsRunningSimulation_data();
     void destructor_stopsRunningSimulation();
 
@@ -848,6 +849,43 @@ void tst_outputparameter::startMonteCarlo_isLockedUntilFinished() {
     QVERIFY( output->getMonteCarloValid() );
     QVERIFY( !finishedSpy.wait( 200 ) );
     QCOMPARE( finishedSpy.count(), 1 );
+}
+
+
+void tst_outputparameter::copy_ofRunningSimulation_hasNoResults() {
+    // The simulation thread changes the results while the simulation runs, so
+    // they can't be copied (e.g. by the window to add an output parameter,
+    // which starts with a copy of the selected one)
+    QVERIFY( addInput( "X1", 0., 1. ) );
+    OutputParameter output {};
+    output.setFormula( "X1" );
+    output.compile();
+    QVERIFY( output.getValid() );
+    QSignalSpy finishedSpy { &output, &OutputParameter::monteCarloFinished };
+
+    // With results
+    output.startMonteCarlo();
+    QVERIFY( finishedSpy.wait( 30000 ) );
+    QVERIFY( output.getMonteCarloValid() );
+    QVERIFY( OutputParameter { output }.getMonteCarloValid() );
+
+    // The simulation runs again: locked until the event loop runs
+    output.startMonteCarlo();
+    QVERIFY( output.getLocked() );
+    const OutputParameter copy { output };
+    OutputParameter assigned {};
+    assigned = output;
+    const QList<const OutputParameter *> copies { &copy, &assigned };
+    for ( const OutputParameter *parameter : copies ) {
+        QCOMPARE( parameter->getFormula(), output.getFormula() );
+        QVERIFY( !parameter->getLocked() );
+        QVERIFY( !parameter->getMonteCarloValid() );
+        QCOMPARE( parameter->getMonteCarlo().getStatus(), QString() );
+    }
+
+    // The simulation itself isn't affected
+    QVERIFY( finishedSpy.wait( 30000 ) );
+    QVERIFY( output.getMonteCarloValid() );
 }
 
 

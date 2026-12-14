@@ -259,6 +259,50 @@ TestCase {
         }
     }
 
+    // A locked correlation can't be edited or deleted: correlationsTable.locked
+    // and openDelete(), !Properties.correlationLocked (Return and Delete on
+    // the locked correlation A1-A2 and on A2-A3, while Y1 = A1 + A2 runs).
+    // Adding a correlation remains possible.
+    function test_lockedCorrelation_data() {
+        return [
+            { tag: "editLocked", row: 0, key: Qt.Key_Return, window: "" },
+            { tag: "deleteLocked", row: 0, key: Qt.Key_Delete, window: "" },
+            { tag: "editNotLocked", row: 1, key: Qt.Key_Return,
+              window: "editCorrelation" },
+            { tag: "deleteNotLocked", row: 1, key: Qt.Key_Delete,
+              window: "deleteCorrelation" }
+        ]
+    }
+
+    function test_lockedCorrelation( data ) {
+        addCorrelation( "A1", "A2", 0.5 )
+        addCorrelation( "A2", "A3", 0.2 )
+        outputFixture.setName( "Y1" )
+        outputFixture.setFormula( "A1 + A2" )
+        outputFixture.setConfidence( 0.95 )
+        calculation.addOutputParameter( outputFixture )
+        tryVerify( () => calculation.outputValid )
+        appSettings.setMonteCarloDigits( appSettings.maxMonteCarloDigits )
+        appSettings.setMonteCarloMaxNumOfBatches(
+            appSettings.maxMonteCarloMaxNumOfBatches )
+        verify( calculation.runMonteCarlo() )
+
+        const w = createWindow()
+        helpers.openWindow( w )
+        const table = focusTableCell( w, data.row, 0 )
+        compare( table.locked, data.row === 0 )
+        verify( helpers.item( w, "addCorrelationButton" ).enabled )
+        keyClick( data.key )
+        if ( data.window !== "" ) {
+            const opened = helpers.item( w, data.window )
+            tryVerify( () => opened.visible )
+        }
+        else {
+            wait( 50 )
+            verify( !w.editOrDeleteOpen )
+        }
+    }
+
     // Escape (onEscapePressed of the container) and the Close button hide the
     // window (close())
     function test_escapeAndClose() {

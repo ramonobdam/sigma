@@ -102,6 +102,10 @@ Eigen::MatrixXd OutputParameter::getLatentCorrelation() const {
 
 
 MonteCarlo OutputParameter::getMonteCarlo() const {
+    if ( getLocked() ) {
+        // The simulation thread changes the results: they can't be copied
+        return MonteCarlo {};
+    }
     return mMonteCarlo;
 }
 

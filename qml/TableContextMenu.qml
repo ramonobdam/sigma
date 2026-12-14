@@ -6,13 +6,16 @@ import QtQuick
 import QtQuick.Controls
 import Sigma
 
-// Context menu component for the table delegate
+// Context menu component for the table delegate. The object of a row that is
+// locked by a running Monte Carlo simulation can't be edited or deleted.
 BaseContextMenu {
     id: control
 
     property string label: ""
     property string parameter: ""
     property string extra: ""
+    property bool extraEnabled: true
+    property bool locked: false
     property bool addNewOnly: false
     readonly property string space: parameter.length > 0 ? " " : ""
     readonly property bool labelAvailable: label.length > 0
@@ -21,7 +24,6 @@ BaseContextMenu {
         id: addNewItem
         objectName: "addNewItem"
         text: "Add new " + control.label + "..."
-        enabled: !Properties.outputLocked
         onTriggered: { control.openRequested( false ) }
         visible: control.labelAvailable
     }
@@ -35,7 +37,7 @@ BaseContextMenu {
         id: editItem
         objectName: "editItem"
         text: "Edit" + space + control.parameter + "..."
-        enabled: !Properties.outputLocked
+        enabled: !control.locked
         onTriggered: { control.openRequested( true ) }
         visible: !control.addNewOnly && control.labelAvailable
     }
@@ -44,7 +46,7 @@ BaseContextMenu {
         id: deleteItem
         objectName: "deleteItem"
         text: "Delete" + space + control.parameter + "..."
-        enabled: !Properties.outputLocked
+        enabled: !control.locked
         onTriggered: { control.deleteRequested() }
         visible: !control.addNewOnly && control.labelAvailable
     }
@@ -77,7 +79,7 @@ BaseContextMenu {
         id: extraItem
         objectName: "extraItem"
         text: control.extra
-        enabled: !Properties.outputLocked
+        enabled: control.extraEnabled
         onTriggered: { control.extraRequested() }
         visible: control.extra.length > 0
     }

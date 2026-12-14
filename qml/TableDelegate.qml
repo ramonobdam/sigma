@@ -20,9 +20,7 @@ Rectangle {
     readonly property TableView tv: TableView.view
     property var columnWidthProvider:
         function( column ) { return Properties.defaultTableWidth }
-    property bool hasFocus: current &&
-                            tv.activeFocus &&
-                            !Properties.outputLocked
+    property bool hasFocus: current && tv.activeFocus
 
     property bool enableContextMenu: true
     property bool enableHover: true
@@ -69,6 +67,8 @@ Rectangle {
             label: control.tv.label
             parameter: control.tv.parameter
             extra: control.tv.extra
+            extraEnabled: control.tv.extraEnabled
+            locked: control.locked
         }
     }
 }

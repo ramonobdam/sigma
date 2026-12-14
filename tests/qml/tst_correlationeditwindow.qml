@@ -90,7 +90,53 @@ TestCase {
         id: probe
     }
 
+    // Used to lock a correlation (by a running simulation)
+    OutputParameter {
+        id: outputFixture
+    }
+
+    // The settings of the Monte Carlo simulation, restored after each test
+    // (they're shared by all test files)
+    property var initialSettings: ({})
+
     // ---------------------------------------------------------------- helpers
+
+    function initTestCase() {
+        testCase.initialSettings = {
+            monteCarloDigits: appSettings.monteCarloDigits,
+            monteCarloMaxNumOfBatches: appSettings.monteCarloMaxNumOfBatches
+        }
+    }
+
+    function cleanup() {
+        // Also after a failed test
+        stopSimulation()
+        appSettings.setMonteCarloDigits(
+            testCase.initialSettings.monteCarloDigits )
+        appSettings.setMonteCarloMaxNumOfBatches(
+            testCase.initialSettings.monteCarloMaxNumOfBatches )
+    }
+
+    function startSimulation() {
+        // Locks the correlation A1-A2. Settings for a long simulation, stopped
+        // before it converges.
+        appSettings.setMonteCarloDigits( appSettings.maxMonteCarloDigits )
+        appSettings.setMonteCarloMaxNumOfBatches(
+            appSettings.maxMonteCarloMaxNumOfBatches )
+        outputFixture.setName( "Y1" )
+        outputFixture.setFormula( "A1 + A2" )
+        outputFixture.setConfidence( 0.95 )
+        calculation.addOutputParameter( outputFixture )
+        tryVerify( () => calculation.outputValid )
+        verify( calculation.runMonteCarlo() )
+    }
+
+    function stopSimulation() {
+        if ( Properties.monteCarloRunning ) {
+            calculation.stopAllMonteCarlo()
+            tryVerify( () => !Properties.monteCarloRunning, 30000 )
+        }
+    }
 
     function init() {
         calculation.newProject()
@@ -382,6 +428,102 @@ TestCase {
         compare( w.valid, data.message === "" )
         compare( w.allAcceptableInputs, data.message === "" )
         compareMessage( w, data.message, false )
+    }
+
+    // showValid(): correlation.getLocked(). A correlation of both input
+    // parameters of a running simulation can't be saved, until the simulation
+    // has finished (inputParametersChanged()). Another correlation can.
+    function test_affectsSimulation_data() {
+        return [
+            { tag: "add", edit: false },
+            { tag: "edit", edit: true }
+        ]
+    }
+
+    function test_affectsSimulation( data ) {
+        addCorrelation( "A1", "A3", 0.5 )
+        if ( data.edit ) {
+            select( 0, 0 )
+        }
+        else {
+            clearCurrentIndex()
+        }
+        startSimulation()
+        const w = createWindow()
+        helpers.openWindow( w, data.edit )
+        const paramBCombo = helpers.item( w, "paramBCombo" )
+        helpers.chooseItem( helpers.item( w, "paramACombo" ), "A2" )
+        helpers.chooseItem( paramBCombo, "A3" )
+        verify( w.allAcceptableInputs )
+        compareMessage( w, "", false )
+
+        helpers.chooseItem( paramBCombo, "A1" )
+        verify( !w.allAcceptableInputs )
+        compareMessage( w, Properties.errorCorrelationLocked, false )
+        mouseClick( helpers.item( w, "saveButton" ) )
+        verify( w.visible )
+        compare( correlationTable.rows, 1 )
+
+        // Accepted once the simulation has finished
+        stopSimulation()
+        tryVerify( () => w.allAcceptableInputs )
+        compareMessage( w, "", false )
+        mouseClick( helpers.item( w, "saveButton" ) )
+        tryVerify( () => !w.visible )
+        tryCompare( correlationTable, "rows", data.edit ? 1 : 2 )
+        const correlation = savedCorrelation( data.edit ? 0 : 1 )
+        compare( correlation.getInputParameterNameA(), "A2" )
+        compare( correlation.getInputParameterNameB(), "A1" )
+    }
+
+    // onVisibleChanged: setCorrelation() after getCorrelation(). Without a
+    // selected correlation, the working copy has no input parameters while
+    // the ComboBoxes show the first two. The message is shown every time the
+    // same window is opened, also when the coefficient doesn't change.
+    function test_affectsSimulation_openedAgain() {
+        clearCurrentIndex()
+        const w = createWindow()
+        helpers.openWindow( w, false )
+        verify( w.allAcceptableInputs )
+        helpers.closeWindow( w )
+
+        startSimulation()
+        for ( let i = 0; i < 2; ++i ) {
+            helpers.openWindow( w, false )
+            compare( w.paramA, "A1" )
+            compare( w.paramB, "A2" )
+            compareMessage( w, Properties.errorCorrelationLocked, false )
+            verify( !w.allAcceptableInputs )
+            helpers.closeWindow( w )
+        }
+    }
+
+    // open(): editMode && Properties.correlationLocked (masking MC/DC: both
+    // true, a new correlation, the selected correlation isn't locked). A
+    // locked correlation can't be edited, the window stays hidden.
+    function test_open_locked_data() {
+        return [
+            { tag: "editLocked", row: 0, edit: true, opened: false },
+            { tag: "addLocked", row: 0, edit: false, opened: true },
+            { tag: "editNotLocked", row: 1, edit: true, opened: true }
+        ]
+    }
+
+    function test_open_locked( data ) {
+        addCorrelation( "A1", "A2", 0.5 )
+        addCorrelation( "A2", "A3", 0.2 )
+        startSimulation()
+        select( data.row, 0 )
+        compare( Properties.correlationLocked, data.row === 0 )
+        const w = createWindow()
+        if ( data.opened ) {
+            helpers.openWindow( w, data.edit )
+            compare( w.edit, data.edit )
+        }
+        else {
+            w.open( data.edit )
+            verify( !w.visible )
+        }
     }
 
     // showValid(): paramA.length === 0 || paramB.length === 0 (masking MC/DC:

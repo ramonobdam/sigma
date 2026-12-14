@@ -67,6 +67,7 @@ private slots:
     void saveCSV_writesExpectedSections();
 
     void runMonteCarlo_updatesSelectedOutputAndIsUndoable();
+    void runMonteCarlo_notifiesTheResultsWhenFinished();
     void runMonteCarlo_invalidOutput_isRefused();
     void runMonteCarlo_alreadyRunning_isRefused();
     void runMonteCarlo_concurrent_haveTheirOwnTransactions();
@@ -191,10 +192,8 @@ namespace {
     }
 
 
-    // Selects an output parameter, also while a simulation runs: the selection
-    // is still locked then
+    // Selects an output parameter, also while a simulation runs
     bool selectOutput( const QString &name ) {
-        OutputParameter::setSelectionLocked( false );
         OutputParameter::selectRowByName( name );
         const OutputParameter *selected { OutputParameter::getSelected() };
         return selected && selected->getName() == name;
@@ -228,11 +227,9 @@ namespace {
 
 
     // Selects a row of the input parameters, correlations or output
-    // parameters, also while a simulation runs: the selection is still locked
-    // then
+    // parameters, also while a simulation runs
     template <typename T>
     bool selectRow( ModelControl<T> *control, int row ) {
-        control->setSelectionLocked( false );
         control->selectRow( row );
         return control->selectedRow() == row;
     }
@@ -1198,6 +1195,43 @@ void tst_uncertaintycalculation::runMonteCarlo_updatesSelectedOutputAndIsUndoabl
     QVERIFY( UndoStack::instance().canUndo() );
     calc.undo();
     QVERIFY( !selected->getMonteCarloValid() );
+}
+
+
+void tst_uncertaintycalculation::runMonteCarlo_notifiesTheResultsWhenFinished(
+) {
+    // The GUI reads the results when monteCarloResultsListChanged() is emitted.
+    // They're omitted while the output parameter is locked, so the signal must
+    // be emitted after the lock is released.
+    UncertaintyCalculation calc {};
+    addSimpleProject( calc );
+    const OutputParameter *selected { OutputParameter::getSelected() };
+    QVERIFY( selected && selected->getValid() );
+    const auto results = [ & ]() {
+        return calc.property( "monteCarloResultsList" ).toStringList();
+    };
+    QStringList shownResults {};
+    QObject context {};
+    connect(
+        &calc,
+        &UncertaintyCalculation::monteCarloResultsListChanged,
+        &context,
+        [ & ]() { shownResults = results(); }
+    );
+    QSignalSpy finishedSpy {
+        &calc,
+        &UncertaintyCalculation::monteCarloFinished
+    };
+
+    QVERIFY( calc.runMonteCarlo() );
+    QVERIFY( finishedSpy.wait( 30000 ) );
+    QVERIFY( selected->getMonteCarloValid() );
+    QCOMPARE( shownResults, results() );
+    QCOMPARE( shownResults.size(), 8 );
+    for ( int i { 3 }; i < shownResults.size(); ++i ) {
+        // Numerical tolerance up to and including level of confidence
+        QVERIFY( !shownResults.at( i ).isEmpty() );
+    }
 }
 
 

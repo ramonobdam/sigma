@@ -14,9 +14,9 @@ import Sigma
 // the comment of a test names the decision and the conditions it covers. The
 // decisions of BaseWindow are covered by tst_basewindow.qml.
 //
-// Not covered: restoreState() with outputLocked true (only while a Monte
-// Carlo simulation runs). restoreState() with row === undoCursor (called by
-// syncSelection()) has no observable effect of its own:
+// Not covered: restoreState() with monteCarloRunning true (the window can't
+// be opened while a simulation runs). restoreState() with row === undoCursor
+// (called by syncSelection()) has no observable effect of its own:
 // UndoStack::restoreState() ignores the cursor position as well.
 TestCase {
     id: testCase

@@ -21,7 +21,7 @@ BaseWindow {
 
     function restoreState( row ) {
         // Restore the state of the UndoStack at the row
-        if ( row !== undoCursor && !Properties.outputLocked ) {
+        if ( row !== undoCursor && !Properties.monteCarloRunning ) {
             calculation.restoreState( row )
         }
     }

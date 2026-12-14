@@ -82,7 +82,53 @@ TestCase {
         id: probe
     }
 
+    // Used to lock an input parameter (by a running simulation)
+    OutputParameter {
+        id: outputFixture
+    }
+
+    // The settings of the Monte Carlo simulation, restored after each test
+    // (they're shared by all test files)
+    property var initialSettings: ({})
+
     // ---------------------------------------------------------------- helpers
+
+    function initTestCase() {
+        testCase.initialSettings = {
+            monteCarloDigits: appSettings.monteCarloDigits,
+            monteCarloMaxNumOfBatches: appSettings.monteCarloMaxNumOfBatches
+        }
+    }
+
+    function cleanup() {
+        // Also after a failed test
+        stopSimulation()
+        appSettings.setMonteCarloDigits(
+            testCase.initialSettings.monteCarloDigits )
+        appSettings.setMonteCarloMaxNumOfBatches(
+            testCase.initialSettings.monteCarloMaxNumOfBatches )
+    }
+
+    function startSimulation() {
+        // Locks the input parameter A1. Settings for a long simulation, stopped
+        // before it converges.
+        appSettings.setMonteCarloDigits( appSettings.maxMonteCarloDigits )
+        appSettings.setMonteCarloMaxNumOfBatches(
+            appSettings.maxMonteCarloMaxNumOfBatches )
+        outputFixture.setName( "Y1" )
+        outputFixture.setFormula( "A1 * 2" )
+        outputFixture.setConfidence( 0.95 )
+        calculation.addOutputParameter( outputFixture )
+        tryVerify( () => calculation.outputValid )
+        verify( calculation.runMonteCarlo() )
+    }
+
+    function stopSimulation() {
+        if ( Properties.monteCarloRunning ) {
+            calculation.stopAllMonteCarlo()
+            tryVerify( () => !Properties.monteCarloRunning, 30000 )
+        }
+    }
 
     function init() {
         calculation.newProject()
@@ -176,6 +222,40 @@ TestCase {
                  helpers.item( w, "unitCombo" ).find( "m" ) )
         compare( helpers.item( w, "distributionCombo" ).displayText,
                  "triangular" )
+    }
+
+    // open(): editMode && Properties.inputLocked (masking MC/DC: both true, a
+    // new parameter, the selected parameter isn't locked). A locked parameter
+    // can't be edited, the window stays hidden.
+    function test_open_locked_data() {
+        return [
+            { tag: "editLocked", row: 0, edit: true, opened: false },
+            { tag: "addLocked", row: 0, edit: false, opened: true },
+            { tag: "editNotLocked", row: 1, edit: true, opened: true }
+        ]
+    }
+
+    function test_open_locked( data ) {
+        addParameter( "A1" )
+        addParameter( "A2" )
+        startSimulation()
+        select( data.row, 0 )
+        compare( Properties.inputLocked, data.row === 0 )
+        const w = createWindow()
+        if ( data.opened ) {
+            helpers.openWindow( w, data.edit )
+            compare( w.edit, data.edit )
+            if ( !data.edit ) {
+                // A new parameter can be saved
+                mouseClick( helpers.item( w, "saveButton" ) )
+                tryVerify( () => !w.visible )
+                tryCompare( inputTable, "rows", 3 )
+            }
+        }
+        else {
+            w.open( data.edit )
+            verify( !w.visible )
+        }
     }
 
     // open( false ): a new name, the other fields are set to the selected

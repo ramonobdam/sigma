@@ -10,7 +10,7 @@ import Sigma
 // The tests aim for masking MC/DC coverage of its decisions: the comment of a
 // test names the decision and the conditions it covers.
 //
-// Not covered: outputLocked true (only while a Monte Carlo simulation runs).
+// Not covered: monteCarloRunning true (covered by tst_main.qml).
 // Properties.undoRedoLocked is set by the main window, which isn't tested.
 TestCase {
     id: testCase
@@ -49,9 +49,9 @@ TestCase {
 
     // ------------------------------------------------------------- undo/redo
 
-    // canUndo: calculation.canUndo && !outputLocked && !undoRedoLocked
-    // (masking MC/DC: all true, calculation.canUndo false, undoRedoLocked
-    // true)
+    // canUndo: calculation.canUndo && !monteCarloRunning &&
+    // !undoRedoLocked (masking MC/DC: all true, calculation.canUndo false,
+    // undoRedoLocked true)
     function test_canUndo_data() {
         return [
             { tag: "available", change: true, undoRedoLocked: false,
@@ -71,9 +71,9 @@ TestCase {
         compare( Properties.canUndo, data.canUndo )
     }
 
-    // canRedo: calculation.canRedo && !outputLocked && !undoRedoLocked
-    // (masking MC/DC: all true, calculation.canRedo false, undoRedoLocked
-    // true)
+    // canRedo: calculation.canRedo && !monteCarloRunning &&
+    // !undoRedoLocked (masking MC/DC: all true, calculation.canRedo false,
+    // undoRedoLocked true)
     function test_canRedo_data() {
         return [
             { tag: "available", undone: true, undoRedoLocked: false,

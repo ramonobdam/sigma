@@ -1105,10 +1105,6 @@ void UncertaintyCalculation::onLockedChanged() {
     const bool running { !lockedOutputIds.isEmpty() };
     mLockedOutputIds = lockedOutputIds;
 
-    InputParameter::setSelectionLocked( running );
-    OutputParameter::setSelectionLocked( running );
-    Correlation::setSelectionLocked( running );
-
     InputParameter::notifyLockedChanged();
     Correlation::notifyLockedChanged();
     OutputParameter::notifyLockedChanged();
@@ -1478,6 +1474,15 @@ void UncertaintyCalculation::connectToOutputParameter(
         connect(
             parameter,
             &OutputParameter::monteCarloStatusChanged,
+            this,
+            &UncertaintyCalculation::monteCarloResultsListChanged,
+            Qt::UniqueConnection
+        );
+        // The results are omitted until the lock is released, which is after
+        // the last change of the status
+        connect(
+            parameter,
+            &OutputParameter::monteCarloFinished,
             this,
             &UncertaintyCalculation::monteCarloResultsListChanged,
             Qt::UniqueConnection

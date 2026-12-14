@@ -20,7 +20,12 @@ ApplicationWindow {
     // A window or (file) dialog that locks undo/redo is open: any other
     // window or dialog, except the undo history window and the correlations
     // window itself (its windows to edit or delete a correlation do lock)
-    readonly property bool undoRedoLockingOpen:
+    readonly property bool undoRedoLockingOpen: lockingWindowOpen ||
+                                                samplesDialog.windowOpen
+
+    // The same without samplesDialog, which postpones its results while one
+    // of these is open
+    readonly property bool lockingWindowOpen:
         inputParamWindow.visible ||
         outputParamWindow.visible ||
         correlationsWindow.editOrDeleteOpen ||
@@ -32,8 +37,7 @@ ApplicationWindow {
         clearDialog.visible ||
         discardUnsavedChanges.visible ||
         projectFailed.visible ||
-        csvDialog.windowOpen ||
-        samplesDialog.windowOpen
+        csvDialog.windowOpen
 
     // Any other window or (file) dialog is open
     readonly property bool otherWindowOpen: undoRedoLockingOpen ||
@@ -182,11 +186,17 @@ ApplicationWindow {
     }
 
     function deleteInputParam() {
-        deleteInputParamDialog.show()
+        // A locked parameter can't be deleted
+        if ( !Properties.inputLocked ) {
+            deleteInputParamDialog.show()
+        }
     }
 
     function deleteOutputParam() {
-        deleteOutputParamDialog.show()
+        // A locked parameter can't be deleted
+        if ( !Properties.outputLocked ) {
+            deleteOutputParamDialog.show()
+        }
     }
 
     function openCorrelations() {
@@ -246,9 +256,9 @@ ApplicationWindow {
     onClosing: ( close ) => {
         // Before closing the main window:
 
-        // Stop Monte Carlo simulation in case it is running
-        if ( Properties.outputLocked ) {
-            calculation.stopMonteCarlo()
+        // Stop all running Monte Carlo simulations
+        if ( Properties.monteCarloRunning ) {
+            calculation.stopAllMonteCarlo()
         }
 
         // Open 'discard unsaved changes?' dialog if needed
@@ -277,7 +287,7 @@ ApplicationWindow {
 
         dialog: projectFileChanged
         windowActive: window.active
-        outputLocked: Properties.outputLocked
+        monteCarloRunning: Properties.monteCarloRunning
         otherWindowOpen: window.otherWindowOpen
         outOfSync: calculation.projectFileOutOfSync
         projectFilePath: Properties.projectFilePath
@@ -431,7 +441,7 @@ ApplicationWindow {
                     objectName: "newMenuItem"
                     text: "New..."
                     shortcut: StandardKey.New
-                    enabled: MenuState.canOpen( Properties.outputLocked,
+                    enabled: MenuState.canOpen( Properties.monteCarloRunning,
                                                 Properties.windowOpen )
                     onTriggered: { newProject() }
                 }
@@ -440,7 +450,7 @@ ApplicationWindow {
                     objectName: "openMenuItem"
                     text: "Open..."
                     shortcut: StandardKey.Open
-                    enabled: MenuState.canOpen( Properties.outputLocked,
+                    enabled: MenuState.canOpen( Properties.monteCarloRunning,
                                                 Properties.windowOpen )
                     onTriggered: { openProject() }
                 }
@@ -452,7 +462,7 @@ ApplicationWindow {
                     text: "Save"
                     shortcut: StandardKey.Save
                     enabled: MenuState.canSave(
-                                 Properties.outputLocked,
+                                 Properties.monteCarloRunning,
                                  Properties.unsavedChanges,
                                  Properties.windowOpen
                              )
@@ -466,7 +476,7 @@ ApplicationWindow {
                     objectName: "saveAsMenuItem"
                     text: "Save As..."
                     shortcut: StandardKey.SaveAs
-                    enabled: MenuState.canOpen( Properties.outputLocked,
+                    enabled: MenuState.canOpen( Properties.monteCarloRunning,
                                                 Properties.windowOpen )
                     onTriggered: { saveProjectAs() }
                 }
@@ -504,7 +514,7 @@ ApplicationWindow {
                     text: "Clear..."
                     shortcut: "Ctrl+Delete"
                     onTriggered: { clearProject() }
-                    enabled: MenuState.canOpen( Properties.outputLocked,
+                    enabled: MenuState.canOpen( Properties.monteCarloRunning,
                                                 Properties.windowOpen )
                 }
 
@@ -515,7 +525,7 @@ ApplicationWindow {
                     text: "Export results to CSV file..."
                     shortcut: "Ctrl+E"
                     onTriggered: { openCSV() }
-                    enabled: MenuState.canOpen( Properties.outputLocked,
+                    enabled: MenuState.canOpen( Properties.monteCarloRunning,
                                                 Properties.windowOpen )
                 }
             }
@@ -546,7 +556,7 @@ ApplicationWindow {
                     objectName: "undoHistoryMenuItem"
                     text: "Undo history..."
                     shortcut: "Ctrl+Shift+H"
-                    enabled: MenuState.canOpen( Properties.outputLocked,
+                    enabled: MenuState.canOpen( Properties.monteCarloRunning,
                                                 Properties.windowOpen )
                     onTriggered: { openUndoHistory() }
                 }
@@ -558,7 +568,7 @@ ApplicationWindow {
                     text: "Clear project..."
                     shortcut: "Ctrl+Delete"
                     onTriggered: { clearProject() }
-                    enabled: MenuState.canOpen( Properties.outputLocked,
+                    enabled: MenuState.canOpen( Properties.monteCarloRunning,
                                                 Properties.windowOpen )
                 }
             }
@@ -571,8 +581,7 @@ ApplicationWindow {
                     objectName: "addInputMenuItem"
                     text: "Add new..."
                     shortcut: "Ctrl+Shift+I"
-                    enabled: MenuState.canOpen( Properties.outputLocked,
-                                                Properties.windowOpen )
+                    enabled: !Properties.windowOpen
                     onTriggered: { openInputParam( false ) }
                 }
 
@@ -588,7 +597,7 @@ ApplicationWindow {
                           )
                           + "..."
                     enabled: MenuState.canEditParameter(
-                                 Properties.outputLocked,
+                                 Properties.inputLocked,
                                  Properties.inputParamAvailable,
                                  Properties.windowOpen
                              )
@@ -605,7 +614,7 @@ ApplicationWindow {
                           ) +
                           "..."
                     enabled: MenuState.canEditParameter(
-                                 Properties.outputLocked,
+                                 Properties.inputLocked,
                                  Properties.inputParamAvailable,
                                  Properties.windowOpen
                              )
@@ -618,8 +627,7 @@ ApplicationWindow {
                     objectName: "correlationsMenuItem"
                     text: "Correlations..."
                     shortcut: "Ctrl+Shift+C"
-                    enabled: MenuState.canOpen( Properties.outputLocked,
-                                                Properties.windowOpen )
+                    enabled: !Properties.windowOpen
                     onTriggered: { openCorrelations() }
                 }
             }
@@ -632,8 +640,7 @@ ApplicationWindow {
                     objectName: "addOutputMenuItem"
                     text: "Add new..."
                     shortcut: "Ctrl+Shift+O"
-                    enabled: MenuState.canOpen( Properties.outputLocked,
-                                                Properties.windowOpen )
+                    enabled: !Properties.windowOpen
                     onTriggered: { openOutputParam( false ) }
                 }
 
@@ -823,9 +830,6 @@ ApplicationWindow {
                                 text: Properties.buttonTextNew
                                 backgroundColor: Properties.colorRaised
                                 toolTipText: Properties.tipNewInputParameter
-                                toolTipTextDisabled:
-                                    Properties.tipMonteCarloRunning
-                                enabled: !Properties.outputLocked
                                 anchors {
                                     right: correlationsButton.left
                                     rightMargin: Properties.spacingButtons
@@ -845,14 +849,9 @@ ApplicationWindow {
                                 text: "Correlations"
                                 backgroundColor: Properties.colorRaised
                                 toolTipText: Properties.tipShowCorrelations
-                                toolTipTextDisabled:
-                                    Properties.outputLocked ?
-                                        Properties.tipMonteCarloRunning :
-                                        Properties.tipAdd2InputParamFirst
                                 anchors {
                                     right: parent.right
                                 }
-                                enabled: !Properties.outputLocked
                                 onClicked: { openCorrelations() }
                                 KeyNavigation.backtab: addInputParamButton
                                 KeyNavigation.tab: addOutputParamButton
@@ -888,6 +887,7 @@ ApplicationWindow {
                             }
                             label: "input parameter"
                             parameter: Properties.inputName
+                            locked: Properties.inputLocked
                             extra: "Correlations..."
                             onDeleteRequested: { deleteInputParam() }
                             onOpenRequested: ( edit ) => openInputParam( edit )
@@ -936,9 +936,6 @@ ApplicationWindow {
                                 text: Properties.buttonTextNew
                                 backgroundColor: Properties.colorRaised
                                 toolTipText: Properties.tipNewOutputParameter
-                                toolTipTextDisabled:
-                                    Properties.tipMonteCarloRunning
-                                enabled: !Properties.outputLocked
                                 anchors {
                                     right: parent.right
                                 }
@@ -980,6 +977,7 @@ ApplicationWindow {
                             }
                             label: "output parameter"
                             parameter: Properties.outputName
+                            locked: Properties.outputLocked
                             onDeleteRequested: { deleteOutputParam() }
                             onOpenRequested: ( edit ) => openOutputParam( edit )
                             upKeyFocusTarget: addOutputParamButton
@@ -1006,6 +1004,7 @@ ApplicationWindow {
                     title: Properties.titleCombinedUncertainty
                     ContextMenu.menu: TableContextMenu {
                         extra: "Export results to CSV file..."
+                        extraEnabled: !Properties.monteCarloRunning
                         onExtraRequested: { openCSV() }
                     }
 
@@ -1032,6 +1031,7 @@ ApplicationWindow {
                             columnWidthProvider: window.getResultsColumnWidth
                         }
                         extra: "Export results to CSV file..."
+                        extraEnabled: !Properties.monteCarloRunning
                         onExtraRequested: { openCSV() }
                         Component.onDestruction:
                             storeResultsColumnWidths( tableView )
@@ -1074,6 +1074,7 @@ ApplicationWindow {
 
                         }
                         extra: "Export results to CSV file..."
+                        extraEnabled: !Properties.monteCarloRunning
                         onExtraRequested: { openCSV() }
                         Component.onDestruction:
                             storeBudgetColumnWidths( tableView )
@@ -1458,6 +1459,12 @@ ApplicationWindow {
     SamplesDialog {
         id: samplesDialog
         objectName: "samplesDialog"
+
+        parentWindow: window
+        otherWindowOpen: window.lockingWindowOpen ||
+                         correlationsWindow.windowOpen ||
+                         undoHistoryWindow.visible ||
+                         projectFileChanged.visible
     }
 
     ProjectFileChanged {
