@@ -38,6 +38,7 @@ Arbitrary measurement functions can be evaluated, and both independent and corre
   - [Example](#example)
   - [Notes](#notes-1)
 - [Automated tests](#automated-tests)
+  - [C++ tests](#c-tests)
   - [Qt Quick tests](#qt-quick-tests)
   - [Build integration](#build-integration)
 
@@ -447,6 +448,9 @@ When saving a project or using `--to-json`, *Sigma* adds a `monteCarlo` object w
 
 ## Automated tests
 *Sigma* contains a Qt Test based test suite containing unit and regression tests, and Qt Quick tests of the QML components.
+
+### C++ tests
+Each file is a separate test program that is registered with CTest.
 
 | File | Focus |
 |---|---|
