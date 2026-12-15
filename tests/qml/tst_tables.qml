@@ -106,7 +106,6 @@ TestCase {
                     }
                 }
                 label: "input parameter"
-                parameter: "P"
                 locked: Properties.inputLocked
                 extra: "Correlations..."
                 upKeyFocusTarget: upTarget
@@ -631,7 +630,7 @@ TestCase {
         tryCompare( inputTable.tableView, "currentRow", 1 )
         compare( menuItem( "copyItem" ).text, "Copy value 'X2'" )
         compare( menuItem( "addNewItem" ).text, "Add new input parameter..." )
-        compare( menuItem( "editItem" ).text, "Edit P..." )
+        compare( menuItem( "editItem" ).text, "Edit..." )
         compare( menuItem( "extraItem" ).text, "Correlations..." )
         clickMenuItem( data.item )
         compare( tableSpy.count, 1 )

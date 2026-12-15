@@ -972,10 +972,27 @@ TestCase {
     // The main menu and the context menu of the Monte Carlo card have the same
     // items to start and stop simulations, in the same order. The context menu
     // also contains an item without an objectName: the hidden TextEdit of
-    // BaseContextMenu.
-    function test_monteCarloMenuTexts() {
-        const texts = [ "Start", "Start and export samples...", "Start all",
-                        "Stop", "Stop all" ]
+    // BaseContextMenu. Start, Start and export and Stop contain the name of the
+    // selected output parameter (menuTextOutputName: outputParamAvailable ?
+    // name : "").
+    function test_monteCarloMenuTexts_data() {
+        return [
+            { tag: "noParameter", outputs: 0, row: 0, name: "" },
+            { tag: "first", outputs: 2, row: 0, name: "Y1" },
+            { tag: "second", outputs: 2, row: 1, name: "Y2" }
+        ]
+    }
+
+    function test_monteCarloMenuTexts( data ) {
+        if ( data.outputs > 0 ) {
+            addTwoOutputs()
+            focusTable( item( "outputTable" ), data.row )
+        }
+        compare( Properties.outputName, data.name )
+        const name = data.name === "" ? "" : " " + data.name
+        const texts = [ "Start" + name,
+                        "Start" + name + " and export samples...", "Start all",
+                        "Stop" + name, "Stop all" ]
         const firstTexts = ( menu ) => {
             const result = []
             for ( let i = 0; i < menu.count; ++i ) {
@@ -1490,9 +1507,9 @@ TestCase {
         rightClick( cell( table, 1, 0 ) )
         tryCompare( table.tableView, "currentRow", 1 )
         compare( contextMenuItem( testCase.main, "editItem" ).text,
-                 "Edit X2..." )
+                 "Edit..." )
         compare( contextMenuItem( testCase.main, "deleteItem" ).text,
-                 "Delete X2..." )
+                 "Delete..." )
         compare( contextMenuItem( testCase.main, "extraItem" ).text,
                  "Correlations..." )
         clickContextMenuItem( testCase.main, data.item )
@@ -1535,9 +1552,9 @@ TestCase {
         focusTable( table, 0 )
         rightClick( cell( table, 0, 0 ) )
         compare( contextMenuItem( testCase.main, "editItem" ).text,
-                 "Edit Y1..." )
+                 "Edit..." )
         compare( contextMenuItem( testCase.main, "deleteItem" ).text,
-                 "Delete Y1..." )
+                 "Delete..." )
         clickContextMenuItem( testCase.main, data.item )
         const w = waitShown( data.window )
         if ( data.edit !== undefined ) {

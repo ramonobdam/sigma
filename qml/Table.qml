@@ -29,7 +29,6 @@ FocusScope {
     property alias leftKeyFocusTarget: tableView.leftKeyFocusTarget
     property alias rightKeyFocusTarget: tableView.rightKeyFocusTarget
     property alias label: tableView.label
-    property alias parameter: tableView.parameter
     property alias extra: tableView.extra
     property alias extraEnabled: tableView.extraEnabled
     property alias monteCarloItems: tableView.monteCarloItems

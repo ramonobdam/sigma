@@ -12,6 +12,8 @@ BaseContextMenu {
 
     property Item table
 
+    width: Properties.contextMenuWidthMonteCarlo
+
     Connections {
         // Connections between ContextMenu signals and TableView signals
         target: control
@@ -25,7 +27,7 @@ BaseContextMenu {
 
     ContextMenuItem {
         objectName: "startItem"
-        text: "Start"
+        text: Properties.menuTextStart
         enabled: MenuState.canStartMonteCarlo(
             calculation.outputValid,
             Properties.outputLocked,
@@ -36,7 +38,7 @@ BaseContextMenu {
 
     ContextMenuItem {
         objectName: "startExportItem"
-        text: "Start and export samples..."
+        text: Properties.menuTextStartExport
         enabled: MenuState.canStartMonteCarlo(
             calculation.outputValid,
             Properties.outputLocked,
@@ -57,7 +59,7 @@ BaseContextMenu {
 
     ContextMenuItem {
         objectName: "stopItem"
-        text: "Stop"
+        text: Properties.menuTextStop
         enabled: MenuState.canStopMonteCarlo(
             calculation.outputValid,
             Properties.outputLocked,

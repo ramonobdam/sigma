@@ -12,7 +12,6 @@ BaseContextMenu {
     id: control
 
     property string label: ""
-    property string parameter: ""
     property string extra: ""
     property bool extraEnabled: true
     property bool locked: false
@@ -20,7 +19,6 @@ BaseContextMenu {
     // Show the items to start and stop the Monte Carlo simulation of the
     // selected output parameter (for a table with output parameters)
     property bool monteCarloItems: false
-    readonly property string space: parameter.length > 0 ? " " : ""
     readonly property bool labelAvailable: label.length > 0
 
     ContextMenuItem {
@@ -39,7 +37,7 @@ BaseContextMenu {
     ContextMenuItem {
         id: editItem
         objectName: "editItem"
-        text: "Edit" + space + control.parameter + "..."
+        text: "Edit..."
         enabled: !control.locked
         onTriggered: { control.openRequested( true ) }
         visible: !control.addNewOnly && control.labelAvailable
@@ -48,7 +46,7 @@ BaseContextMenu {
     ContextMenuItem {
         id: deleteItem
         objectName: "deleteItem"
-        text: "Delete" + space + control.parameter + "..."
+        text: "Delete..."
         enabled: !control.locked
         onTriggered: { control.deleteRequested() }
         visible: !control.addNewOnly && control.labelAvailable

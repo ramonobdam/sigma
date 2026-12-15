@@ -31,7 +31,6 @@ Rectangle {
     property bool hoveredRow: tv.hoveredRow === row
     property string backgroundColor: Properties.colorRaised
     property string label: ""
-    property string parameter: ""
     property alias hovered: hoverHandler.hovered
 
     implicitWidth: columnWidthProvider( column )
@@ -65,7 +64,6 @@ Rectangle {
         TableContextMenu {
             tableView: control.tv
             label: control.tv.label
-            parameter: control.tv.parameter
             extra: control.tv.extra
             extraEnabled: control.tv.extraEnabled
             monteCarloItems: control.tv.monteCarloItems

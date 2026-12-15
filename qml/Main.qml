@@ -683,11 +683,11 @@ ApplicationWindow {
 
             SigmaMenu {
                 title: "Monte Carlo simulation"
-                implicitWidth: 300
+                implicitWidth: 345
 
                 SigmaMenuBarMenuItem {
                     objectName: "startMenuItem"
-                    text: "Start"
+                    text: Properties.menuTextStart
                     shortcut: "Ctrl+R"
                     enabled: MenuState.canStartMonteCarlo(
                         calculation.outputValid,
@@ -699,7 +699,7 @@ ApplicationWindow {
 
                 SigmaMenuBarMenuItem {
                     objectName: "startExportMenuItem"
-                    text: "Start and export samples..."
+                    text: Properties.menuTextStartExport
                     enabled: MenuState.canStartMonteCarlo(
                         calculation.outputValid,
                         Properties.outputLocked,
@@ -721,7 +721,7 @@ ApplicationWindow {
 
                 SigmaMenuBarMenuItem {
                     objectName: "stopMenuItem"
-                    text: "Stop"
+                    text: Properties.menuTextStop
                     shortcut: "Ctrl+T"
                     enabled: MenuState.canStopMonteCarlo(
                         calculation.outputValid,
@@ -908,7 +908,6 @@ ApplicationWindow {
                                 }
                             }
                             label: "input parameter"
-                            parameter: Properties.inputName
                             locked: Properties.inputLocked
                             extra: "Correlations..."
                             onDeleteRequested: { deleteInputParam() }
@@ -1001,7 +1000,6 @@ ApplicationWindow {
                                 }
                             }
                             label: "output parameter"
-                            parameter: Properties.outputName
                             locked: Properties.outputLocked
                             monteCarloItems: true
                             onDeleteRequested: { deleteOutputParam() }

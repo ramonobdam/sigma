@@ -13,7 +13,6 @@ TableView {
 
     property int hoveredRow: -1
     property string label: ""
-    property string parameter: ""
     property string extra: ""
     property bool extraEnabled: true
     // The context menu can start and stop the Monte Carlo simulation

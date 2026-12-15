@@ -177,6 +177,9 @@ QtObject {
     property int radioButtonCheckWidth: 10
     property int fieldWidth: 150
     property int contextMenuWidth: 215
+    // The context menu of the Monte Carlo card, with the name of the output
+    // parameter
+    property int contextMenuWidthMonteCarlo: 245
     property int contextMenuWidthTextField: 120
     property int minimumTitleBarHeight: 28
     property int defaultTableWidth: 100
@@ -256,6 +259,14 @@ QtObject {
     property string buttonTextDelete: "Delete"
     property string buttonTextStart: "Start"
     property string buttonTextStop: "Stop"
+    // The menu items for the Monte Carlo simulation of the selected output
+    // parameter, with its name when there is one
+    readonly property string menuTextOutputName:
+        outputParamAvailable ? ( " " + outputName ) : ""
+    readonly property string menuTextStart: "Start" + menuTextOutputName
+    readonly property string menuTextStartExport:
+        "Start" + menuTextOutputName + " and export samples..."
+    readonly property string menuTextStop: "Stop" + menuTextOutputName
     property string buttonTextCancel: "Cancel"
     property string buttonTextClose: "Close"
     property string buttonTextOK: "OK"

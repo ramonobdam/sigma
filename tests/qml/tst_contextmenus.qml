@@ -267,7 +267,6 @@ TestCase {
         }
         const menu = tableMenu( { parent: w.contentItem,
                                   label: "input parameter",
-                                  parameter: "X1",
                                   value: "1.5",
                                   extra: "Correlations..." } )
         openMenu( menu )
@@ -375,25 +374,21 @@ TestCase {
 
     // ------------------------------------------------ TableContextMenu: texts
 
-    // space: parameter.length > 0 ? " " : "" (with and without a parameter)
-    function test_texts_data() {
-        return [
-            { tag: "parameter", parameter: "X1", edit: "Edit X1...",
-              delete: "Delete X1..." },
-            { tag: "noParameter", parameter: "", edit: "Edit...",
-              delete: "Delete..." }
-        ]
-    }
-
-    function test_texts( data ) {
+    // Without the name of the parameter: the menu belongs to the clicked row
+    function test_texts() {
         const menu = tableMenu( { label: "input parameter",
-                                  parameter: data.parameter,
                                   value: "1.5",
                                   extra: "Correlations..." } )
         compare( menuItem( menu, "addNewItem" ).text,
                  "Add new input parameter..." )
-        compare( menuItem( menu, "editItem" ).text, data.edit )
-        compare( menuItem( menu, "deleteItem" ).text, data.delete )
+        compare( menuItem( menu, "editItem" ).text, "Edit..." )
+        compare( menuItem( menu, "deleteItem" ).text, "Delete..." )
+        compare( menuItem( menu, "startItem" ).text,
+                 "Start Monte Carlo simulation" )
+        compare( menuItem( menu, "startExportItem" ).text,
+                 "Start and export samples..." )
+        compare( menuItem( menu, "stopItem" ).text,
+                 "Stop Monte Carlo simulation" )
         compare( menuItem( menu, "copyItem" ).text, "Copy value '1.5'" )
         compare( menuItem( menu, "extraItem" ).text, "Correlations..." )
     }
@@ -424,7 +419,6 @@ TestCase {
     function test_signals( data ) {
         failOnWarning( /TypeError|ReferenceError/ )
         const menu = tableMenu( { label: "input parameter",
-                                  parameter: "X1",
                                   extra: "Correlations..." } )
         if ( data.withTable ) {
             menu.tableView = tableView
@@ -476,7 +470,6 @@ TestCase {
 
     function test_monteCarloItemsVisible( data ) {
         const menu = tableMenu( Object.assign( { label: "output parameter",
-                                                 parameter: "Y1",
                                                  value: "1.5" },
                                                data.properties ) )
         openMenu( menu )
@@ -484,12 +477,6 @@ TestCase {
                             "stopItem" ] ) {
             compare( menuItem( menu, name ).visible, data.visible, name )
         }
-        compare( menuItem( menu, "startItem" ).text,
-                 "Start Monte Carlo simulation" )
-        compare( menuItem( menu, "startExportItem" ).text,
-                 "Start and export samples..." )
-        compare( menuItem( menu, "stopItem" ).text,
-                 "Stop Monte Carlo simulation" )
     }
 
     // The enabled bindings of the items (see test_monteCarloEnabled)
@@ -633,7 +620,6 @@ TestCase {
     function test_locked( data ) {
         startSimulation()
         const menu = tableMenu( { label: "input parameter",
-                                  parameter: "X1",
                                   value: "1.5",
                                   extra: "Correlations...",
                                   extraEnabled: data.extraEnabled,
