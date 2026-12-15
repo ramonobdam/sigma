@@ -903,7 +903,7 @@ ApplicationWindow {
                                 TableView.editDelegate: Component {
                                     Item {
                                         Component.onCompleted:
-                                            inputParamWindow.open( true )
+                                            inputTable.tableView.requestEdit()
                                     }
                                 }
                             }
@@ -993,7 +993,7 @@ ApplicationWindow {
                                 TableView.editDelegate: Component {
                                     Item {
                                         Component.onCompleted:
-                                            openOutputParam( true )
+                                            outputTable.tableView.requestEdit()
                                     }
                                 }
                             }

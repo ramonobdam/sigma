@@ -184,7 +184,8 @@ BaseWindow {
                 columnWidthProvider: control.getCorrelationColumnWidth
                 TableView.editDelegate: Component {
                     Item {
-                        Component.onCompleted: { openCorrelation( true ) }
+                        Component.onCompleted:
+                            correlationsTable.tableView.requestEdit()
                     }
                 }
             }

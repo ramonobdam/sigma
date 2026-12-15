@@ -61,6 +61,19 @@ TableView {
         }
     }
 
+    function requestEdit() {
+        // Called by the edit delegate, which only serves to open the window to
+        // edit the object of the row. The editor is closed first, otherwise
+        // the table ignores the navigation keys. TableView does that itself
+        // when the editor loses the focus, but not on Windows: there the new
+        // window already has the focus before the editor gets it. Later,
+        // because the editor can't be closed while it's created.
+        Qt.callLater( () => {
+                         control.closeEditor()
+                         control.openRequested( true )
+                     } )
+    }
+
     // Overrule the arrow and (back)tab key presses for suitable current cell
     // positions. When the active focus is on a cell in the top row, left column
     // or right column, move the active focus to specified surrounding elements.

@@ -1056,6 +1056,49 @@ TestCase {
         }
     }
 
+    // Regression test: the arrow keys work again after editing a parameter,
+    // opened with Return or a double-click, saved (Return) or cancelled
+    // (Escape). On Windows, the table ignored them because its editor wasn't
+    // closed.
+    function test_navigationAfterEdit_data() {
+        const rows = []
+        for ( let table of [ "input", "output" ] ) {
+            for ( let doubleClick of [ false, true ] ) {
+                for ( let save of [ false, true ] ) {
+                    rows.push( {
+                        tag: table + ( doubleClick ? "_doubleClick" :
+                                                     "_return" ) +
+                             ( save ? "_save" : "_cancel" ),
+                        table: table,
+                        doubleClick: doubleClick,
+                        save: save
+                    } )
+                }
+            }
+        }
+        return rows
+    }
+
+    function test_navigationAfterEdit( data ) {
+        addTwoOutputs()
+        const table = item( data.table + "Table" )
+        focusTable( table, 0 )
+        if ( data.doubleClick ) {
+            testInput.doubleClick( cell( table, 0, 0 ) )
+        }
+        else {
+            keyClick( Qt.Key_Return )
+        }
+        const w = waitShown( data.table + "ParamWindow" )
+        tryVerify( () => w.active )
+        keyClick( data.save ? Qt.Key_Return : Qt.Key_Escape )
+        tryVerify( () => !w.visible && testCase.main.active )
+        tryVerify( () => table.tableView.activeFocus )
+        compare( table.tableView.currentRow, 0 )
+        keyClick( Qt.Key_Down )
+        compare( table.tableView.currentRow, 1 )
+    }
+
     // Return, a double-click and Delete in the tables while the simulation of
     // Y1 = X1 * 2 runs: no window is opened for a locked parameter (the locked
     // property of the tables, deleteInputParam() and deleteOutputParam())

@@ -418,7 +418,7 @@ TestCase {
     }
 
     // The edit key on a cell of the table opens the edit window in edit mode
-    // (editDelegate: openCorrelation( true )) with the selected correlation
+    // (editDelegate: requestEdit()) with the selected correlation
     function test_editCorrelation() {
         addCorrelation( "A1", "A3", 0.5 )
         const w = createWindow()
@@ -431,6 +431,25 @@ TestCase {
         compare( editWindow.paramA, "A1" )
         compare( editWindow.paramB, "A3" )
         compare( editWindow.coef, "0.5" )
+    }
+
+    // Regression test: the arrow keys work again after closing the edit window
+    // (on Windows, the table ignored them because its editor wasn't closed)
+    function test_navigationAfterEdit() {
+        addCorrelation( "A1", "A2", 0.5 )
+        addCorrelation( "A1", "A3", 0.5 )
+        const w = createWindow()
+        helpers.openWindow( w )
+        focusTableCell( w, 0, 2 )
+        keyClick( Qt.Key_Return )
+        const editWindow = helpers.item( w, "editCorrelation" )
+        tryVerify( () => editWindow.visible && editWindow.active )
+        keyClick( Qt.Key_Escape )
+        tryVerify( () => !editWindow.visible && w.active )
+        const tv = helpers.item( w, "correlationsTable" ).tableView
+        tryVerify( () => tv.activeFocus )
+        keyClick( Qt.Key_Down )
+        compare( tv.currentRow, 1 )
     }
 
     // The Delete key on the table opens the delete dialog with the selected
