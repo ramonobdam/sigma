@@ -1751,8 +1751,9 @@ void tst_uncertaintycalculation::changesOfLockedObjects_areRefused() {
         &UncertaintyCalculation::monteCarloFinished
     };
     const int stackSize { UndoStack::instance().getStackSize() };
-    const QJsonArray inputs { InputParameter::parametersToJson() };
-    const QJsonArray correlations { Correlation::correlationsToJson() };
+    // Not with braces: GCC would create an array that contains the array
+    const QJsonArray inputs( InputParameter::parametersToJson() );
+    const QJsonArray correlations( Correlation::correlationsToJson() );
     const auto expectMessage = []( const char *message ) {
         QTest::ignoreMessage( QtCriticalMsg, message );
     };
