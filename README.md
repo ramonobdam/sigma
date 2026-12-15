@@ -93,7 +93,7 @@ For maintainability and reusability, *Sigma* is structured into separate UI, Orc
 Installers for Windows and macOS are bundled with the release. See the [latest release](https://github.com/ramonobdam/sigma/releases) on GitHub. 
 
 Compiling your own version of *Sigma* requires:
-- Qt 6.9+, including Qt Graphs ([Qt Installer](https://www.qt.io/development/download))
+- Qt 6.9.3+, including Qt Graphs ([Qt Installer](https://www.qt.io/development/download))
 - Qt Creator or the command-line tools CMake 3.16+ and Ninja
 - C++17 compiler:
   - Windows: MSVC 2022 or 2026 ([Build Tools for Visual Studio](https://visualstudio.microsoft.com/downloads)) or MinGW
