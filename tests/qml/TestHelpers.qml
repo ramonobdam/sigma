@@ -45,6 +45,16 @@ QtObject {
         control.test.tryVerify( () => !w.visible )
     }
 
+    function reactivate( w ) {
+        // Wait until the window w is active again after closing another window
+        // and an item has the focus. Only the offscreen platform (CTest)
+        // doesn't activate the window by itself.
+        if ( Qt.platform.pluginName === "offscreen" ) {
+            w.requestActivate()
+        }
+        control.test.tryVerify( () => w.active && w.activeFocusItem !== null )
+    }
+
     function replaceText( target, text, shown = text ) {
         // Replace the text of a text input like a user: click it, remove the
         // text and type the new text. Backspace and Delete remove the text on

@@ -1114,9 +1114,9 @@ TestCase {
         addOutput( "Y1", "X1" )
         const button = item( "runMonteCarloButton" )
         button.forceActiveFocus()
-        verify( button.activeFocus )
+        tryVerify( () => button.activeFocus )
         item( data.focus ).forceActiveFocus()
-        verify( item( data.focus ).activeFocus )
+        tryVerify( () => item( data.focus ).activeFocus )
         if ( data.window !== "" ) {
             const w = openWindow( data.window )
             tryVerify( () => w.active )
@@ -1124,7 +1124,7 @@ TestCase {
                 calculation.undo()
             }
             w.hide()
-            tryVerify( () => testCase.main.activeFocusItem !== null )
+            helpers.reactivate( testCase.main )
         }
         else {
             keyClick( Qt.Key_Z, Qt.ControlModifier )
@@ -1188,7 +1188,8 @@ TestCase {
         const w = waitShown( data.table + "ParamWindow" )
         tryVerify( () => w.active )
         keyClick( data.save ? Qt.Key_Return : Qt.Key_Escape )
-        tryVerify( () => !w.visible && testCase.main.active )
+        tryVerify( () => !w.visible )
+        helpers.reactivate( testCase.main )
         tryVerify( () => table.tableView.activeFocus )
         compare( table.tableView.currentRow, 0 )
         keyClick( Qt.Key_Down )

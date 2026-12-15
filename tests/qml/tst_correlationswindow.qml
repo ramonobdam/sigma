@@ -445,7 +445,8 @@ TestCase {
         const editWindow = helpers.item( w, "editCorrelation" )
         tryVerify( () => editWindow.visible && editWindow.active )
         keyClick( Qt.Key_Escape )
-        tryVerify( () => !editWindow.visible && w.active )
+        tryVerify( () => !editWindow.visible )
+        helpers.reactivate( w )
         const tv = helpers.item( w, "correlationsTable" ).tableView
         tryVerify( () => tv.activeFocus )
         keyClick( Qt.Key_Down )
