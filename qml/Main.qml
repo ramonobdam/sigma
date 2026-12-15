@@ -709,6 +709,17 @@ ApplicationWindow {
                 }
 
                 SigmaMenuBarMenuItem {
+                    objectName: "startAllMenuItem"
+                    text: "Start all"
+                    shortcut: "Ctrl+Shift+R"
+                    enabled: MenuState.canStartAllMonteCarlo(
+                        Properties.canStartAllMonteCarlo,
+                        Properties.windowOpen
+                    )
+                    onTriggered: calculation.startAllMonteCarlo()
+                }
+
+                SigmaMenuBarMenuItem {
                     objectName: "stopMenuItem"
                     text: "Stop"
                     shortcut: "Ctrl+T"
@@ -718,6 +729,17 @@ ApplicationWindow {
                         Properties.windowOpen
                     )
                     onTriggered: calculation.stopMonteCarlo()
+                }
+
+                SigmaMenuBarMenuItem {
+                    objectName: "stopAllMenuItem"
+                    text: "Stop all"
+                    shortcut: "Ctrl+Shift+T"
+                    enabled: MenuState.canStopAllMonteCarlo(
+                        Properties.monteCarloRunning,
+                        Properties.windowOpen
+                    )
+                    onTriggered: calculation.stopAllMonteCarlo()
                 }
             }
 

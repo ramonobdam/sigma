@@ -141,6 +141,9 @@ public:
     // file (logged and reported via sampleExportFinished());
     // monteCarloFinished() isn't emitted then.
     Q_INVOKABLE bool runMonteCarlo( const QUrl &sampleExportUrl = {} );
+    // Starts the simulations of all valid output parameters that aren't
+    // running, without sample export. The selection doesn't change.
+    Q_INVOKABLE void startAllMonteCarlo();
     Q_INVOKABLE void stopAllMonteCarlo();
     // Stops the simulation of the selected output parameter
     Q_INVOKABLE void stopMonteCarlo();
@@ -190,6 +193,12 @@ public:
         bool canRedo
         READ canRedo
         NOTIFY canRedoChanged
+    )
+    // At least one valid output parameter isn't running
+    Q_PROPERTY(
+        bool canStartAllMonteCarlo
+        READ canStartAllMonteCarlo
+        NOTIFY canStartAllMonteCarloChanged
     )
     Q_PROPERTY(
         bool canUndo
@@ -288,6 +297,7 @@ public slots:
 signals:
     void canUndoChanged();
     void canRedoChanged();
+    void canStartAllMonteCarloChanged();
     void correlationLockedChanged();
     void inputLockedChanged();
     void inputParameterChanged();
@@ -327,6 +337,7 @@ private:
     QStringList getMonteCarloResults() const;
     QUrl getProjectFilePath() const;
     bool canRedo() const;
+    bool canStartAllMonteCarlo() const;
     bool canUndo() const;
     bool getCorrelationLocked() const;
     bool getInputLocked() const;
@@ -359,6 +370,11 @@ private:
     void setProjectFileBaseline( const QJsonObject &acceptedProject );
     void setProjectFileOutOfSync( bool outOfSync );
     void setProjectFilePath( const QUrl &projectFilePath );
+    // Starts the simulation of a valid output parameter that isn't running
+    void startMonteCarlo(
+        OutputParameter *parameter,
+        const QUrl &sampleExportUrl = {}
+    );
     void stopWatchingProjectFile();
     // Auto Save is postponed while a Monte Carlo simulation runs
     void updateUnsavedChanges( bool autoSave = false );

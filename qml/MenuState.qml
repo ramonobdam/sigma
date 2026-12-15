@@ -42,4 +42,15 @@ QtObject {
     function canStopMonteCarlo( outputValid, outputLocked, windowOpen ) {
         return outputValid && outputLocked && !windowOpen
     }
+
+    // Start the Monte Carlo simulations of all valid output parameters that
+    // aren't running (canStartAll: there is at least one)
+    function canStartAllMonteCarlo( canStartAll, windowOpen ) {
+        return canStartAll && !windowOpen
+    }
+
+    // Stop all running Monte Carlo simulations
+    function canStopAllMonteCarlo( monteCarloRunning, windowOpen ) {
+        return monteCarloRunning && !windowOpen
+    }
 }

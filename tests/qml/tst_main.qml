@@ -570,7 +570,8 @@ TestCase {
                             "editInputMenuItem", "deleteInputMenuItem",
                             "correlationsMenuItem", "addOutputMenuItem",
                             "editOutputMenuItem", "deleteOutputMenuItem",
-                            "startMenuItem", "startExportMenuItem" ] ) {
+                            "startMenuItem", "startExportMenuItem",
+                            "startAllMenuItem" ] ) {
             compare( item( name ).enabled, !windowOpen, name )
         }
         compare( item( "runMonteCarloButton" ).enabled, !windowOpen )
@@ -924,6 +925,65 @@ TestCase {
         checkPanel( false )
     }
 
+    // Start all (Ctrl+Shift+R) and Stop all (Ctrl+Shift+T): both simulations,
+    // and the selection doesn't change. Not while a window is open.
+    function test_startStopAllShortcuts() {
+        const modifiers = Qt.ControlModifier | Qt.ShiftModifier
+        setLongSimulation()
+        addTwoOutputs()
+        verify( item( "startAllMenuItem" ).enabled )
+        verify( !item( "stopAllMenuItem" ).enabled )
+        const settings = openWindow( "settingsWindow" )
+        keyClick( Qt.Key_R, modifiers )
+        wait( 100 )
+        verify( !Properties.monteCarloRunning )
+        settings.hide()
+        tryVerify( () => !Properties.windowOpen )
+        showMain()
+
+        keyClick( Qt.Key_R, modifiers )
+        tryVerify( () => Properties.monteCarloRunning )
+        compare( Properties.outputName, "Y2" )
+        for ( let row of [ 0, 1 ] ) {
+            selectOutput( row )
+            verify( Properties.outputLocked )
+        }
+        verify( !item( "startAllMenuItem" ).enabled )
+        verify( item( "stopAllMenuItem" ).enabled )
+
+        openWindow( "settingsWindow" )
+        verify( !item( "stopAllMenuItem" ).enabled )
+        keyClick( Qt.Key_T, modifiers )
+        wait( 100 )
+        for ( let row of [ 0, 1 ] ) {
+            selectOutput( row )
+            verify( Properties.outputLocked )
+        }
+        settings.hide()
+        tryVerify( () => !Properties.windowOpen )
+        showMain()
+
+        keyClick( Qt.Key_T, modifiers )
+        tryVerify( () => !Properties.monteCarloRunning, 30000 )
+        verify( item( "startAllMenuItem" ).enabled )
+        verify( !item( "stopAllMenuItem" ).enabled )
+    }
+
+    // The main menu and the context menu of the Monte Carlo card have the same
+    // items to start and stop simulations, in the same order
+    function test_monteCarloMenuTexts() {
+        const texts = [ "Start", "Start and export samples...", "Start all",
+                        "Stop", "Stop all" ]
+        const mainMenu = item( "startMenuItem" ).menu
+        rightClick( item( "monteCarloCard" ).header )
+        const startItem = contextMenuItem( testCase.main, "startItem" )
+        for ( let i = 0; i < texts.length; ++i ) {
+            compare( mainMenu.itemAt( i ).text, texts[ i ] )
+            compare( startItem.menu.itemAt( i ).text, texts[ i ] )
+        }
+        closeContextMenu( startItem )
+    }
+
     // The menu items and buttons while the simulation of Y1 = X1 * 2 runs,
     // with the locked parameters (X1 and Y1) or the others (X2 and Y2)
     // selected. The project actions, undo and redo aren't available while any
@@ -975,7 +1035,9 @@ TestCase {
             deleteOutputMenuItem: !locked,
             startMenuItem: !locked,
             startExportMenuItem: !locked,
+            startAllMenuItem: true,
             stopMenuItem: locked,
+            stopAllMenuItem: true,
             addInputParamButton: true,
             correlationsButton: true,
             addOutputParamButton: true,

@@ -511,10 +511,10 @@ TestCase {
         compare( tableSpy.count, data.withTable ? 1 : 0 )
     }
 
-    // The enabled bindings of Start, Start and export and Stop (the arguments
-    // of MenuState.canStartMonteCarlo() and canStopMonteCarlo(), whose
-    // decisions are covered by tst_menustate.qml): no valid output, a valid
-    // output, a running simulation
+    // The enabled bindings of Start, Start and export, Start all, Stop and
+    // Stop all (the arguments of the functions of MenuState, whose decisions
+    // are covered by tst_menustate.qml): no valid output, a valid output, a
+    // running simulation
     function test_monteCarloEnabled_data() {
         return [
             { tag: "noValidOutput", output: false, running: false,
@@ -537,7 +537,9 @@ TestCase {
         openMenu( menu )
         compare( menuItem( menu, "startItem" ).enabled, data.start )
         compare( menuItem( menu, "startExportItem" ).enabled, data.start )
+        compare( menuItem( menu, "startAllItem" ).enabled, data.start )
         compare( menuItem( menu, "stopItem" ).enabled, data.stop )
+        compare( menuItem( menu, "stopAllItem" ).enabled, data.stop )
     }
 
     // Start starts a simulation, Stop stops it
@@ -548,6 +550,22 @@ TestCase {
         tryVerify( () => Properties.outputLocked )
         clickItem( menu, "stopItem" )
         tryVerify( () => !Properties.outputLocked, 30000 )
+    }
+
+    // Start all starts the simulations of both output parameters, Stop all
+    // stops them
+    function test_monteCarloStartStopAll() {
+        addValidOutput()
+        outputFixture.setName( "Y2" )
+        calculation.addOutputParameter( outputFixture )
+        tryCompare( Properties, "outputName", "Y2" )
+        const menu = monteCarloMenu( {} )
+        clickItem( menu, "startAllItem" )
+        tryVerify( () => Properties.outputLocked )
+        verify( !Properties.canStartAllMonteCarlo )
+        compare( Properties.outputName, "Y2" )
+        clickItem( menu, "stopAllItem" )
+        tryVerify( () => !Properties.monteCarloRunning, 30000 )
     }
 
     // ------------------------------------------------- a running simulation
@@ -581,7 +599,7 @@ TestCase {
     // MonteCarloContextMenu while the simulation of Y1 runs: exporting the
     // results isn't available (enabled: !Properties.monteCarloRunning), also
     // when another output parameter is selected. Start and Stop apply to the
-    // selected output parameter.
+    // selected output parameter, Start all and Stop all to all of them.
     function test_monteCarloRunning_data() {
         return [
             { tag: "runningSelected", selectOther: false },
@@ -604,6 +622,8 @@ TestCase {
         compare( menuItem( menu, "startItem" ).enabled, data.selectOther )
         compare( menuItem( menu, "startExportItem" ).enabled,
                  data.selectOther )
+        compare( menuItem( menu, "startAllItem" ).enabled, data.selectOther )
         compare( menuItem( menu, "stopItem" ).enabled, !data.selectOther )
+        verify( menuItem( menu, "stopAllItem" ).enabled )
     }
 }

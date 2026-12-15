@@ -120,4 +120,27 @@ TestCase {
                                               data.windowOpen ),
                  data.enabled )
     }
+
+    // canStartAllMonteCarlo(): canStartAll && !windowOpen and
+    // canStopAllMonteCarlo(): monteCarloRunning && !windowOpen (masking
+    // MC/DC: both true, each condition false)
+    function test_canStartStopAllMonteCarlo_data() {
+        return [
+            { tag: "available", available: true, windowOpen: false,
+              enabled: true },
+            { tag: "notAvailable", available: false, windowOpen: false,
+              enabled: false },
+            { tag: "windowOpen", available: true, windowOpen: true,
+              enabled: false }
+        ]
+    }
+
+    function test_canStartStopAllMonteCarlo( data ) {
+        compare( MenuState.canStartAllMonteCarlo( data.available,
+                                                  data.windowOpen ),
+                 data.enabled )
+        compare( MenuState.canStopAllMonteCarlo( data.available,
+                                                 data.windowOpen ),
+                 data.enabled )
+    }
 }

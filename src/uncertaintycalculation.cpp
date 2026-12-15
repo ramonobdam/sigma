@@ -836,7 +836,24 @@ bool UncertaintyCalculation::runMonteCarlo( const QUrl &sampleExportUrl ) {
         emit sampleExportFinished( false, message );
         return false;
     }
+    startMonteCarlo( parameter, sampleExportUrl );
+    return true;
+}
 
+
+void UncertaintyCalculation::startAllMonteCarlo() {
+    for ( OutputParameter *parameter : OutputParameter::getAll() ) {
+        if ( parameter->getValid() && !parameter->getLocked() ) {
+            startMonteCarlo( parameter );
+        }
+    }
+}
+
+
+void UncertaintyCalculation::startMonteCarlo(
+    OutputParameter *parameter,
+    const QUrl &sampleExportUrl
+) {
     // Each simulation has its own transaction: the changes are committed in
     // onMonteCarloFinished()
     const QUuid id { parameter->getId() };
@@ -844,11 +861,13 @@ bool UncertaintyCalculation::runMonteCarlo( const QUrl &sampleExportUrl ) {
     diffUtil.takeSnapshot( parameter );
     mMonteCarloDiffUtils.insert( id, diffUtil );
     mSampleExportPaths.remove( id );
+    const QString path {
+        StringUtils::urlToAbsolutePath( sampleExportUrl )
+    };
     if ( !path.isEmpty() ) {
         mSampleExportPaths.insert( id, path );
     }
     parameter->startMonteCarlo( sampleExportUrl );
-    return true;
 }
 
 
@@ -1326,6 +1345,16 @@ bool UncertaintyCalculation::canRedo() const {
 }
 
 
+bool UncertaintyCalculation::canStartAllMonteCarlo() const {
+    for ( const OutputParameter *parameter : OutputParameter::getAll() ) {
+        if ( parameter->getValid() && !parameter->getLocked() ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+
 bool UncertaintyCalculation::canUndo() const {
     return UndoStack::instance().canUndo();
 }
@@ -1544,6 +1573,33 @@ void UncertaintyCalculation::createConnections() {
         &QItemSelectionModel::currentRowChanged,
         this,
         &UncertaintyCalculation::outputLockedChanged
+    );
+
+    // canStartAllMonteCarlo depends on the valid and locked state of all
+    // output parameters
+    connect(
+        outputItemModel(),
+        &QAbstractItemModel::dataChanged,
+        this,
+        &UncertaintyCalculation::canStartAllMonteCarloChanged
+    );
+    connect(
+        outputItemModel(),
+        &QAbstractItemModel::rowsInserted,
+        this,
+        &UncertaintyCalculation::canStartAllMonteCarloChanged
+    );
+    connect(
+        outputItemModel(),
+        &QAbstractItemModel::rowsRemoved,
+        this,
+        &UncertaintyCalculation::canStartAllMonteCarloChanged
+    );
+    connect(
+        outputItemModel(),
+        &QAbstractItemModel::modelReset,
+        this,
+        &UncertaintyCalculation::canStartAllMonteCarloChanged
     );
 
     // Create connections to the undostack

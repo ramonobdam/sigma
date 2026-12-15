@@ -80,6 +80,8 @@ private slots:
     void changesOfLockedObjects_areRefused();
     void changesOfOtherObjects_whileMonteCarloRuns_areAllowed();
     void projectActions_otherOutputSelected_areRefused();
+    void startAllMonteCarlo_startsValidOutputsThatAreNotRunning();
+    void canStartAllMonteCarlo_followsTheOutputParameters();
     void stopAllMonteCarlo_stopsAllSimulations();
 
     void newProject_clearsEverything();
@@ -1967,6 +1969,159 @@ void tst_uncertaintycalculation::projectActions_otherOutputSelected_areRefused(
     QCOMPARE( OutputParameter::getAll().size(), 0 );
     calc.undo();
     QCOMPARE( OutputParameter::getAll().size(), 2 );
+}
+
+
+void tst_uncertaintycalculation::startAllMonteCarlo_startsValidOutputsThatAreNotRunning(
+) {
+    // Y1 has results, Y2 runs, Y3 is invalid and Y4 has no results. Only Y1
+    // and Y4 are started.
+    UncertaintyCalculation calc {};
+    QVERIFY( addSimpleProjectWithTwoOutputs( calc ) );
+    OutputParameter newParameter {};
+    newParameter.setName( "Y3" );
+    newParameter.setFormula( "X9" );
+    calc.addOutputParameter( &newParameter );
+    newParameter.setName( "Y4" );
+    newParameter.setFormula( "X2" );
+    calc.addOutputParameter( &newParameter );
+    const OutputParameter *y1 { OutputParameter::getByName( "Y1" ) };
+    const OutputParameter *y2 { OutputParameter::getByName( "Y2" ) };
+    const OutputParameter *y3 { OutputParameter::getByName( "Y3" ) };
+    const OutputParameter *y4 { OutputParameter::getByName( "Y4" ) };
+    QVERIFY( y3 && !y3->getValid() );
+    QVERIFY( y4 && y4->getValid() );
+    QSignalSpy finishedSpy {
+        &calc,
+        &UncertaintyCalculation::monteCarloFinished
+    };
+    QSignalSpy exportSpy {
+        &calc,
+        &UncertaintyCalculation::sampleExportFinished
+    };
+    QVERIFY( selectOutput( "Y1" ) );
+    QVERIFY( calc.runMonteCarlo() );
+    QVERIFY( finishedSpy.wait( 30000 ) );
+    QVERIFY( y1->getMonteCarloValid() );
+    finishedSpy.clear();
+
+    const LongSimulations longSimulations {};
+    const UndoStack &undoStack { UndoStack::instance() };
+    const int stackSize { undoStack.getStackSize() };
+    QVERIFY( selectOutput( "Y2" ) );
+    QVERIFY( calc.runMonteCarlo() );
+    QVERIFY( !y1->getLocked() );
+    calc.startAllMonteCarlo();
+    QVERIFY( y1->getLocked() );
+    QVERIFY( y2->getLocked() );
+    QVERIFY( !y3->getLocked() );
+    QVERIFY( y4->getLocked() );
+    QVERIFY( OutputParameter::getSelected() == y2 );
+
+    // Nothing left to start
+    calc.startAllMonteCarlo();
+
+    // Each simulation has run once and has its own transaction
+    calc.stopAllMonteCarlo();
+    QTRY_VERIFY_WITH_TIMEOUT(
+        !calc.property( "monteCarloRunning" ).toBool(),
+        30000
+    );
+    QCOMPARE( finishedSpy.count(), 3 );
+    QCOMPARE( exportSpy.count(), 0 );
+    QCOMPARE( undoStack.getStackSize(), stackSize + 3 );
+    QStringList labels {};
+    for ( int i { stackSize }; i < undoStack.getStackSize(); ++i ) {
+        labels.append( undoStack.getLabelAt( i ) );
+    }
+    labels.sort();
+    const QStringList expectedLabels {
+        "Run Monte Carlo simulation Y1",
+        "Run Monte Carlo simulation Y2",
+        "Run Monte Carlo simulation Y4"
+    };
+    QCOMPARE( labels, expectedLabels );
+}
+
+
+void tst_uncertaintycalculation::canStartAllMonteCarlo_followsTheOutputParameters(
+) {
+    // At least one output parameter is valid && !locked (masking MC/DC). The
+    // GUI reads the property when it's notified: 'shown' is the last value
+    // that was read.
+    UncertaintyCalculation calc {};
+    const auto value = [ & ]() {
+        return calc.property( "canStartAllMonteCarlo" ).toBool();
+    };
+    bool shown { value() };
+    QObject context {};
+    connect(
+        &calc,
+        &UncertaintyCalculation::canStartAllMonteCarloChanged,
+        &context,
+        [ & ]() { shown = value(); }
+    );
+    const auto isValue = [ & ]( bool expected ) {
+        return value() == expected && shown == expected;
+    };
+    QVERIFY( isValue( false ) );
+
+    // Added: invalid, and valid once the missing input parameter is added
+    OutputParameter y1 {};
+    y1.setName( "Y1" );
+    y1.setFormula( "X1" );
+    calc.addOutputParameter( &y1 );
+    QVERIFY( isValue( false ) );
+    InputParameter x1 {};
+    x1.setName( "X1" );
+    x1.setStdUncertainty( 1. );
+    calc.addInputParameter( &x1 );
+    QVERIFY( isValue( true ) );
+
+    // Edited, undo and redo
+    QVERIFY( selectOutput( "Y1" ) );
+    y1.setFormula( "X9" );
+    QVERIFY( calc.updateOutputParameter( &y1 ) );
+    QVERIFY( isValue( false ) );
+    calc.undo();
+    QVERIFY( isValue( true ) );
+    calc.redo();
+    QVERIFY( isValue( false ) );
+    calc.undo();
+    QVERIFY( isValue( true ) );
+
+    // Simulations are started and finish
+    OutputParameter y2 {};
+    y2.setName( "Y2" );
+    y2.setFormula( "X1 * 2" );
+    calc.addOutputParameter( &y2 );
+    const LongSimulations longSimulations {};
+    QVERIFY( selectOutput( "Y1" ) );
+    QVERIFY( calc.runMonteCarlo() );
+    QVERIFY( isValue( true ) );
+    QVERIFY( selectOutput( "Y2" ) );
+    QVERIFY( calc.runMonteCarlo() );
+    QVERIFY( isValue( false ) );
+    calc.stopAllMonteCarlo();
+    QTRY_VERIFY_WITH_TIMEOUT(
+        !calc.property( "monteCarloRunning" ).toBool(),
+        30000
+    );
+    QVERIFY( isValue( true ) );
+
+    // Removed
+    QVERIFY( selectOutput( "Y2" ) );
+    calc.removeOutputParameter();
+    QVERIFY( isValue( true ) );
+    QVERIFY( selectOutput( "Y1" ) );
+    calc.removeOutputParameter();
+    QVERIFY( isValue( false ) );
+
+    // Cleared
+    calc.undo();
+    QVERIFY( isValue( true ) );
+    QVERIFY( calc.newProject() );
+    QVERIFY( isValue( false ) );
 }
 
 

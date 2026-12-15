@@ -301,6 +301,8 @@ QtObject {
     // The selected input parameter, correlation or output parameter is used by
     // or affects a running simulation
     property bool correlationLocked: calculation.correlationLocked
+    // At least one valid output parameter isn't running
+    property bool canStartAllMonteCarlo: calculation.canStartAllMonteCarlo
     property bool filePathNotEmpty: projectFileName.length > 0
     property bool inputLocked: calculation.inputLocked
     property bool inputParamAvailable: inputName.length > 0

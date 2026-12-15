@@ -25,7 +25,7 @@ BaseContextMenu {
 
     ContextMenuItem {
         objectName: "startItem"
-        text: "Start Monte Carlo simulation"
+        text: "Start"
         enabled: MenuState.canStartMonteCarlo(
             calculation.outputValid,
             Properties.outputLocked,
@@ -46,14 +46,34 @@ BaseContextMenu {
     }
 
     ContextMenuItem {
+        objectName: "startAllItem"
+        text: "Start all"
+        enabled: MenuState.canStartAllMonteCarlo(
+            Properties.canStartAllMonteCarlo,
+            Properties.windowOpen
+        )
+        onTriggered: { calculation.startAllMonteCarlo() }
+    }
+
+    ContextMenuItem {
         objectName: "stopItem"
-        text: "Stop Monte Carlo simulation"
+        text: "Stop"
         enabled: MenuState.canStopMonteCarlo(
             calculation.outputValid,
             Properties.outputLocked,
             Properties.windowOpen
         )
         onTriggered: { calculation.stopMonteCarlo() }
+    }
+
+    ContextMenuItem {
+        objectName: "stopAllItem"
+        text: "Stop all"
+        enabled: MenuState.canStopAllMonteCarlo(
+            Properties.monteCarloRunning,
+            Properties.windowOpen
+        )
+        onTriggered: { calculation.stopAllMonteCarlo() }
     }
 
     Rectangle {
