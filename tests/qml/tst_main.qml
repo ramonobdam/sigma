@@ -116,7 +116,8 @@ TestCase {
             autoSaveProject: appSettings.autoSaveProject,
             monteCarloDigits: appSettings.monteCarloDigits,
             monteCarloBatchSize: appSettings.monteCarloBatchSize,
-            monteCarloMaxNumOfBatches: appSettings.monteCarloMaxNumOfBatches
+            monteCarloMaxNumOfBatches: appSettings.monteCarloMaxNumOfBatches,
+            monteCarloMaxSimulations: appSettings.monteCarloMaxSimulations
         }
         appSettings.setAutoSaveProject( false )
         calculation.newProject()
@@ -136,6 +137,8 @@ TestCase {
             testCase.initialSettings.monteCarloBatchSize )
         appSettings.setMonteCarloMaxNumOfBatches(
             testCase.initialSettings.monteCarloMaxNumOfBatches )
+        appSettings.setMonteCarloMaxSimulations(
+            testCase.initialSettings.monteCarloMaxSimulations )
         verify( calculation.newProject() )
         showMain()
         verify( !Properties.windowOpen )
@@ -152,6 +155,7 @@ TestCase {
         appSettings.setMonteCarloDigits( s.monteCarloDigits )
         appSettings.setMonteCarloBatchSize( s.monteCarloBatchSize )
         appSettings.setMonteCarloMaxNumOfBatches( s.monteCarloMaxNumOfBatches )
+        appSettings.setMonteCarloMaxSimulations( s.monteCarloMaxSimulations )
         // Without the project file path of the tests
         calculation.newProject()
     }
@@ -925,6 +929,108 @@ TestCase {
         checkPanel( false )
     }
 
+    // A queued simulation (a maximum of 1 simulation): the clock symbol in the
+    // output table, and the Monte Carlo panel shows Stop and the status, but no
+    // busy indicator (running: outputLocked && !outputQueued) and progress bar.
+    // The simulation starts when the other one has finished, and Stop removes a
+    // queued simulation.
+    function test_queuedSimulation() {
+        setLongSimulation()
+        appSettings.setMonteCarloMaxSimulations( 1 )
+        addTwoOutputs()
+        const button = item( "runMonteCarloButton" )
+        const busyIndicator = item( "monteCarloBusyIndicator" )
+        const progressBar = item( "monteCarloProgressBar" )
+        const icon = ( row ) => cell( item( "outputTable" ), row, 0 ).icon
+        const checkRuns = ( row ) => {
+            // The selected output parameter runs
+            verify( Properties.outputLocked )
+            verify( !Properties.outputQueued )
+            tryVerify( () => icon( row ) === Properties.lockIcon )
+            verify( busyIndicator.visible )
+            verify( progressBar.visible )
+        }
+        const checkQueued = ( row ) => {
+            // The selected output parameter is queued
+            verify( Properties.outputLocked )
+            verify( Properties.outputQueued )
+            tryVerify( () => icon( row ) === Properties.clockIcon )
+            compare( button.text, Properties.buttonTextStop )
+            verify( button.enabled )
+            verify( !busyIndicator.visible )
+            verify( !progressBar.visible )
+            verify( calculation.monteCarloResultsList[ 2 ]
+                    .startsWith( "Waiting" ) )
+        }
+
+        // Y2 runs, Y1 is queued. Its input parameter X1 shows the lock symbol.
+        mouseClick( button )
+        tryVerify( () => Properties.outputLocked )
+        checkRuns( 1 )
+        selectRow( 0 )
+        mouseClick( button )
+        checkQueued( 0 )
+        compare( cell( item( "inputTable" ), 0, 0 ).icon, Properties.lockIcon )
+
+        // Stop Y1 while it's queued: Y2 isn't affected
+        mouseClick( button )
+        verify( !Properties.outputLocked )
+        compare( button.text, Properties.buttonTextStart )
+        tryVerify( () => icon( 0 ) === Properties.validIcon )
+        verify( Properties.monteCarloRunning )
+
+        // Y1 starts when Y2 has finished
+        mouseClick( button )
+        checkQueued( 0 )
+        selectRow( 1 )
+        checkRuns( 1 )
+        mouseClick( button )
+        tryVerify( () => !Properties.outputLocked, 30000 )
+        selectRow( 0 )
+        tryVerify( () => !Properties.outputQueued )
+        checkRuns( 0 )
+        mouseClick( button )
+        tryVerify( () => !Properties.monteCarloRunning, 30000 )
+    }
+
+    // The histogram of the last simulation remains visible while the next
+    // simulation of the output parameter is queued, and is hidden when that
+    // simulation starts
+    function test_queuedSimulationKeepsHistogram() {
+        appSettings.setMonteCarloDigits( appSettings.minMonteCarloDigits )
+        appSettings.setMonteCarloMaxSimulations( 1 )
+        addTwoOutputs()
+        const button = item( "runMonteCarloButton" )
+        const histogram = item( "histogram" )
+        mouseClick( button )
+        tryVerify( () => calculation.histogramValid, 30000 )
+        tryVerify( () => histogram.visible )
+        const estimate = calculation.monteCarloResultsList[ 4 ]
+        verify( estimate !== "" )
+
+        // Y1 runs, Y2 is queued
+        setLongSimulation()
+        selectRow( 0 )
+        mouseClick( button )
+        tryVerify( () => Properties.outputLocked )
+        verify( !histogram.visible )
+        selectRow( 1 )
+        mouseClick( button )
+        verify( Properties.outputQueued )
+        tryVerify( () => histogram.visible )
+        compare( calculation.monteCarloResultsList[ 4 ], estimate )
+
+        // Y2 starts when Y1 is stopped
+        selectRow( 0 )
+        mouseClick( button )
+        tryVerify( () => !Properties.outputLocked, 30000 )
+        selectRow( 1 )
+        verify( Properties.outputLocked )
+        verify( !Properties.outputQueued )
+        tryVerify( () => !histogram.visible )
+        tryVerify( () => calculation.monteCarloResultsList[ 4 ] === "" )
+    }
+
     // Start all (Ctrl+Shift+R) and Stop all (Ctrl+Shift+T): both simulations,
     // and the selection doesn't change. Not while a window is open.
     function test_startStopAllShortcuts() {
@@ -1349,7 +1455,7 @@ TestCase {
         addTwoOutputs()
         verify( calculation.runMonteCarlo( testCase.samplesFile ) )
         selectOutput( 0 )
-        testLog.ignoreCritical( "is used by the running simulation" )
+        testLog.ignoreCritical( "is used by the simulation" )
         verify( !calculation.runMonteCarlo( testCase.samplesFile ) )
         verify( !Properties.outputLocked )
         const dialog = waitShown( "samplesResultDialog" )

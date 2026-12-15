@@ -62,8 +62,8 @@ public:
 
     Q_INVOKABLE QString getDistributionAsString() const;
     Q_INVOKABLE bool getDOFInfinite() const;
-    // True when a running Monte Carlo simulation uses this input parameter,
-    // i.e. a locked output parameter references its id
+    // True when a running or queued Monte Carlo simulation uses this input
+    // parameter, i.e. a locked output parameter references its id
     Q_INVOKABLE bool getLocked() const override;
     Q_INVOKABLE double getStdUncertainty() const;
     Q_INVOKABLE int getDOF() const;

@@ -30,6 +30,8 @@ class Model : public QAbstractTableModel {
 public:
     // Role of the locked state of a record, 'locked' in QML
     static constexpr int lockedRole { Qt::UserRole + 1 };
+    // Role of the queued state of a record, 'queued' in QML
+    static constexpr int queuedRole { Qt::UserRole + 2 };
 
 
     Model( QObject *parent = nullptr ) : QAbstractTableModel { parent } {}
@@ -80,6 +82,9 @@ public:
         if ( role == lockedRole ) {
             return record->getLocked();
         }
+        if ( role == queuedRole ) {
+            return record->getQueued();
+        }
         return QVariant();
     }
 
@@ -87,6 +92,7 @@ public:
     QHash<int, QByteArray> roleNames() const override {
         QHash<int, QByteArray> names { QAbstractTableModel::roleNames() };
         names.insert( lockedRole, "locked" );
+        names.insert( queuedRole, "queued" );
         return names;
     }
 
@@ -264,7 +270,7 @@ public:
         emit dataChanged(
             index( row, 0 ),
             index( row, columnCount() -1 ),
-            { Qt::DisplayRole, Qt::DecorationRole, lockedRole }
+            { Qt::DisplayRole, Qt::DecorationRole, lockedRole, queuedRole }
         );
     }
 
@@ -273,7 +279,8 @@ public:
         const QList<int> &roles = {
             Qt::DisplayRole,
             Qt::DecorationRole,
-            lockedRole
+            lockedRole,
+            queuedRole
         }
     ) {
         if ( rowCount() == 0 ) return;            // No valid index to signal

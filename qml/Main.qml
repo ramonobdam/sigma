@@ -256,7 +256,7 @@ ApplicationWindow {
     onClosing: ( close ) => {
         // Before closing the main window:
 
-        // Stop all running Monte Carlo simulations
+        // Stop all running and queued Monte Carlo simulations
         if ( Properties.monteCarloRunning ) {
             calculation.stopAllMonteCarlo()
         }
@@ -1382,7 +1382,9 @@ ApplicationWindow {
 
                             anchors.centerIn: histogram
                             anchors.verticalCenterOffset: -Properties.spacingXL
-                            running: Properties.outputLocked
+                            // Not while the simulation is queued
+                            running: Properties.outputLocked &&
+                                     !Properties.outputQueued
                             visible: monteCarloBusyIndicator.running
                         }
 

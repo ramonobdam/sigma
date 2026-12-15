@@ -158,7 +158,7 @@ BaseWindow {
             return
         }
 
-        // The correlation can't affect a running simulation
+        // The correlation can't affect a running or queued simulation
         if ( correlation.getLocked() ) {
             control.valid = false
             control.unacceptableInputMessage =

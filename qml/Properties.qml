@@ -219,6 +219,7 @@ QtObject {
     property string validIcon: "\uf00c"
     property string invalidIcon: "\uf00d"
     property string lockIcon: "\uf023"
+    property string clockIcon: "\uf017"
     property string warningIcon: "\u0021"
     property string triangleExclamationIcon: "\uf071"
     property string circleXmarkIcon: "\uf057"
@@ -294,7 +295,7 @@ QtObject {
     property string errorCorrelationNotUnique:
         "The combination of input parameters already exists"
     property string errorCorrelationLocked:
-        "Affects a running Monte Carlo simulation"
+        "Affects a running or waiting Monte Carlo simulation"
     property string warningCorrelationInconsistent:
         "Inconsistent with other correlations (invalid correlation matrix)"
     property string errorConstantParamCor: "No probability distribution defined"
@@ -310,17 +311,20 @@ QtObject {
     // C++ properties
     property bool autoSaveProject: appSettings.autoSaveProject
     // The selected input parameter, correlation or output parameter is used by
-    // or affects a running simulation
+    // or affects a simulation that runs or is queued
     property bool correlationLocked: calculation.correlationLocked
-    // At least one valid output parameter isn't running
+    // The simulation of at least one valid output parameter isn't running or
+    // queued
     property bool canStartAllMonteCarlo: calculation.canStartAllMonteCarlo
     property bool filePathNotEmpty: projectFileName.length > 0
     property bool inputLocked: calculation.inputLocked
     property bool inputParamAvailable: inputName.length > 0
-    // The simulation of any output parameter runs
+    // The simulation of any output parameter runs or is queued
     property bool monteCarloRunning: calculation.monteCarloRunning
-    // The simulation of the selected output parameter runs
+    // The simulation of the selected output parameter runs or is queued
     property bool outputLocked: calculation.outputLocked
+    // The simulation of the selected output parameter is queued
+    property bool outputQueued: calculation.outputQueued
     property bool outputParamAvailable: outputName.length > 0
     property bool restoreLastProject: appSettings.restoreLastProject
     property bool unsavedChanges: calculation.unsavedChanges

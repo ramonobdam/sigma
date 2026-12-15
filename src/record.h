@@ -23,8 +23,12 @@ public:
     virtual QUuid getId() const = 0;
     virtual QVariant get( int column, bool csvMode = false ) const = 0;
     virtual QVariant headerData( int column ) const = 0;
-    // A locked record is used by or affects a running Monte Carlo simulation
+    // A locked record is used by or affects a Monte Carlo simulation that runs
+    // or is queued
     virtual bool getLocked() const = 0;
+    // The Monte Carlo simulation of this record is queued (only output
+    // parameters). The record is also locked then.
+    virtual bool getQueued() const { return false; }
     virtual bool getValid() const = 0;
     virtual int columnCount() const = 0;
     virtual void set( int column, const QVariant &value ) = 0;

@@ -34,13 +34,15 @@ typedef exprtk::parser<double> parser_t;
 // compile() method. The class contains a MonteCarlo object to perform the
 // Monte Carlo simulation (GUM JCGM:101), started via startMonteCarlo().
 //
-// MonteCarlo::run() uses this object from other threads while it's locked (see
-// getLocked()). Don't change it then, and don't call functions that read the
-// simulation results: the histogram getters, histogramToCSVString() and
-// toJson(). They are not thread-safe and don't check the lock, the caller must
-// do that. The status, valid flag and convergence factor of the simulation can
-// always be read. While locked, getMonteCarloResults() omits the results and
-// getMonteCarlo() is empty, so the object can be copied (without results).
+// MonteCarlo::run() uses this object from other threads while the simulation
+// runs (see getRunning()). Don't change it while it's locked (see getLocked()),
+// and don't call functions that read the simulation results while it runs: the
+// histogram getters, histogramToCSVString() and toJson(). They are not
+// thread-safe and don't check this, the caller must do that. The status, valid
+// flag and convergence factor of the simulation can always be read. While the
+// simulation runs, getMonteCarloResults() omits the results and getMonteCarlo()
+// is empty, so the object can be copied (without results). While it's queued,
+// the results of the last simulation are available.
 class OutputParameter: public Parameter {
     Q_OBJECT
     QML_ELEMENT
@@ -79,9 +81,12 @@ public:
     QVariant getResult( int column, bool csvMode = false ) const;
     QVariant headerData( int column ) const override;
     UncertaintyComponent *getComponent( int row ) const;
-    // True from startMonteCarlo() until monteCarloFinished() is emitted, only
-    // use it in the GUI thread
+    // The simulation runs or is queued. Only use it in the GUI thread.
     bool getLocked() const override;
+    bool getQueued() const override;
+    // True from startMonteCarlo() until monteCarloFinished() is emitted. Only
+    // use it in the GUI thread.
+    bool getRunning() const;
     bool getMonteCarloSamplesExported() const;
     bool getMonteCarloValid() const;
     bool isInputParameterReferenced( const QUuid &id ) const;
@@ -112,6 +117,11 @@ public:
     void setLatentCorrelation( const Eigen::MatrixXd &rho );
     void setLocked( bool locked ) override;
     void setMonteCarlo( const MonteCarlo &monteCarlo );
+    // The simulation is queued until other simulations have finished: the
+    // object is locked and the status shows it. The results of the last
+    // simulation are kept. Reset by startMonteCarlo(). Only use it in the GUI
+    // thread.
+    void setQueued( bool queued );
     // Starts the Monte Carlo simulation in a separate thread. When
     // sampleExportUrl is not empty, the samples are exported to that CSV file.
     // Does nothing when the simulation already runs.
@@ -253,6 +263,8 @@ private:
     // simulation thread is already running and reset before it has finished,
     // this flag also locks the object in between.
     bool mMonteCarloRunning;
+    // Only used in the GUI thread and not copied
+    bool mQueued;
     double mConfidence;
 
     static ModelControl<OutputParameter *> mOutputModel;
@@ -285,6 +297,9 @@ private:
         "Monte Carlo simulation:"
     };
     static constexpr QLatin1StringView sMonteCarloString { "monteCarlo" };
+    static constexpr QLatin1StringView sQueuedString {
+        "Waiting for another simulation to finish"
+    };
     static constexpr QLatin1StringView sOutputParametersHeaderString {
         "Output parameters:"
     };

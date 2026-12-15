@@ -24,9 +24,13 @@ Rectangle {
 
     property bool enableContextMenu: true
     property bool enableHover: true
-    // The object of this row is used by or affects a running Monte Carlo
-    // simulation. Always false for models without the 'locked' role.
+    // The object of this row is used by or affects a Monte Carlo simulation
+    // that runs or is queued. Always false for models without the 'locked'
+    // role.
     readonly property bool locked: control.model?.locked ?? false
+    // The simulation of the output parameter of this row is queued. The row is
+    // also locked then. Always false for models without the 'queued' role.
+    readonly property bool queued: control.model?.queued ?? false
     property bool currentRow: tv.currentRow === row
     property bool hoveredRow: tv.hoveredRow === row
     property string backgroundColor: Properties.colorRaised

@@ -65,6 +65,7 @@ private slots:
     void startMonteCarlo_isLockedUntilFinished();
     void startMonteCarlo_ignoresAnOldStopRequest();
     void copy_ofRunningSimulation_hasNoResults();
+    void setQueued_locksAndKeepsTheResults();
     void destructor_stopsRunningSimulation_data();
     void destructor_stopsRunningSimulation();
 
@@ -906,6 +907,66 @@ void tst_outputparameter::startMonteCarlo_ignoresAnOldStopRequest() {
         output.getMonteCarloStatus().startsWith( "Converged after" ),
         qPrintable( output.getMonteCarloStatus() )
     );
+}
+
+
+void tst_outputparameter::setQueued_locksAndKeepsTheResults() {
+    QVERIFY( addInput( "X1", 0., 1. ) );
+    OutputParameter output {};
+    output.setName( "Y1" );
+    output.setFormula( "X1" );
+    output.compile();
+    QVERIFY( output.getValid() );
+    QSignalSpy finishedSpy { &output, &OutputParameter::monteCarloFinished };
+    output.startMonteCarlo();
+    QVERIFY( finishedSpy.wait( 30000 ) );
+    QVERIFY( output.getMonteCarloValid() );
+    const QStringList results { output.getMonteCarloResults() };
+    const QJsonObject json { output.toJson() };
+    const QString waiting { "Waiting for another simulation to finish" };
+
+    // Locked while it's queued, with the results of the last simulation. The
+    // saved status isn't affected, and a copy isn't queued.
+    QSignalSpy lockedSpy { &output, &OutputParameter::lockedChanged };
+    QSignalSpy statusSpy { &output, &OutputParameter::monteCarloStatusChanged };
+    output.setQueued( true );
+    QVERIFY( output.getQueued() );
+    QVERIFY( output.getLocked() );
+    QVERIFY( !output.getRunning() );
+    QCOMPARE( output.getMonteCarloStatus(), waiting );
+    QCOMPARE( output.getMonteCarloStatus( true ), "\"" + waiting + "\"" );
+    QStringList queuedResults { results };
+    queuedResults[ 2 ] = waiting;
+    QCOMPARE( output.getMonteCarloResults(), queuedResults );
+    QCOMPARE( output.toJson(), json );
+    const OutputParameter copy { output };
+    QVERIFY( !copy.getQueued() );
+    QVERIFY( !copy.getLocked() );
+    QCOMPARE( copy.getMonteCarloResults(), results );
+
+    // Only changes are signalled
+    output.setQueued( true );
+    QCOMPARE( lockedSpy.count(), 1 );
+    QCOMPARE( statusSpy.count(), 1 );
+
+    // No longer queued: the results are still there
+    output.setQueued( false );
+    QVERIFY( !output.getQueued() );
+    QVERIFY( !output.getLocked() );
+    QCOMPARE( output.getMonteCarloResults(), results );
+    QCOMPARE( lockedSpy.count(), 2 );
+    QCOMPARE( statusSpy.count(), 2 );
+
+    // Started: it stays locked, but isn't queued anymore and has no results
+    output.setQueued( true );
+    output.startMonteCarlo();
+    QVERIFY( !output.getQueued() );
+    QVERIFY( output.getLocked() );
+    QVERIFY( output.getRunning() );
+    QCOMPARE( output.getMonteCarloResults().at( 4 ), QString() );
+    QVERIFY( finishedSpy.wait( 30000 ) );
+    QVERIFY( !output.getLocked() );
+    QCOMPARE( output.getMonteCarloResults(), results );
 }
 
 

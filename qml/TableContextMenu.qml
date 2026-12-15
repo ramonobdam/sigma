@@ -7,7 +7,7 @@ import QtQuick.Controls
 import Sigma
 
 // Context menu component for the table delegate. The object of a row that is
-// locked by a running Monte Carlo simulation can't be edited or deleted.
+// locked by a Monte Carlo simulation can't be edited or deleted.
 BaseContextMenu {
     id: control
 

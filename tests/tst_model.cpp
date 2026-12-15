@@ -21,7 +21,7 @@ class tst_model : public QObject {
 private slots:
     void empty_emitsNoSignals();
     void removeRows_invalidCountIsRefused();
-    void lockedRole_isNamedAndSignalled();
+    void lockedAndQueuedRoles_areNamedAndSignalled();
 };
 
 
@@ -84,12 +84,14 @@ void tst_model::removeRows_invalidCountIsRefused() {
 }
 
 
-void tst_model::lockedRole_isNamedAndSignalled() {
+void tst_model::lockedAndQueuedRoles_areNamedAndSignalled() {
     const int lockedRole { Model<InputParameter>::lockedRole };
+    const int queuedRole { Model<InputParameter>::queuedRole };
     Model<InputParameter> model {};
 
     // The default roles are kept
     QCOMPARE( model.roleNames().value( lockedRole ), QByteArray( "locked" ) );
+    QCOMPARE( model.roleNames().value( queuedRole ), QByteArray( "queued" ) );
     QCOMPARE(
         model.roleNames().value( Qt::DisplayRole ),
         QByteArray( "display" )
@@ -101,8 +103,12 @@ void tst_model::lockedRole_isNamedAndSignalled() {
     const QVariant locked { model.data( model.index( 0, 0 ), lockedRole ) };
     QVERIFY( locked.isValid() );
     QVERIFY( !locked.toBool() );
+    // Only output parameters can be queued
+    const QVariant queued { model.data( model.index( 0, 0 ), queuedRole ) };
+    QVERIFY( queued.isValid() );
+    QVERIFY( !queued.toBool() );
 
-    // The locked role is part of the signals by default, and can be signalled
+    // Both roles are part of the signals by default, and can be signalled
     // separately
     QSignalSpy spy { &model, &QAbstractItemModel::dataChanged };
     model.emitRowChanged( 0 );
@@ -112,7 +118,8 @@ void tst_model::lockedRole_isNamedAndSignalled() {
     const QList<int> allRoles {
         Qt::DisplayRole,
         Qt::DecorationRole,
-        lockedRole
+        lockedRole,
+        queuedRole
     };
     QCOMPARE( spy.at( 0 ).at( 2 ).value<QList<int>>(), allRoles );
     QCOMPARE( spy.at( 1 ).at( 2 ).value<QList<int>>(), allRoles );

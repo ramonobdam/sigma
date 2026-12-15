@@ -21,6 +21,7 @@ Settings & Settings::operator= ( const Settings &settings ) {
     setMonteCarloBatchSize( settings.getMonteCarloBatchSize() );
     setMonteCarloDigits( settings.getMonteCarloDigits() );
     setMonteCarloMaxNumOfBatches( settings.getMonteCarloMaxNumOfBatches() );
+    setMonteCarloMaxSimulations( settings.getMonteCarloMaxSimulations() );
     setRestoreLastProject( settings.getRestoreLastProject() );
     setTruncateEffectiveDOF( settings.getTruncateEffectiveDOF() );
 
@@ -108,6 +109,11 @@ bool Settings::setMonteCarloMaxNumOfBatches( int maxNumOfBatches ) {
 }
 
 
+bool Settings::setMonteCarloMaxSimulations( int maxSimulations ) {
+    return sMonteCarloMaxSimulations.set( maxSimulations );
+}
+
+
 bool Settings::setRestoreLastProject( bool restoreLastProject ) {
     return sRestoreLastProject.set( restoreLastProject );
 }
@@ -148,6 +154,11 @@ int Settings::getDefaultMonteCarloMaxNumOfBatches() {
 }
 
 
+int Settings::getDefaultMonteCarloMaxSimulations() {
+    return sMonteCarloMaxSimulations.def;
+}
+
+
 int Settings::getDisplayPrecision() {
     return sDisplayPrecision.value;
 }
@@ -178,6 +189,11 @@ int Settings::getMaxMonteCarloMaxNumOfBatches() {
 }
 
 
+int Settings::getMaxMonteCarloMaxSimulations() {
+    return sMonteCarloMaxSimulations.max;
+}
+
+
 int Settings::getMinCSVPrecision() {
     return sCSVPrecision.min;
 }
@@ -203,6 +219,11 @@ int Settings::getMinMonteCarloMaxNumOfBatches() {
 }
 
 
+int Settings::getMinMonteCarloMaxSimulations() {
+    return sMonteCarloMaxSimulations.min;
+}
+
+
 int Settings::getMonteCarloBatchSize() {
     return sMonteCarloBatchSize.value;
 }
@@ -215,6 +236,11 @@ int Settings::getMonteCarloDigits() {
 
 int Settings::getMonteCarloMaxNumOfBatches() {
     return sMonteCarloMaxNumOfBatches.value;
+}
+
+
+int Settings::getMonteCarloMaxSimulations() {
+    return sMonteCarloMaxSimulations.value;
 }
 
 
@@ -231,6 +257,7 @@ void Settings::setToDefaults() {
     setMonteCarloBatchSize( sMonteCarloBatchSize.def );
     setMonteCarloDigits( sMonteCarloDigits.def );
     setMonteCarloMaxNumOfBatches( sMonteCarloMaxNumOfBatches.def );
+    setMonteCarloMaxSimulations( sMonteCarloMaxSimulations.def );
     setRestoreLastProject( sRestoreLastProject.def );
     setTruncateEffectiveDOF( sTruncateEffectiveDOF.def );
 }

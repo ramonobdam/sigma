@@ -21,6 +21,7 @@ Arbitrary measurement functions can be evaluated, and both independent and corre
 - [Project file changes outside of Sigma](#project-file-changes-outside-of-sigma)
 - [GUM uncertainty framework](#gum-uncertainty-framework)
 - [Monte Carlo simulation](#monte-carlo-simulation)
+  - [Simultaneous simulations](#simultaneous-simulations)
   - [Locked objects](#locked-objects)
   - [Exporting Monte Carlo samples](#exporting-monte-carlo-samples)
 - [Demo projects](#demo-projects)
@@ -113,11 +114,11 @@ The executable is created in the `build` directory (`build/Sigma.exe` on Windows
 3. Optionally, define the correlations between input parameters by clicking 'Correlations' in the Input parameters panel or choosing 'Input parameters > Correlations…' (Ctrl+Shift+C) from the main menu. Click 'New', select input parameters A and B, enter the correlation coefficient (-1 to 1), and click 'Save correlation'.
 4. Create at least one output parameter by clicking 'New' in the Output parameters panel or choosing 'Output parameters > Add new…' (Ctrl+Shift+O) from the main menu. Enter the output name, measurement function, unit and level of confidence, and click 'Save output parameter'. The measurement function of the output parameter defines the mathematical relation between the output value and the input parameters. The level of confidence specifies the required coverage probability of the expanded uncertainty interval. In other words, it gives the fraction of all possible output values that is contained in the expanded uncertainty interval.
 5. The combined uncertainty and the uncertainty components (uncertainty budget) of the selected output parameter are shown in the Combined uncertainty panel on the bottom of the interface.
-6. Select an output parameter and click 'Start' in the Monte Carlo simulation panel, or choose 'Monte Carlo simulation > Start' (Ctrl+R) from the main menu to start the Monte Carlo simulation. A running simulation can be stopped using 'Monte Carlo simulation > Stop' (Ctrl+T). The simulation of an output parameter can also be started and stopped via the right-click context menu of the Output parameters table. The simulations of several output parameters can run simultaneously; the panel shows the selected output parameter. 'Monte Carlo simulation > Start all' (Ctrl+Shift+R) starts the simulations of all valid output parameters that aren't running, and 'Monte Carlo simulation > Stop all' (Ctrl+Shift+T) stops all running simulations. While a simulation runs, the parameters and correlations it uses are locked (see [Locked objects](#locked-objects)), and opening or saving a project is not possible. The results can be found in the Monte Carlo simulation panel on the right. To also export the samples of the simulation to a CSV file, choose 'Monte Carlo simulation > Start and export samples…' (see [Exporting Monte Carlo samples](#exporting-monte-carlo-samples)).
+6. Select an output parameter and click 'Start' in the Monte Carlo simulation panel, or choose 'Monte Carlo simulation > Start' (Ctrl+R) from the main menu to start the Monte Carlo simulation. A running simulation can be stopped using 'Monte Carlo simulation > Stop' (Ctrl+T). The simulation of an output parameter can also be started and stopped via the right-click context menu of the Output parameters table. The simulations of several output parameters can run simultaneously (see [Simultaneous simulations](#simultaneous-simulations)); the panel shows the selected output parameter. 'Monte Carlo simulation > Start all' (Ctrl+Shift+R) starts the simulations of all valid output parameters that don't run or wait yet, and 'Monte Carlo simulation > Stop all' (Ctrl+Shift+T) stops all running and waiting simulations. While a simulation runs, the parameters and correlations it uses are locked (see [Locked objects](#locked-objects)), and opening or saving a project is not possible. The results can be found in the Monte Carlo simulation panel on the right. To also export the samples of the simulation to a CSV file, choose 'Monte Carlo simulation > Start and export samples…' (see [Exporting Monte Carlo samples](#exporting-monte-carlo-samples)).
 7. Changes can be undone and redone via the 'Edit' menu. 'Edit > Undo history…' (Ctrl+Shift+H) shows the history of all changes. Edits that don't change any data (e.g. saving an input parameter without modifications) are not added to the history.
 8. To save a project, choose 'Project > Save' (Ctrl+S) or 'Project > Save As…' from the main menu, enter the filename and location, and click 'Save project'. The file extension of *Sigma* projects is 'sig'. When 'Project > Auto Save' is enabled, changes are saved automatically. Changes made while a Monte Carlo simulation runs are saved when all simulations have finished. When 'Project > Restore last project on startup' is enabled, the last project is opened when *Sigma* starts. Changes outside of *Sigma* to the currently open project file are detected (see [Project file changes outside of Sigma](#project-file-changes-outside-of-sigma)).
 9. The calculation results can be exported to CSV (Comma Separated Values) file by choosing 'Project > Export results to CSV file…' (Ctrl+E) from the main menu. Subsequently, enter the filename and location, and click 'Save CSV'. Individual table cell values can also be copied to the clipboard via the right-click context menu.
-10. Application settings (color scheme, project options, significant digits for the interface and CSV export, the truncation of the effective degrees of freedom, and the Monte Carlo convergence significant digits, batch size and maximum number of batches) can be accessed via 'Sigma > Settings…' (Ctrl+,). On macOS use 'Sigma > Preferences…' in the application menu. Ctrl+Tab and Ctrl+Shift+Tab switch between the tabs of the settings window.
+10. Application settings (color scheme, project options, significant digits for the interface and CSV export, the truncation of the effective degrees of freedom, and the Monte Carlo convergence significant digits, batch size, maximum number of batches and maximum number of simultaneous simulations) can be accessed via 'Sigma > Settings…' (Ctrl+,). On macOS use 'Sigma > Preferences…' in the application menu. Ctrl+Tab and Ctrl+Shift+Tab switch between the tabs of the settings window.
 
 ## Project file changes outside of Sigma
 - While a project file is open, *Sigma* monitors it. When the project data that *Sigma* loads (the input parameters, correlations and output parameters with their Monte Carlo results) differs from the data *Sigma* last read or wrote, the dialog 'Project file changed' is shown with the options 'Reload project' (the unsaved changes are lost) and 'Cancel'. Other changes are ignored: the Sigma version, the formatting, unknown fields, items that are skipped when loading, and values that are corrected to the same value when loading. A file that can no longer be loaded counts as changed.
@@ -147,19 +148,26 @@ The executable is created in the `build` directory (`build/Sigma.exe` on Windows
 - Convergence is checked from the 10th batch onwards, so a simulation runs at least 10 batches (10 × the batch size).
 - Monte Carlo results are reproducible: the same project and settings give the same samples and results on every machine and platform (Windows, macOS and Linux), regardless of the number of CPU cores. Only the last digits of the full precision values stored in project files may differ between platforms, due to differences in the platforms' math libraries.
 
-### Locked objects
-The simulations of several output parameters can run simultaneously. They share the available CPU cores, so each of them takes longer, but their results are the same as when they run one after the other. 'Start' and 'Stop' apply to the selected output parameter, 'Start all' and 'Stop all' to all output parameters. Each running simulation keeps all its samples in memory until it finishes, so starting many simulations with a large batch size can use a lot of memory.
+### Simultaneous simulations
+The simulations of several output parameters can run simultaneously. They share the available CPU cores, so each of them takes longer, but their results are the same as when they run one after the other. 'Start' and 'Stop' apply to the selected output parameter, 'Start all' and 'Stop all' to all output parameters.
 
-While a simulation runs, the objects that it uses or that would affect it are locked. They can be selected, but not edited or deleted. A locked object shows a lock symbol in the first column of its table:
+- The setting 'Maximum number of simultaneous simulations' (1 to 8, default 2) limits how many simulations run at the same time. The others wait in a queue, and start in the order in which 'Start' was clicked. A waiting output parameter shows a clock symbol in its table, and its last results remain visible until its simulation starts.
+- 'Stop' removes a waiting simulation from the queue and keeps its last results.
+- A higher maximum applies at once. A lower maximum doesn't stop running simulations.
+- A waiting simulation uses the other Monte Carlo settings (significant digits, batch size and maximum number of batches) as they are when it starts.
+- Each running simulation keeps all its samples in memory until it finishes, so a high maximum combined with a large batch size can use a lot of memory.
+
+### Locked objects
+While a simulation runs or waits, the objects that it uses or that would affect it are locked. They can be selected, but not edited or deleted. A locked object shows a lock symbol in the first column of its table (or a clock symbol for a waiting output parameter):
 
 | Object | Locked while |
 |---|---|
-| Output parameter | its simulation runs |
-| Input parameter | the simulation of an output parameter that uses it in its measurement function runs |
-| Correlation | the simulation of an output parameter that uses both of its input parameters runs |
+| Output parameter | its simulation runs or waits |
+| Input parameter | the simulation of an output parameter that uses it in its measurement function runs or waits |
+| Correlation | the simulation of an output parameter that uses both of its input parameters runs or waits |
 
-- All other parameters and correlations can be added, edited and deleted. A new or changed correlation that would affect a running simulation can't be saved until that simulation has finished.
-- Undo, redo, the undo history, creating, opening, saving and clearing a project, and exporting the results to a CSV file are not available while any simulation runs.
+- All other parameters and correlations can be added, edited and deleted. A new or changed correlation that would affect a running or waiting simulation can't be saved until that simulation has finished.
+- Undo, redo, the undo history, creating, opening, saving and clearing a project, and exporting the results to a CSV file are not available while any simulation runs or waits.
 - The locks are released when the simulation finishes or is stopped. Each simulation is a separate step in the undo history.
 
 For example, while the simulation of `Y1 = X1 + X2` runs, `Y1`, `X1`, `X2` and the correlation between `X1` and `X2` are locked. The correlation between `X2` and `X3` can still be edited.
@@ -460,17 +468,17 @@ Each file is a separate test program that is registered with CTest.
 | `tst_distribution.cpp` | Inverse CDFs and sampling of the distributions, accuracy of the normal and Student's t functions |
 | `tst_inputparameter.cpp` | Validation of input parameters, ExprTk symbol table, JSON round-trip |
 | `tst_mixedcopulasampler.cpp` | Portable random number generator, correlated sampling, correlation matrix factorization |
-| `tst_model.cpp` | Table model of the parameters and correlations: signals, removing rows, locked state |
+| `tst_model.cpp` | Table model of the parameters and correlations: signals, removing rows, locked and queued state |
 | `tst_montecarlo.cpp` | Convergence, stopping, reproducibility, correlations, sample export, JSON round-trip |
 | `tst_outputmodel.cpp` | Results and uncertainty budget tables: following the selected output parameter and its changes |
-| `tst_outputparameter.cpp` | Compiling the measurement function, the GUM uncertainty budget (validated against [JCGM 100](https://doi.org/10.59161/JCGM100-2008E) Annex H.1), copying and locking during a simulation |
+| `tst_outputparameter.cpp` | Compiling the measurement function, the GUM uncertainty budget (validated against [JCGM 100](https://doi.org/10.59161/JCGM100-2008E) Annex H.1), copying and locking during a simulation, waiting simulations |
 | `tst_projectfilemonitor.cpp` | Detecting changes and removal of the open project file, and their effect on unsaved changes and Auto Save |
 | `tst_qml.cpp` | Qt Quick tests of the QML components (see [Qt Quick tests](#qt-quick-tests)) |
 | `tst_samplebatch.cpp` | Generating sample batches: reproducibility, correlations, invalid output values |
 | `tst_samplewriter.cpp` | CSV export of Monte Carlo samples, sample file names |
 | `tst_statistics.cpp` | Mean, standard deviation, coverage interval and histogram |
 | `tst_stringutils.cpp` | Number and CSV formatting, locale behaviour, file path conversion |
-| `tst_uncertaintycalculation.cpp` | Adding, changing and removing parameters and correlations, undo/redo, loading and saving projects, unsaved changes and Auto Save, simultaneous simulations and locked objects |
+| `tst_uncertaintycalculation.cpp` | Adding, changing and removing parameters and correlations, undo/redo, loading and saving projects, unsaved changes and Auto Save, simultaneous and waiting simulations, locked objects |
 | `tst_uncertaintycomponent.cpp` | Sensitivity, component and correlation contributions, Welch-Satterthwaite |
 
 ### Qt Quick tests

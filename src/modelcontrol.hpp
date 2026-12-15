@@ -92,8 +92,10 @@ public:
 
 
     void emitLockedChanged() {
-        // Only the locked state of the rows can have changed
-        mModel.emitAllDataChanged( { Model<T>::lockedRole } );
+        // Only the locked and queued state of the rows can have changed
+        mModel.emitAllDataChanged(
+            { Model<T>::lockedRole, Model<T>::queuedRole }
+        );
     }
 
 

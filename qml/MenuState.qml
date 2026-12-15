@@ -28,7 +28,7 @@ QtObject {
     }
 
     // Edit or delete the selected input or output parameter: not while it's
-    // locked by a running simulation
+    // locked by a simulation
     function canEditParameter( locked, parameterAvailable, windowOpen ) {
         return !locked && parameterAvailable && !windowOpen
     }
@@ -44,12 +44,12 @@ QtObject {
     }
 
     // Start the Monte Carlo simulations of all valid output parameters that
-    // aren't running (canStartAll: there is at least one)
+    // aren't running or queued (canStartAll: there is at least one)
     function canStartAllMonteCarlo( canStartAll, windowOpen ) {
         return canStartAll && !windowOpen
     }
 
-    // Stop all running Monte Carlo simulations
+    // Stop all running and queued Monte Carlo simulations
     function canStopAllMonteCarlo( monteCarloRunning, windowOpen ) {
         return monteCarloRunning && !windowOpen
     }

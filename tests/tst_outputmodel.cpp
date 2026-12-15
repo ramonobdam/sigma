@@ -165,8 +165,9 @@ void tst_outputmodel::removeSelectedOutput_showsNoOutdatedResults() {
 
 
 void tst_outputmodel::ignoresLockedChanges() {
-    // A change of only the locked state must not reset the results
+    // A change of only the locked and queued state must not reset the results
     const int lockedRole { Model<InputParameter>::lockedRole };
+    const int queuedRole { Model<InputParameter>::queuedRole };
     ResultsModel results {};
     QVERIFY( addInput() );
     QVERIFY( addOutput( "Y1" ) );
@@ -182,6 +183,10 @@ void tst_outputmodel::ignoresLockedChanges() {
 
     inputModel->emitAllDataChanged( { lockedRole } );
     outputModel->emitAllDataChanged( { lockedRole } );
+    inputModel->emitAllDataChanged( { queuedRole } );
+    outputModel->emitAllDataChanged( { queuedRole } );
+    InputParameter::notifyLockedChanged();
+    OutputParameter::notifyLockedChanged();
     QCOMPARE( resetSpy.count(), 0 );
 
     inputModel->emitAllDataChanged();

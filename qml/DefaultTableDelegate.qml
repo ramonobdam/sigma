@@ -7,8 +7,9 @@ import Sigma
 
 // Table delegate with optional icon on the left and color scale on the right.
 // The icon shows whether the object is valid (useValid), and a lock symbol when
-// it's locked by a running Monte Carlo simulation (useValid or useLocked). With
-// only useLocked, the space of the icon is empty when the object isn't locked.
+// it's locked by a Monte Carlo simulation (useValid or useLocked), or a clock
+// symbol when its own simulation is queued. With only useLocked, the space of
+// the icon is empty when the object isn't locked.
 TableDelegate {
     id: control
 
@@ -18,7 +19,9 @@ TableDelegate {
     readonly property bool useIcon: useValid || useLocked
     readonly property bool showLock: useIcon && locked
     readonly property bool showIcon: useValid || showLock
-    property string icon: showLock ? Properties.lockIcon :
+    readonly property string lockedIcon: queued ? Properties.clockIcon :
+                                                  Properties.lockIcon
+    property string icon: showLock ? lockedIcon :
                                      (
                                          decoration ? Properties.validIcon :
                                                       Properties.invalidIcon

@@ -30,6 +30,7 @@ public:
     Q_INVOKABLE void setMonteCarloBatchSize( int batchSize );
     Q_INVOKABLE void setMonteCarloDigits( int numberOfDigits );
     Q_INVOKABLE void setMonteCarloMaxNumOfBatches( int maxNumOfBatches );
+    Q_INVOKABLE void setMonteCarloMaxSimulations( int maxSimulations );
     Q_INVOKABLE void setRestoreLastProject( bool restoreLastProject );
     Q_INVOKABLE void setToDefaults();
     Q_INVOKABLE void setTruncateEffectiveDOF( bool truncateEffectiveDOF );
@@ -90,6 +91,11 @@ public:
         CONSTANT
     )
     Q_PROPERTY(
+        int minMonteCarloMaxSimulations
+        READ getMinMonteCarloMaxSimulations
+        CONSTANT
+    )
+    Q_PROPERTY(
         int maxCSVPrecision
         READ getMaxCSVPrecision
         CONSTANT
@@ -115,6 +121,11 @@ public:
         CONSTANT
     )
     Q_PROPERTY(
+        int maxMonteCarloMaxSimulations
+        READ getMaxMonteCarloMaxSimulations
+        CONSTANT
+    )
+    Q_PROPERTY(
         int monteCarloBatchSize
         READ getMonteCarloBatchSize
         NOTIFY monteCarloBatchSizeChanged
@@ -128,6 +139,11 @@ public:
         int monteCarloMaxNumOfBatches
         READ getMonteCarloMaxNumOfBatches
         NOTIFY monteCarloMaxNumOfBatchesChanged
+    )
+    Q_PROPERTY(
+        int monteCarloMaxSimulations
+        READ getMonteCarloMaxSimulations
+        NOTIFY monteCarloMaxSimulationsChanged
     )
     Q_PROPERTY(
         bool truncateEffectiveDOF
@@ -144,6 +160,7 @@ signals:
     void monteCarloBatchSizeChanged();
     void monteCarloDigitsChanged();
     void monteCarloMaxNumOfBatchesChanged();
+    void monteCarloMaxSimulationsChanged();
     void restoreLastProjectChanged();
     void truncateEffectiveDOFChanged();
 
@@ -167,6 +184,9 @@ private:
     };
     static constexpr QLatin1StringView sMonteCarloMaxNumOfBatchesString {
         "monteCarloMaxNumOfBatches"
+    };
+    static constexpr QLatin1StringView sMonteCarloMaxSimulationsString {
+        "monteCarloMaxSimulations"
     };
     static constexpr QLatin1StringView sRestoreLastProjectString {
         "restoreLastProject"

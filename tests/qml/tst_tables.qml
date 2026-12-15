@@ -124,7 +124,9 @@ TestCase {
             model: ListModel {
                 id: scaleModel
 
-                ListElement { display: "1.5"; decoration: 2; locked: false }
+                ListElement {
+                    display: "1.5"; decoration: 2; locked: false; queued: false
+                }
             }
             selectionModel: ItemSelectionModel {
                 model: scaleModel
@@ -190,6 +192,7 @@ TestCase {
         scaleModel.setProperty( 0, "display", "1.5" )
         scaleModel.setProperty( 0, "decoration", 2 )
         scaleModel.setProperty( 0, "locked", false )
+        scaleModel.setProperty( 0, "queued", false )
         scaleView.selectionModel.clearCurrentIndex()
         verify( calculation.newProject() )
         tryCompare( inputTable, "rows", 0 )
@@ -716,9 +719,35 @@ TestCase {
         compare( separator.width, data.reserved ? Properties.borderWidth : 0 )
     }
 
-    // locked: model?.locked ?? false (a model without the 'locked' role)
+    // lockedIcon: queued ? clockIcon : lockIcon, only when the lock is shown
+    // (useIcon)
+    function test_queued_data() {
+        return [
+            { tag: "queued", useValid: true, queued: true },
+            { tag: "notQueued", useValid: true, queued: false },
+            { tag: "noIcon", useValid: false, queued: true }
+        ]
+    }
+
+    function test_queued( data ) {
+        testCase.useValid = data.useValid
+        scaleModel.setProperty( 0, "decoration", 1 )
+        scaleModel.setProperty( 0, "locked", true )
+        scaleModel.setProperty( 0, "queued", data.queued )
+        const c = cell( scaleView, 0, 0 )
+        tryCompare( c, "locked", true )
+        tryCompare( c, "queued", data.queued )
+        compare( c.icon, !data.useValid ? Properties.validIcon :
+                                          data.queued ? Properties.clockIcon :
+                                                        Properties.lockIcon )
+        compare( item( c, "validRectangle" ).visible, data.useValid )
+    }
+
+    // locked: model?.locked ?? false (a model without the 'locked' role), and
+    // the same for queued
     function test_locked_noRole() {
         compare( cell( plainView, 0, 0 ).locked, false )
+        compare( cell( plainView, 0, 0 ).queued, false )
     }
 
     // The colour of the text: currentRow ? backgroundColor : colorTextWeak

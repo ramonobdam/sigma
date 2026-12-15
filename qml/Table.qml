@@ -12,8 +12,8 @@ FocusScope {
     id: control
 
     property bool empty: rows === 0
-    // The current object is locked by a running Monte Carlo simulation: it
-    // can't be edited
+    // The current object is locked by a Monte Carlo simulation: it can't be
+    // edited
     property bool locked: false
     property alias resizableColumns: headerView.resizableColumns
     property alias headerDelegate: headerView.delegate

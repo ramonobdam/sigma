@@ -29,6 +29,7 @@ OutputParameter::OutputParameter( QObject *parent )
         mError {},
         mComponents {},
         mMonteCarloRunning { false },
+        mQueued { false },
         mMonteCarlo { MonteCarlo( this ) },
         mLatentCorrelation {}
 {
@@ -44,6 +45,7 @@ OutputParameter::OutputParameter( const OutputParameter &op )
         mError { op.getError() },
         mComponents { op.getComponents() },
         mMonteCarloRunning { false },       // Not copied
+        mQueued { false },                  // Not copied
         mMonteCarlo { op.getMonteCarlo() },
         mLatentCorrelation { op.getLatentCorrelation() }
 {
@@ -102,7 +104,7 @@ Eigen::MatrixXd OutputParameter::getLatentCorrelation() const {
 
 
 MonteCarlo OutputParameter::getMonteCarlo() const {
-    if ( getLocked() ) {
+    if ( getRunning() ) {
         // The simulation thread changes the results: they can't be copied
         return MonteCarlo {};
     }
@@ -231,8 +233,8 @@ QStringList OutputParameter::getMonteCarloResults( bool csvMode ) const {
     if ( mValid ) {
         results[ 0 ] = getName( csvMode );
         results[ 1 ] = getUnit( csvMode );
-        results[ 2 ] = mMonteCarlo.getStatus( csvMode );
-        if ( !getLocked() && mMonteCarlo.getValid() ) {
+        results[ 2 ] = getMonteCarloStatus( csvMode );
+        if ( !getRunning() && mMonteCarlo.getValid() ) {
             results[ 3 ] = mMonteCarlo.getNumericalToleranceAsString();
             results[ 4 ] = mMonteCarlo.getMeanAsString( csvMode );
             results[ 5 ] = mMonteCarlo.getStdDeviationAsString( csvMode );
@@ -322,6 +324,16 @@ UncertaintyComponent * OutputParameter::getComponent( int row ) const {
 
 
 bool OutputParameter::getLocked() const {
+    return getRunning() || mQueued;
+}
+
+
+bool OutputParameter::getQueued() const {
+    return mQueued;
+}
+
+
+bool OutputParameter::getRunning() const {
     return mLocked || mMonteCarloRunning;
 }
 
@@ -337,6 +349,10 @@ QString OutputParameter::getMonteCarloSampleExportMessage() const {
 
 
 QString OutputParameter::getMonteCarloStatus( bool csvMode ) const {
+    if ( mQueued ) {
+        return csvMode ? StringUtils::addQuotes( sQueuedString ) :
+                         QString( sQueuedString );
+    }
     return mMonteCarlo.getStatus( csvMode );
 }
 
@@ -606,11 +622,21 @@ void OutputParameter::setMonteCarlo( const MonteCarlo &monteCarlo ) {
 }
 
 
+void OutputParameter::setQueued( bool queued ) {
+    if ( mQueued == queued ) return;
+
+    mQueued = queued;
+    emit lockedChanged();
+    emit monteCarloStatusChanged();
+}
+
+
 void OutputParameter::startMonteCarlo( const QUrl &sampleExportUrl ) {
     if ( mMonteCarloRunning ) return;
 
     // Lock the object before the thread starts
     mMonteCarloRunning = true;
+    mQueued = false;
     emit lockedChanged();
 
     // Ignore a stop request that was made after the previous simulation had

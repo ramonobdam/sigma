@@ -80,7 +80,8 @@ TestCase {
         truncateDOFCheckBox: "effectiveDOFTab",
         monteCarloDigitsField: "monteCarloTab",
         monteCarloBatchSizeField: "monteCarloTab",
-        monteCarloMaxBatchesField: "monteCarloTab"
+        monteCarloMaxBatchesField: "monteCarloTab",
+        monteCarloMaxSimulationsField: "monteCarloTab"
     } )
 
     // The settings before the tests, restored afterwards (appSettings is
@@ -109,6 +110,7 @@ TestCase {
         appSettings.setMonteCarloDigits( s.monteCarloDigits )
         appSettings.setMonteCarloBatchSize( s.monteCarloBatchSize )
         appSettings.setMonteCarloMaxNumOfBatches( s.monteCarloMaxNumOfBatches )
+        appSettings.setMonteCarloMaxSimulations( s.monteCarloMaxSimulations )
         // Without the project file path of test_saveAutoSave
         calculation.newProject()
     }
@@ -123,7 +125,8 @@ TestCase {
             truncateEffectiveDOF: appSettings.truncateEffectiveDOF,
             monteCarloDigits: appSettings.monteCarloDigits,
             monteCarloBatchSize: appSettings.monteCarloBatchSize,
-            monteCarloMaxNumOfBatches: appSettings.monteCarloMaxNumOfBatches
+            monteCarloMaxNumOfBatches: appSettings.monteCarloMaxNumOfBatches,
+            monteCarloMaxSimulations: appSettings.monteCarloMaxSimulations
         }
     }
 
@@ -203,7 +206,7 @@ TestCase {
 
     // ------------------------------------------------------- allValid, save()
 
-    // allValid: the acceptableInput of the 5 steppers (masking MC/DC: all
+    // allValid: the acceptableInput of the 6 steppers (masking MC/DC: all
     // true, each editable stepper false), with the decision of save() (Save
     // button). When the click gives the Save button the focus (e.g. Windows),
     // the stepper commits the unacceptable text first: the value is clamped
@@ -217,7 +220,10 @@ TestCase {
             { tag: "csvPrecision", field: "csvPrecisionField",
               setting: "csvPrecision" },
             { tag: "monteCarloDigits", field: "monteCarloDigitsField",
-              setting: "monteCarloDigits" }
+              setting: "monteCarloDigits" },
+            { tag: "monteCarloMaxSimulations",
+              field: "monteCarloMaxSimulationsField",
+              setting: "monteCarloMaxSimulations" }
         ]
     }
 
@@ -434,7 +440,10 @@ TestCase {
             { tag: "monteCarloBatchSize", item: "monteCarloBatchSizeField",
               setting: "monteCarloBatchSize", value: 1000000 },
             { tag: "monteCarloMaxBatches", item: "monteCarloMaxBatchesField",
-              setting: "monteCarloMaxNumOfBatches", value: 10000 }
+              setting: "monteCarloMaxNumOfBatches", value: 10000 },
+            { tag: "monteCarloMaxSimulations",
+              item: "monteCarloMaxSimulationsField",
+              setting: "monteCarloMaxSimulations", value: 3 }
         ]
     }
 
@@ -465,6 +474,9 @@ TestCase {
             { tag: "up_monteCarloMaxBatches", key: Qt.Key_Up,
               item: "monteCarloMaxBatchesField",
               setting: "monteCarloMaxNumOfBatches", value: 10000 },
+            { tag: "up_monteCarloMaxSimulations", key: Qt.Key_Up,
+              item: "monteCarloMaxSimulationsField",
+              setting: "monteCarloMaxSimulations", value: 3 },
             { tag: "down_displayPrecision", key: Qt.Key_Down,
               item: "displayPrecisionField", setting: "displayPrecision",
               value: 5 },
@@ -478,7 +490,10 @@ TestCase {
               setting: "monteCarloBatchSize", value: 10000 },
             { tag: "down_monteCarloMaxBatches", key: Qt.Key_Down,
               item: "monteCarloMaxBatchesField",
-              setting: "monteCarloMaxNumOfBatches", value: 100 }
+              setting: "monteCarloMaxNumOfBatches", value: 100 },
+            { tag: "down_monteCarloMaxSimulations", key: Qt.Key_Down,
+              item: "monteCarloMaxSimulationsField",
+              setting: "monteCarloMaxSimulations", value: 1 }
         ]
     }
 
@@ -529,7 +544,10 @@ TestCase {
             { tag: "csvPrecision", item: "csvPrecisionField",
               setting: "csvPrecision", text: "12" },
             { tag: "monteCarloDigits", item: "monteCarloDigitsField",
-              setting: "monteCarloDigits", text: "3" }
+              setting: "monteCarloDigits", text: "3" },
+            { tag: "monteCarloMaxSimulations",
+              item: "monteCarloMaxSimulationsField",
+              setting: "monteCarloMaxSimulations", text: "5" }
         ]
     }
 
@@ -583,7 +601,8 @@ TestCase {
         for ( let item of [ "displayPrecisionField", "csvPrecisionField",
                             "monteCarloDigitsField",
                             "monteCarloBatchSizeField",
-                            "monteCarloMaxBatchesField" ] ) {
+                            "monteCarloMaxBatchesField",
+                            "monteCarloMaxSimulationsField" ] ) {
             stepUp( w, item )
         }
         // All settings changed
@@ -615,6 +634,7 @@ TestCase {
         appSettings.setMonteCarloDigits( 1 )
         appSettings.setMonteCarloBatchSize( 1000 )
         appSettings.setMonteCarloMaxNumOfBatches( 100 )
+        appSettings.setMonteCarloMaxSimulations( 8 )
         const changed = currentSettings()
 
         const w = openWindow()

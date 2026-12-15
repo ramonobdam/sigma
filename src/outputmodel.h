@@ -60,7 +60,7 @@ public slots:
 protected:
     OutputParameter *getOutputParameter() const;
 
-    // The results don't depend on the locked state
+    // The results don't depend on the locked and queued state
     static bool onlyLockedChanged( const QList<int> &roles );
 
     ModelControl<InputParameter *> *mInputParameterModel;

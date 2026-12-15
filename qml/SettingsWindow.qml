@@ -21,7 +21,8 @@ BaseWindow {
                             csvPrecisionField.acceptableInput &&
                             monteCarloDigitsField.acceptableInput &&
                             monteCarloBatchSizeField.acceptableInput &&
-                            monteCarloMaxBatchesField.acceptableInput
+                            monteCarloMaxBatchesField.acceptableInput &&
+                            monteCarloMaxSimulationsField.acceptableInput
 
     // Tab with the first and the last field of its page, for the keyboard
     // navigation between the tab bar, the page and the buttons
@@ -70,6 +71,7 @@ BaseWindow {
         monteCarloDigitsField.storeInitial()
         monteCarloBatchSizeField.storeInitial()
         monteCarloMaxBatchesField.storeInitial()
+        monteCarloMaxSimulationsField.storeInitial()
     }
 
     function restoreInitialValues() {
@@ -84,6 +86,7 @@ BaseWindow {
         monteCarloDigitsField.restoreInitial()
         monteCarloBatchSizeField.restoreInitial()
         monteCarloMaxBatchesField.restoreInitial()
+        monteCarloMaxSimulationsField.restoreInitial()
     }
 
     windowTitle: "Settings"
@@ -169,7 +172,7 @@ BaseWindow {
 
                 text: "Monte Carlo simulation"
                 firstField: monteCarloDigitsField
-                lastField: monteCarloMaxBatchesField
+                lastField: monteCarloMaxSimulationsField
             }
         }
 
@@ -653,6 +656,55 @@ BaseWindow {
                     }
 
                     KeyNavigation.backtab: monteCarloBatchSizeField
+                    KeyNavigation.tab: monteCarloMaxSimulationsField
+                }
+
+                SigmaText {
+                    id: monteCarloMaxSimulationsLabel
+
+                    anchors {
+                        top: monteCarloMaxBatchesField.bottom
+                        topMargin: control.interFieldSpacing
+                        left: parent.left
+                    }
+
+                    text: "Maximum number of simultaneous simulations (" +
+                          monteCarloMaxSimulationsField.from +
+                          " to " +
+                          monteCarloMaxSimulationsField.to +
+                          ")"
+                }
+
+                Stepper {
+                    id: monteCarloMaxSimulationsField
+                    objectName: "monteCarloMaxSimulationsField"
+
+                    property int initial
+
+                    function storeInitial() {
+                        initial = value
+                    }
+
+                    function restoreInitial() {
+                        appSettings.setMonteCarloMaxSimulations( initial )
+                    }
+
+                    anchors {
+                        top: monteCarloMaxSimulationsLabel.bottom
+                        topMargin: control.bottomLabelSpacing
+                        left: parent.left
+                    }
+
+                    from: appSettings.minMonteCarloMaxSimulations
+                    to: appSettings.maxMonteCarloMaxSimulations
+                    value: appSettings.monteCarloMaxSimulations
+                    onValueModified: {
+                        if ( control.formActive ) {
+                            appSettings.setMonteCarloMaxSimulations( value )
+                        }
+                    }
+
+                    KeyNavigation.backtab: monteCarloMaxBatchesField
                     KeyNavigation.tab: saveButton
                 }
             }

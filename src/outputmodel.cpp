@@ -142,5 +142,13 @@ OutputParameter * OutputModel::getOutputParameter() const {
 
 bool OutputModel::onlyLockedChanged( const QList<int> &roles ) {
     // An empty list means that all roles can have changed
-    return roles == QList<int> { Model<OutputParameter>::lockedRole };
+    for ( const int role : roles ) {
+        if (
+            role != Model<OutputParameter>::lockedRole &&
+            role != Model<OutputParameter>::queuedRole
+        ) {
+            return false;
+        }
+    }
+    return !roles.isEmpty();
 }
