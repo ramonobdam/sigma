@@ -165,8 +165,6 @@ qt_add_qml_module( SigmaLib
         src/inputparameter.cpp
         src/inputparameter.h
         src/jsondiff.h
-        src/lockableitemselectionmodel.cpp
-        src/lockableitemselectionmodel.h
         src/mathconstants.h
         src/mixedcopulasampler.hpp
         src/model.hpp

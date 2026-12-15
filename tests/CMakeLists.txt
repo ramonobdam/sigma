@@ -30,8 +30,6 @@ add_library( SigmaCore STATIC
     ${SIGMA_SRC_DIR}/inputparameter.cpp
     ${SIGMA_SRC_DIR}/inputparameter.h
     ${SIGMA_SRC_DIR}/jsondiff.h
-    ${SIGMA_SRC_DIR}/lockableitemselectionmodel.cpp
-    ${SIGMA_SRC_DIR}/lockableitemselectionmodel.h
     ${SIGMA_SRC_DIR}/mathconstants.h
     ${SIGMA_SRC_DIR}/mixedcopulasampler.hpp
     ${SIGMA_SRC_DIR}/model.hpp

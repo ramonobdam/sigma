@@ -662,11 +662,6 @@ void InputParameter::notifyLockedChanged() {
 }
 
 
-void InputParameter::setSelectionLocked( bool locked ) {
-    mInputModel.setSelectionLocked( locked );
-}
-
-
 InputParameter * InputParameter::insertIntoModel( int row ) {
     // Insert this InputParameter into the model at row and add its name to the
     // symbol table, if its name is valid

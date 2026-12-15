@@ -1191,11 +1191,6 @@ void OutputParameter::notifyLockedChanged() {
 }
 
 
-void OutputParameter::setSelectionLocked( bool locked ) {
-    mOutputModel.setSelectionLocked( locked );
-}
-
-
 OutputParameter * OutputParameter::insertIntoModel( int row ) {
     // Insert this OutputParameter into the model at row if the name is valid
     if ( validName( mName ) ) {

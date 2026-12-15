@@ -647,11 +647,6 @@ void Correlation::notifyLockedChanged() {
 }
 
 
-void Correlation::setSelectionLocked( bool locked ) {
-    mCorrelationModel.setSelectionLocked( locked );
-}
-
-
 Correlation * Correlation::insertIntoModel( int row ) {
     // Insert this Correlation into the model at row if it is valid and unique
     if ( !getValid() ) {

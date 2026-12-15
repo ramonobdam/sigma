@@ -185,7 +185,6 @@ public:
     static void setCollectVariables( bool collect );
     // Notify the model that the locked state of its objects can have changed
     static void notifyLockedChanged();
-    static void setSelectionLocked( bool locked );
 
     static constexpr QLatin1StringView defaultName { "Y" };
     inline static const QList<int> columnWidths { 120, 180, 55, 140 };

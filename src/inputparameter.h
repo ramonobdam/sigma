@@ -144,7 +144,6 @@ public:
     );
     // Notify the model that the locked state of its objects can have changed
     static void notifyLockedChanged();
-    static void setSelectionLocked( bool locked );
 
     static constexpr QLatin1StringView defaultName { "X" };
     inline static const QList<int> columnWidths { 108, 55, 105, 148, 92, 144 };
