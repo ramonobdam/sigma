@@ -15,6 +15,8 @@ TableView {
     property string label: ""
     property string extra: ""
     property bool extraEnabled: true
+    // The context menu can duplicate the object of the row
+    property bool canDuplicate: false
     // The context menu can start and stop the Monte Carlo simulation
     property bool monteCarloItems: false
     property var upKeyFocusTarget: control
@@ -29,6 +31,10 @@ TableView {
     // The openRequested signal is usually connected to the same signal of the
     // context menu of the table delegate
     signal openRequested( edit: bool )
+
+    // The duplicateRequested signal is usually connected to the same signal of
+    // the context menu of the table delegate
+    signal duplicateRequested()
 
     // The extraRequested signal is usually connected to the same signal of the
     // context menu of the table delegate

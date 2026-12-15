@@ -127,6 +127,12 @@ public:
     // reports a change of the project file or its folder, and can be called
     // directly (e.g. when the main window becomes active).
     Q_INVOKABLE void checkProjectFile();
+    // Adds a copy of the selected parameter with a new default name, which
+    // becomes the selected parameter. A locked parameter can be duplicated
+    // too. The correlations of an input parameter and the Monte Carlo results
+    // of an output parameter aren't copied.
+    Q_INVOKABLE void duplicateInputParameter();
+    Q_INVOKABLE void duplicateOutputParameter();
     Q_INVOKABLE void removeCorrelation();
     Q_INVOKABLE void removeInputParameter();
     Q_INVOKABLE void removeOutputParameter();

@@ -16,6 +16,8 @@ BaseContextMenu {
     property bool extraEnabled: true
     property bool locked: false
     property bool addNewOnly: false
+    // Show the item to duplicate the object
+    property bool canDuplicate: false
     // Show the items to start and stop the Monte Carlo simulation of the
     // selected output parameter (for a table with output parameters)
     property bool monteCarloItems: false
@@ -41,6 +43,14 @@ BaseContextMenu {
         enabled: !control.locked
         onTriggered: { control.openRequested( true ) }
         visible: !control.addNewOnly && control.labelAvailable
+    }
+
+    ContextMenuItem {
+        // Also for a locked object, which isn't changed
+        objectName: "duplicateItem"
+        text: "Duplicate"
+        onTriggered: { control.duplicateRequested() }
+        visible: control.canDuplicate
     }
 
     ContextMenuItem {

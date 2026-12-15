@@ -106,6 +106,7 @@ TestCase {
                     }
                 }
                 label: "input parameter"
+                canDuplicate: true
                 locked: Properties.inputLocked
                 extra: "Correlations…"
                 upKeyFocusTarget: upTarget
@@ -620,6 +621,8 @@ TestCase {
               edit: true },
             { tag: "addNew", item: "addNewItem", signal: "openRequested",
               edit: false },
+            { tag: "duplicate", item: "duplicateItem",
+              signal: "duplicateRequested" },
             { tag: "delete", item: "deleteItem", signal: "deleteRequested" },
             { tag: "extra", item: "extraItem", signal: "extraRequested" }
         ]

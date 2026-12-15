@@ -19,6 +19,7 @@ Menu {
     property TableView tableView
 
     signal openRequested( edit: bool )
+    signal duplicateRequested()
     signal deleteRequested()
     signal extraRequested()
 
@@ -29,6 +30,11 @@ Menu {
         function onOpenRequested( edit ) {
             if ( tableView ) {
                 tableView.openRequested( edit )
+            }
+        }
+        function onDuplicateRequested() {
+            if ( tableView ) {
+                tableView.duplicateRequested()
             }
         }
         function onDeleteRequested() {

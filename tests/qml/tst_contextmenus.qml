@@ -382,6 +382,7 @@ TestCase {
         compare( menuItem( menu, "addNewItem" ).text,
                  "Add new input parameter…" )
         compare( menuItem( menu, "editItem" ).text, "Edit…" )
+        compare( menuItem( menu, "duplicateItem" ).text, "Duplicate" )
         compare( menuItem( menu, "deleteItem" ).text, "Delete…" )
         compare( menuItem( menu, "startItem" ).text,
                  "Start Monte Carlo simulation" )
@@ -403,6 +404,7 @@ TestCase {
         const items = [
             { item: "addNewItem", signal: "openRequested", edit: false },
             { item: "editItem", signal: "openRequested", edit: true },
+            { item: "duplicateItem", signal: "duplicateRequested" },
             { item: "deleteItem", signal: "deleteRequested" },
             { item: "extraItem", signal: "extraRequested" }
         ]
@@ -419,15 +421,16 @@ TestCase {
     function test_signals( data ) {
         failOnWarning( /TypeError|ReferenceError/ )
         const menu = tableMenu( { label: "input parameter",
-                                  extra: "Correlations…" } )
+                                  extra: "Correlations…",
+                                  canDuplicate: true } )
         if ( data.withTable ) {
             menu.tableView = tableView
         }
         const menuSpy = spy( menu, data.signal )
         const tableSpy = spy( tableView, data.signal )
         let otherSpies = []
-        for ( let s of [ "openRequested", "deleteRequested",
-                         "extraRequested" ] ) {
+        for ( let s of [ "openRequested", "duplicateRequested",
+                         "deleteRequested", "extraRequested" ] ) {
             if ( s !== data.signal ) {
                 otherSpies.push( spy( menu, s ), spy( tableView, s ) )
             }
@@ -454,6 +457,23 @@ TestCase {
         pasteTarget.text = "before"
         clickItem( menu, "copyItem" )
         compare( pasted(), "12.345" )
+    }
+
+    // ----------------------------------------- TableContextMenu: canDuplicate
+
+    // The visibility of Duplicate: canDuplicate (true, and false by default)
+    function test_duplicateVisible_data() {
+        return [
+            { tag: "default", properties: {}, visible: false },
+            { tag: "shown", properties: { canDuplicate: true }, visible: true }
+        ]
+    }
+
+    function test_duplicateVisible( data ) {
+        const menu = tableMenu( Object.assign( { label: "input parameter" },
+                                               data.properties ) )
+        openMenu( menu )
+        compare( menuItem( menu, "duplicateItem" ).visible, data.visible )
     }
 
     // -------------------------------------- TableContextMenu: monteCarloItems
@@ -608,7 +628,8 @@ TestCase {
     // ------------------------------------------------- a running simulation
 
     // editItem.enabled and deleteItem.enabled: !locked, extraItem.enabled:
-    // extraEnabled, while a simulation runs. Add new and Copy stay enabled.
+    // extraEnabled, while a simulation runs. Add new, Duplicate and Copy stay
+    // enabled.
     function test_locked_data() {
         return [
             { tag: "locked", locked: true, extraEnabled: true },
@@ -623,9 +644,11 @@ TestCase {
                                   value: "1.5",
                                   extra: "Correlations…",
                                   extraEnabled: data.extraEnabled,
+                                  canDuplicate: true,
                                   locked: data.locked } )
         openMenu( menu )
         verify( menuItem( menu, "addNewItem" ).enabled )
+        verify( menuItem( menu, "duplicateItem" ).enabled )
         compare( menuItem( menu, "editItem" ).enabled, !data.locked )
         compare( menuItem( menu, "deleteItem" ).enabled, !data.locked )
         verify( menuItem( menu, "copyItem" ).enabled )

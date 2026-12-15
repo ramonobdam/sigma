@@ -44,6 +44,10 @@ private slots:
 
     void addInputAndOutputParameter_compilesAndIsSelected();
     void addInputParameter_undoRedoRestoresModel();
+    void duplicateParameter_nothingSelected_changesNothing();
+    void duplicateInputParameter_addsCopyWithNewName();
+    void duplicateOutputParameter_addsCopyWithoutMonteCarloResults();
+    void duplicateParameter_locked_isAllowed();
 
     void addCorrelation_cascadesToOutputsAndIsUndoable();
     void addInputParameter_cascadesToOutputsAndIsUndoable();
@@ -397,6 +401,143 @@ void tst_uncertaintycalculation::addInputParameter_undoRedoRestoresModel() {
     calc.redo();
     QCOMPARE( InputParameter::getAll().size(), 1 );
     QCOMPARE( InputParameter::getAll().first()->getName(), QString( "X1" ) );
+}
+
+
+void tst_uncertaintycalculation::
+duplicateParameter_nothingSelected_changesNothing() {
+    UncertaintyCalculation calc {};
+    calc.duplicateInputParameter();
+    calc.duplicateOutputParameter();
+    QCOMPARE( InputParameter::getAll().size(), 0 );
+    QCOMPARE( OutputParameter::getAll().size(), 0 );
+    QVERIFY( !UndoStack::instance().canUndo() );
+}
+
+
+void tst_uncertaintycalculation::duplicateInputParameter_addsCopyWithNewName() {
+    UncertaintyCalculation calc {};
+    addSimpleProject( calc );
+
+    // X3 is the first free name after X1 and X2
+    InputParameter mass {};
+    mass.setName( "Mass" );
+    mass.setUnit( "kg" );
+    mass.setNominalValue( 2.5 );
+    mass.setStdUncertainty( 0.1 );
+    mass.setDistribution( Distribution::Type::uniform );
+    mass.setDOFInfinite( false );
+    mass.setDOF( 7 );
+    calc.addInputParameter( &mass );
+    const InputParameter *original { InputParameter::getByName( "Mass" ) };
+    QVERIFY( original );
+
+    calc.duplicateInputParameter();
+    QCOMPARE( InputParameter::getAll().size(), 4 );
+    const InputParameter *copy { InputParameter::getAll().last() };
+    QCOMPARE( copy->getName(), QString( "X3" ) );
+    QCOMPARE( InputParameter::getSelected(), copy );
+    QVERIFY( copy->getId() != original->getId() );
+    QCOMPARE( copy->getUnit(), original->getUnit() );
+    QCOMPARE( copy->getNominalValue(), original->getNominalValue() );
+    QCOMPARE( copy->getStdUncertainty(), original->getStdUncertainty() );
+    QCOMPARE( copy->getDistribution(), original->getDistribution() );
+    QCOMPARE( copy->getDOFInfinite(), original->getDOFInfinite() );
+    QCOMPARE( copy->getDOF(), original->getDOF() );
+    QCOMPARE( original->getName(), QString( "Mass" ) );
+
+    // One step to undo
+    calc.undo();
+    QCOMPARE( InputParameter::getAll().size(), 3 );
+    QVERIFY( !InputParameter::getByName( "X3" ) );
+    calc.redo();
+    QVERIFY( InputParameter::getByName( "X3" ) );
+
+    // The correlation of X1 isn't copied
+    QVERIFY( selectRow( InputParameter::getInputModel(), 0 ) );
+    calc.duplicateInputParameter();
+    QVERIFY( InputParameter::getByName( "X4" ) );
+    QCOMPARE( Correlation::getAll().size(), 1 );
+}
+
+
+void tst_uncertaintycalculation::
+duplicateOutputParameter_addsCopyWithoutMonteCarloResults() {
+    UncertaintyCalculation calc {};
+    addSimpleProject( calc );
+    OutputParameter area {};
+    area.setName( "Area" );
+    area.setUnit( "m2" );
+    area.setFormula( "X1 * X2" );
+    area.setConfidence( 0.9 );
+    calc.addOutputParameter( &area );
+    const OutputParameter *original { OutputParameter::getByName( "Area" ) };
+    QVERIFY( original );
+    QSignalSpy finishedSpy {
+        &calc,
+        &UncertaintyCalculation::monteCarloFinished
+    };
+    QVERIFY( calc.runMonteCarlo() );
+    QVERIFY( finishedSpy.wait( 30000 ) );
+    QVERIFY( original->getMonteCarloValid() );
+
+    // Y2 is the first free name after Y1
+    calc.duplicateOutputParameter();
+    QCOMPARE( OutputParameter::getAll().size(), 3 );
+    const OutputParameter *copy { OutputParameter::getAll().last() };
+    QCOMPARE( copy->getName(), QString( "Y2" ) );
+    QCOMPARE( OutputParameter::getSelected(), copy );
+    QVERIFY( copy->getId() != original->getId() );
+    QCOMPARE( copy->getUnit(), original->getUnit() );
+    QCOMPARE( copy->getFormula(), original->getFormula() );
+    QCOMPARE( copy->getConfidence(), original->getConfidence() );
+    QVERIFY( copy->getValid() );
+    QCOMPARE(
+        copy->getCombinedStdUncertainty(),
+        original->getCombinedStdUncertainty()
+    );
+    QVERIFY( !copy->getMonteCarloValid() );
+    QVERIFY( original->getMonteCarloValid() );
+
+    // One step to undo, and the simulation of the copy can be started
+    calc.undo();
+    QVERIFY( !OutputParameter::getByName( "Y2" ) );
+    calc.redo();
+    copy = OutputParameter::getByName( "Y2" );
+    QVERIFY( copy );
+    QVERIFY( selectOutput( "Y2" ) );
+    QVERIFY( calc.runMonteCarlo() );
+    QVERIFY( finishedSpy.wait( 30000 ) );
+    QVERIFY( copy->getMonteCarloValid() );
+}
+
+
+void tst_uncertaintycalculation::duplicateParameter_locked_isAllowed() {
+    // The parameters of a running simulation: the copies aren't locked
+    UncertaintyCalculation calc {};
+    addSimpleProject( calc );
+    const LongSimulations longSimulations {};
+    QVERIFY( selectRow( InputParameter::getInputModel(), 0 ) );
+    QVERIFY( selectOutput( "Y1" ) );
+    QVERIFY( calc.runMonteCarlo() );
+    const OutputParameter *y1 { OutputParameter::getByName( "Y1" ) };
+    QVERIFY( y1->getRunning() );
+    QVERIFY( InputParameter::getByName( "X1" )->getLocked() );
+
+    calc.duplicateInputParameter();
+    const InputParameter *x3 { InputParameter::getByName( "X3" ) };
+    QVERIFY( x3 );
+    QVERIFY( !x3->getLocked() );
+
+    calc.duplicateOutputParameter();
+    const OutputParameter *y2 { OutputParameter::getByName( "Y2" ) };
+    QVERIFY( y2 );
+    QVERIFY( y2->getValid() );
+    QVERIFY( !y2->getLocked() );
+    QVERIFY( y1->getRunning() );
+
+    calc.stopAllMonteCarlo();
+    QTRY_VERIFY_WITH_TIMEOUT( !y1->getLocked(), 30000 );
 }
 
 

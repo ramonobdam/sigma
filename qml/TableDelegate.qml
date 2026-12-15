@@ -70,6 +70,7 @@ Rectangle {
             label: control.tv.label
             extra: control.tv.extra
             extraEnabled: control.tv.extraEnabled
+            canDuplicate: control.tv.canDuplicate
             monteCarloItems: control.tv.monteCarloItems
             locked: control.locked
         }

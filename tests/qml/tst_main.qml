@@ -571,9 +571,11 @@ TestCase {
                             "autoSaveMenuItem", "clearMenuItem",
                             "exportCSVMenuItem", "undoHistoryMenuItem",
                             "clearProjectMenuItem", "addInputMenuItem",
-                            "editInputMenuItem", "deleteInputMenuItem",
+                            "editInputMenuItem", "duplicateInputMenuItem",
+                            "deleteInputMenuItem",
                             "correlationsMenuItem", "addOutputMenuItem",
-                            "editOutputMenuItem", "deleteOutputMenuItem",
+                            "editOutputMenuItem", "duplicateOutputMenuItem",
+                            "deleteOutputMenuItem",
                             "startMenuItem", "startExportMenuItem",
                             "startAllMenuItem" ] ) {
             compare( item( name ).enabled, !windowOpen, name )
@@ -624,8 +626,10 @@ TestCase {
         waitShown( "clearDialog" )
     }
 
-    // The text of the Edit and Delete menu items: inputParamAvailable ? name
-    // : "" and outputParamAvailable ? name : ""
+    // The text of the Edit, Duplicate and Delete menu items:
+    // inputParamAvailable ? name : "" and outputParamAvailable ? name : "".
+    // Duplicate is enabled with a parameter: ...ParamAvailable && !windowOpen
+    // (see also test_menuItemsEnabled).
     function test_editDeleteText_data() {
         return [
             { tag: "noParameters", parameters: false },
@@ -646,6 +650,51 @@ TestCase {
         compare( item( "editOutputMenuItem" ).text, "Edit" + output + "…" )
         compare( item( "deleteOutputMenuItem" ).text,
                  "Delete" + output + "…" )
+        compare( item( "duplicateInputMenuItem" ).text, "Duplicate" + input )
+        compare( item( "duplicateOutputMenuItem" ).text, "Duplicate" + output )
+        compare( item( "duplicateInputMenuItem" ).enabled, data.parameters )
+        compare( item( "duplicateOutputMenuItem" ).enabled, data.parameters )
+    }
+
+    // Duplicate of the menus and of the context menus of the tables: the copy
+    // is added to the table without opening a window, and becomes the
+    // selected parameter. The context menu duplicates the clicked row.
+    function test_duplicate_data() {
+        return [
+            { tag: "inputMenu", menuItem: "duplicateInputMenuItem",
+              table: "inputTable", name: "X3" },
+            { tag: "outputMenu", menuItem: "duplicateOutputMenuItem",
+              table: "outputTable", name: "Y3" },
+            { tag: "inputContextMenu", table: "inputTable", name: "X3" },
+            { tag: "outputContextMenu", table: "outputTable", name: "Y3" }
+        ]
+    }
+
+    function test_duplicate( data ) {
+        addTwoOutputs()
+        const table = item( data.table )
+        if ( data.menuItem ) {
+            selectRow( 0 )
+            trigger( data.menuItem )
+        }
+        else {
+            focusTable( table, 1 )
+            rightClick( cell( table, 0, 0 ) )
+            clickContextMenuItem( testCase.main, "duplicateItem" )
+        }
+        tryCompare( table, "rows", 3 )
+        tryCompare( table.tableView, "currentRow", 2 )
+        verify( !Properties.windowOpen )
+        if ( data.table === "inputTable" ) {
+            compare( Properties.inputName, data.name )
+        }
+        else {
+            // The measurement function of Y1
+            compare( Properties.outputName, data.name )
+            verify( calculation.outputValid )
+            outputFixture.setToSelected()
+            compare( outputFixture.getFormula(), "X1 * 2" )
+        }
     }
 
     // The window title: Properties.macOS ? "" : Properties.windowTitle (one
@@ -1159,10 +1208,12 @@ TestCase {
             clearProjectMenuItem: false,
             addInputMenuItem: true,
             editInputMenuItem: !locked,
+            duplicateInputMenuItem: true,
             deleteInputMenuItem: !locked,
             correlationsMenuItem: true,
             addOutputMenuItem: true,
             editOutputMenuItem: !locked,
+            duplicateOutputMenuItem: true,
             deleteOutputMenuItem: !locked,
             startMenuItem: !locked,
             startExportMenuItem: !locked,

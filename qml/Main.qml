@@ -605,6 +605,19 @@ ApplicationWindow {
                 }
 
                 SigmaMenuBarMenuItem {
+                    objectName: "duplicateInputMenuItem"
+                    text: "Duplicate" +
+                          (
+                              Properties.inputParamAvailable ?
+                                  ( " " + Properties.inputName ) :
+                                  ""
+                          )
+                    enabled: Properties.inputParamAvailable &&
+                             !Properties.windowOpen
+                    onTriggered: { calculation.duplicateInputParameter() }
+                }
+
+                SigmaMenuBarMenuItem {
                     objectName: "deleteInputMenuItem"
                     text: "Delete" +
                           (
@@ -661,6 +674,19 @@ ApplicationWindow {
                                  Properties.windowOpen
                              )
                     onTriggered: { openOutputParam( true ) }
+                }
+
+                SigmaMenuBarMenuItem {
+                    objectName: "duplicateOutputMenuItem"
+                    text: "Duplicate" +
+                          (
+                              Properties.outputParamAvailable ?
+                                  ( " " + Properties.outputName ) :
+                                  ""
+                          )
+                    enabled: Properties.outputParamAvailable &&
+                             !Properties.windowOpen
+                    onTriggered: { calculation.duplicateOutputParameter() }
                 }
 
                 SigmaMenuBarMenuItem {
@@ -910,6 +936,10 @@ ApplicationWindow {
                             label: "input parameter"
                             locked: Properties.inputLocked
                             extra: "Correlations…"
+                            canDuplicate: true
+                            onDuplicateRequested: {
+                                calculation.duplicateInputParameter()
+                            }
                             onDeleteRequested: { deleteInputParam() }
                             onOpenRequested: ( edit ) => openInputParam( edit )
                             onExtraRequested: { openCorrelations() }
@@ -1002,6 +1032,10 @@ ApplicationWindow {
                             label: "output parameter"
                             locked: Properties.outputLocked
                             monteCarloItems: true
+                            canDuplicate: true
+                            onDuplicateRequested: {
+                                calculation.duplicateOutputParameter()
+                            }
                             onDeleteRequested: { deleteOutputParam() }
                             onOpenRequested: ( edit ) => openOutputParam( edit )
                             upKeyFocusTarget: addOutputParamButton

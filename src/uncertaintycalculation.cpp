@@ -704,6 +704,27 @@ bool UncertaintyCalculation::newProject() {
 }
 
 
+void UncertaintyCalculation::duplicateInputParameter() {
+    const InputParameter *parameter { InputParameter::getSelected() };
+    if ( parameter ) {
+        InputParameter newParameter { *parameter };
+        newParameter.setName( getNewInputParameterName() );
+        addInputParameter( &newParameter );
+    }
+}
+
+
+void UncertaintyCalculation::duplicateOutputParameter() {
+    const OutputParameter *parameter { OutputParameter::getSelected() };
+    if ( parameter ) {
+        // Adding the copy compiles it, which resets the Monte Carlo results
+        OutputParameter newParameter { *parameter };
+        newParameter.setName( getNewOutputParameterName() );
+        addOutputParameter( &newParameter );
+    }
+}
+
+
 void UncertaintyCalculation::removeCorrelation() {
     QUuid id { Correlation::getSelectedId() };
     if ( !id.isNull() ) {
