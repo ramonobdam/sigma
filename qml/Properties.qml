@@ -265,7 +265,7 @@ QtObject {
         outputParamAvailable ? ( " " + outputName ) : ""
     readonly property string menuTextStart: "Start" + menuTextOutputName
     readonly property string menuTextStartExport:
-        "Start" + menuTextOutputName + " and export samples..."
+        "Start" + menuTextOutputName + " and export samples…"
     readonly property string menuTextStop: "Stop" + menuTextOutputName
     property string buttonTextCancel: "Cancel"
     property string buttonTextClose: "Close"

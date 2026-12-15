@@ -24,7 +24,7 @@ import Sigma
 // - BaseContextMenu, the interactive list (Window.window ? ... : false):
 //   the menu is only shown in a window, so the list never lacks one.
 //
-// Not covered: "Start and export samples..." of TableContextMenu and
+// Not covered: "Start and export samples…" of TableContextMenu and
 // MonteCarloContextMenu (it opens samplesDialog, an id of the main window that
 // doesn't exist here) and the purely visual bindings (colours, animations).
 // Copy uses the real clipboard of the system.
@@ -268,7 +268,7 @@ TestCase {
         const menu = tableMenu( { parent: w.contentItem,
                                   label: "input parameter",
                                   value: "1.5",
-                                  extra: "Correlations..." } )
+                                  extra: "Correlations…" } )
         openMenu( menu )
         const list = menu.contentItem
         // The menu is limited to the window only when it's too low for it
@@ -378,19 +378,19 @@ TestCase {
     function test_texts() {
         const menu = tableMenu( { label: "input parameter",
                                   value: "1.5",
-                                  extra: "Correlations..." } )
+                                  extra: "Correlations…" } )
         compare( menuItem( menu, "addNewItem" ).text,
-                 "Add new input parameter..." )
-        compare( menuItem( menu, "editItem" ).text, "Edit..." )
-        compare( menuItem( menu, "deleteItem" ).text, "Delete..." )
+                 "Add new input parameter…" )
+        compare( menuItem( menu, "editItem" ).text, "Edit…" )
+        compare( menuItem( menu, "deleteItem" ).text, "Delete…" )
         compare( menuItem( menu, "startItem" ).text,
                  "Start Monte Carlo simulation" )
         compare( menuItem( menu, "startExportItem" ).text,
-                 "Start and export samples..." )
+                 "Start and export samples…" )
         compare( menuItem( menu, "stopItem" ).text,
                  "Stop Monte Carlo simulation" )
         compare( menuItem( menu, "copyItem" ).text, "Copy value '1.5'" )
-        compare( menuItem( menu, "extraItem" ).text, "Correlations..." )
+        compare( menuItem( menu, "extraItem" ).text, "Correlations…" )
     }
 
     // ---------------------------------------------- TableContextMenu: actions
@@ -419,7 +419,7 @@ TestCase {
     function test_signals( data ) {
         failOnWarning( /TypeError|ReferenceError/ )
         const menu = tableMenu( { label: "input parameter",
-                                  extra: "Correlations..." } )
+                                  extra: "Correlations…" } )
         if ( data.withTable ) {
             menu.tableView = tableView
         }
@@ -621,7 +621,7 @@ TestCase {
         startSimulation()
         const menu = tableMenu( { label: "input parameter",
                                   value: "1.5",
-                                  extra: "Correlations...",
+                                  extra: "Correlations…",
                                   extraEnabled: data.extraEnabled,
                                   locked: data.locked } )
         openMenu( menu )

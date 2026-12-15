@@ -24,7 +24,7 @@ BaseContextMenu {
     ContextMenuItem {
         id: addNewItem
         objectName: "addNewItem"
-        text: "Add new " + control.label + "..."
+        text: "Add new " + control.label + "…"
         onTriggered: { control.openRequested( false ) }
         visible: control.labelAvailable
     }
@@ -37,7 +37,7 @@ BaseContextMenu {
     ContextMenuItem {
         id: editItem
         objectName: "editItem"
-        text: "Edit..."
+        text: "Edit…"
         enabled: !control.locked
         onTriggered: { control.openRequested( true ) }
         visible: !control.addNewOnly && control.labelAvailable
@@ -46,7 +46,7 @@ BaseContextMenu {
     ContextMenuItem {
         id: deleteItem
         objectName: "deleteItem"
-        text: "Delete..."
+        text: "Delete…"
         enabled: !control.locked
         onTriggered: { control.deleteRequested() }
         visible: !control.addNewOnly && control.labelAvailable
@@ -71,7 +71,7 @@ BaseContextMenu {
 
     ContextMenuItem {
         objectName: "startExportItem"
-        text: "Start and export samples..."
+        text: "Start and export samples…"
         enabled: MenuState.canStartMonteCarlo(
             calculation.outputValid,
             Properties.outputLocked,

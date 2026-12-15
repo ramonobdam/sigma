@@ -33,7 +33,7 @@ import Sigma
 //   platform and the window manager (offscreen on Linux).
 // - store*ColumnWidths(): only called when Main is destroyed.
 // - The bar colors of the histogram (the 'outside' delegate property).
-// - Export results to CSV file... in the context menus: it opens the native
+// - Export results to CSV file… in the context menus: it opens the native
 //   file dialog (only its enabled state is checked).
 //
 // The context menus and tables themselves are covered by
@@ -601,7 +601,7 @@ TestCase {
         tryVerify( () => inputCount() === 1 )
     }
 
-    // The Settings... menu item (Ctrl+,) opens the settings window. Skipped
+    // The Settings… menu item (Ctrl+,) opens the settings window. Skipped
     // on macOS: Cmd+, is handled by the application menu, only when the test
     // application is the active application (not when CTest runs it from a
     // terminal).
@@ -613,8 +613,8 @@ TestCase {
         waitShown( "settingsWindow" )
     }
 
-    // The Clear... menu item (Ctrl+Delete) opens the clear dialog. The
-    // shortcut is also used by 'Clear project...' in the Edit menu.
+    // The Clear… menu item (Ctrl+Delete) opens the clear dialog. The
+    // shortcut is also used by 'Clear project…' in the Edit menu.
     function test_clearShortcut() {
         keyClick( Qt.Key_Delete, Qt.ControlModifier )
         waitShown( "clearDialog" )
@@ -636,12 +636,12 @@ TestCase {
         }
         const input = data.parameters ? " X1" : ""
         const output = data.parameters ? " Y1" : ""
-        compare( item( "editInputMenuItem" ).text, "Edit" + input + "..." )
+        compare( item( "editInputMenuItem" ).text, "Edit" + input + "…" )
         compare( item( "deleteInputMenuItem" ).text,
-                 "Delete" + input + "..." )
-        compare( item( "editOutputMenuItem" ).text, "Edit" + output + "..." )
+                 "Delete" + input + "…" )
+        compare( item( "editOutputMenuItem" ).text, "Edit" + output + "…" )
         compare( item( "deleteOutputMenuItem" ).text,
-                 "Delete" + output + "..." )
+                 "Delete" + output + "…" )
     }
 
     // The window title: Properties.macOS ? "" : Properties.windowTitle (one
@@ -991,7 +991,7 @@ TestCase {
         compare( Properties.outputName, data.name )
         const name = data.name === "" ? "" : " " + data.name
         const texts = [ "Start" + name,
-                        "Start" + name + " and export samples...", "Start all",
+                        "Start" + name + " and export samples…", "Start all",
                         "Stop" + name, "Stop all" ]
         const firstTexts = ( menu ) => {
             const result = []
@@ -1507,11 +1507,11 @@ TestCase {
         rightClick( cell( table, 1, 0 ) )
         tryCompare( table.tableView, "currentRow", 1 )
         compare( contextMenuItem( testCase.main, "editItem" ).text,
-                 "Edit..." )
+                 "Edit…" )
         compare( contextMenuItem( testCase.main, "deleteItem" ).text,
-                 "Delete..." )
+                 "Delete…" )
         compare( contextMenuItem( testCase.main, "extraItem" ).text,
-                 "Correlations..." )
+                 "Correlations…" )
         clickContextMenuItem( testCase.main, data.item )
         const w = waitShown( data.window )
         if ( data.edit !== undefined ) {
@@ -1552,9 +1552,9 @@ TestCase {
         focusTable( table, 0 )
         rightClick( cell( table, 0, 0 ) )
         compare( contextMenuItem( testCase.main, "editItem" ).text,
-                 "Edit..." )
+                 "Edit…" )
         compare( contextMenuItem( testCase.main, "deleteItem" ).text,
-                 "Delete..." )
+                 "Delete…" )
         clickContextMenuItem( testCase.main, data.item )
         const w = waitShown( data.window )
         if ( data.edit !== undefined ) {
@@ -1563,7 +1563,7 @@ TestCase {
     }
 
     // The context menus of the input and output cards (without a table):
-    // Add new opens the window to add a parameter, Correlations... of the
+    // Add new opens the window to add a parameter, Correlations… of the
     // input card opens the CorrelationsWindow. Only Add new and the extra
     // item are shown (addNewOnly).
     function test_cardContextMenu_data() {
@@ -1602,7 +1602,7 @@ TestCase {
         verify( !w.edit )
     }
 
-    // Export results to CSV file... in the context menus of the results card,
+    // Export results to CSV file… in the context menus of the results card,
     // the results and budget tables and the Monte Carlo card: shown, and
     // enabled unless a simulation runs (also when another output parameter is
     // selected)
@@ -1640,7 +1640,7 @@ TestCase {
             rightClick( cell( item( data.table ), 0, 0 ) )
         }
         const i = contextMenuItem( testCase.main, data.item )
-        compare( i.text, "Export results to CSV file..." )
+        compare( i.text, "Export results to CSV file…" )
         compare( i.enabled, !data.running )
         closeContextMenu( i )
     }

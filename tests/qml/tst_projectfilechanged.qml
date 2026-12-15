@@ -102,7 +102,7 @@ TestCase {
                 title: "Project file removed",
                 headerEnd: "' has been removed",
                 primaryText: "Save project",
-                secondaryText: "Save project as...",
+                secondaryText: "Save project as…",
                 tertiaryVisible: true
             }
         ]

@@ -99,7 +99,7 @@ BaseContextMenu {
 
     ContextMenuItem {
         objectName: "exportItem"
-        text: "Export results to CSV file..."
+        text: "Export results to CSV file…"
         onTriggered: { control.extraRequested() }
         enabled: !Properties.monteCarloRunning
     }

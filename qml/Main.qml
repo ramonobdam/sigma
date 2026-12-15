@@ -402,7 +402,7 @@ ApplicationWindow {
                 SigmaMenuBarMenuItem {
                     objectName: "settingsMenuItem"
                     // Moved to Application Menu on Mac by the OS
-                    text: "Settings..."
+                    text: "Settings…"
                     // StandardKey.Preferences gives Cmd+, on macOS, but on
                     // Windows it's the (rare) dedicated Settings key
                     shortcut: Qt.platform.os === "osx" ? StandardKey.Preferences
@@ -416,7 +416,7 @@ ApplicationWindow {
                 SigmaMenuBarMenuItem {
                     objectName: "aboutMenuItem"
                     // Moved to Application Menu on Mac by the OS
-                    text: "About " + Application.name + "..."
+                    text: "About " + Application.name
                     enabled: !Properties.windowOpen
                     onTriggered: { openAbout() }
                 }
@@ -439,7 +439,7 @@ ApplicationWindow {
 
                 SigmaMenuBarMenuItem {
                     objectName: "newMenuItem"
-                    text: "New..."
+                    text: "New…"
                     shortcut: StandardKey.New
                     enabled: MenuState.canOpen( Properties.monteCarloRunning,
                                                 Properties.windowOpen )
@@ -448,7 +448,7 @@ ApplicationWindow {
 
                 SigmaMenuBarMenuItem {
                     objectName: "openMenuItem"
-                    text: "Open..."
+                    text: "Open…"
                     shortcut: StandardKey.Open
                     enabled: MenuState.canOpen( Properties.monteCarloRunning,
                                                 Properties.windowOpen )
@@ -474,7 +474,7 @@ ApplicationWindow {
 
                 SigmaMenuBarMenuItem {
                     objectName: "saveAsMenuItem"
-                    text: "Save As..."
+                    text: "Save As…"
                     shortcut: StandardKey.SaveAs
                     enabled: MenuState.canOpen( Properties.monteCarloRunning,
                                                 Properties.windowOpen )
@@ -511,7 +511,7 @@ ApplicationWindow {
 
                 SigmaMenuBarMenuItem {
                     objectName: "clearMenuItem"
-                    text: "Clear..."
+                    text: "Clear…"
                     shortcut: "Ctrl+Delete"
                     onTriggered: { clearProject() }
                     enabled: MenuState.canOpen( Properties.monteCarloRunning,
@@ -522,7 +522,7 @@ ApplicationWindow {
 
                 SigmaMenuBarMenuItem {
                     objectName: "exportCSVMenuItem"
-                    text: "Export results to CSV file..."
+                    text: "Export results to CSV file…"
                     shortcut: "Ctrl+E"
                     onTriggered: { openCSV() }
                     enabled: MenuState.canOpen( Properties.monteCarloRunning,
@@ -554,7 +554,7 @@ ApplicationWindow {
 
                 SigmaMenuBarMenuItem {
                     objectName: "undoHistoryMenuItem"
-                    text: "Undo history..."
+                    text: "Undo history…"
                     shortcut: "Ctrl+Shift+H"
                     enabled: MenuState.canOpen( Properties.monteCarloRunning,
                                                 Properties.windowOpen )
@@ -565,7 +565,7 @@ ApplicationWindow {
 
                 SigmaMenuBarMenuItem {
                     objectName: "clearProjectMenuItem"
-                    text: "Clear project..."
+                    text: "Clear project…"
                     shortcut: "Ctrl+Delete"
                     onTriggered: { clearProject() }
                     enabled: MenuState.canOpen( Properties.monteCarloRunning,
@@ -579,7 +579,7 @@ ApplicationWindow {
 
                 SigmaMenuBarMenuItem {
                     objectName: "addInputMenuItem"
-                    text: "Add new..."
+                    text: "Add new…"
                     shortcut: "Ctrl+Shift+I"
                     enabled: !Properties.windowOpen
                     onTriggered: { openInputParam( false ) }
@@ -595,7 +595,7 @@ ApplicationWindow {
                                   ( " " + Properties.inputName ) :
                                    ""
                           )
-                          + "..."
+                          + "…"
                     enabled: MenuState.canEditParameter(
                                  Properties.inputLocked,
                                  Properties.inputParamAvailable,
@@ -612,7 +612,7 @@ ApplicationWindow {
                                   ( " " + Properties.inputName ) :
                                   ""
                           ) +
-                          "..."
+                          "…"
                     enabled: MenuState.canEditParameter(
                                  Properties.inputLocked,
                                  Properties.inputParamAvailable,
@@ -625,7 +625,7 @@ ApplicationWindow {
 
                 SigmaMenuBarMenuItem {
                     objectName: "correlationsMenuItem"
-                    text: "Correlations..."
+                    text: "Correlations…"
                     shortcut: "Ctrl+Shift+C"
                     enabled: !Properties.windowOpen
                     onTriggered: { openCorrelations() }
@@ -638,7 +638,7 @@ ApplicationWindow {
 
                 SigmaMenuBarMenuItem {
                     objectName: "addOutputMenuItem"
-                    text: "Add new..."
+                    text: "Add new…"
                     shortcut: "Ctrl+Shift+O"
                     enabled: !Properties.windowOpen
                     onTriggered: { openOutputParam( false ) }
@@ -654,7 +654,7 @@ ApplicationWindow {
                                   ( " " + Properties.outputName ) :
                                   ""
                           ) +
-                          "..."
+                          "…"
                     enabled: MenuState.canEditParameter(
                                  Properties.outputLocked,
                                  Properties.outputParamAvailable,
@@ -671,7 +671,7 @@ ApplicationWindow {
                                   ( " " + Properties.outputName ) :
                                   ""
                           )
-                          + "..."
+                          + "…"
                     enabled: MenuState.canEditParameter(
                                  Properties.outputLocked,
                                  Properties.outputParamAvailable,
@@ -828,7 +828,7 @@ ApplicationWindow {
                         title: "Input parameters"
                         ContextMenu.menu: TableContextMenu {
                             label: "input parameter"
-                            extra: "Correlations..."
+                            extra: "Correlations…"
                             addNewOnly: true
                             onOpenRequested: ( edit ) => openInputParam( edit )
                             onExtraRequested: { openCorrelations() }
@@ -909,7 +909,7 @@ ApplicationWindow {
                             }
                             label: "input parameter"
                             locked: Properties.inputLocked
-                            extra: "Correlations..."
+                            extra: "Correlations…"
                             onDeleteRequested: { deleteInputParam() }
                             onOpenRequested: ( edit ) => openInputParam( edit )
                             onExtraRequested: { openCorrelations() }
@@ -1030,7 +1030,7 @@ ApplicationWindow {
 
                     title: Properties.titleCombinedUncertainty
                     ContextMenu.menu: TableContextMenu {
-                        extra: "Export results to CSV file..."
+                        extra: "Export results to CSV file…"
                         extraEnabled: !Properties.monteCarloRunning
                         onExtraRequested: { openCSV() }
                     }
@@ -1057,7 +1057,7 @@ ApplicationWindow {
                         headerDelegate: HeaderDelegate {
                             columnWidthProvider: window.getResultsColumnWidth
                         }
-                        extra: "Export results to CSV file..."
+                        extra: "Export results to CSV file…"
                         extraEnabled: !Properties.monteCarloRunning
                         onExtraRequested: { openCSV() }
                         Component.onDestruction:
@@ -1100,7 +1100,7 @@ ApplicationWindow {
                             columnWidthProvider: window.getBudgetColumnWidth
 
                         }
-                        extra: "Export results to CSV file..."
+                        extra: "Export results to CSV file…"
                         extraEnabled: !Properties.monteCarloRunning
                         onExtraRequested: { openCSV() }
                         Component.onDestruction:

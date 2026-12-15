@@ -16,7 +16,7 @@ import QtQuick
 //                               Properties.windowOpen )
 QtObject {
 
-    // Project actions and the undo history (e.g. 'Project > New...'): not
+    // Project actions and the undo history (e.g. 'Project > New…'): not
     // while any simulation runs
     function canOpen( monteCarloRunning, windowOpen ) {
         return !monteCarloRunning && !windowOpen

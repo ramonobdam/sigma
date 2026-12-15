@@ -197,7 +197,7 @@ TestCase {
         // Regression: Cancel in the changed dialog while the removed dialog is
         // pending. The removed dialog is shown after the click has been
         // handled, so the click doesn't act on it (in the removed mode the
-        // same button is 'Save project as...').
+        // same button is 'Save project as…').
         const dialog = createDialog()
         const monitor = createMonitor( dialog )
         monitor.request( ProjectFileChanged.Changed )

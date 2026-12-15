@@ -107,7 +107,7 @@ TestCase {
                 }
                 label: "input parameter"
                 locked: Properties.inputLocked
-                extra: "Correlations..."
+                extra: "Correlations…"
                 upKeyFocusTarget: upTarget
                 downKeyFocusTarget: downTarget
                 leftKeyFocusTarget: leftTarget
@@ -629,9 +629,9 @@ TestCase {
         openContextMenu( inputTable.tableView, 1, 0 )
         tryCompare( inputTable.tableView, "currentRow", 1 )
         compare( menuItem( "copyItem" ).text, "Copy value 'X2'" )
-        compare( menuItem( "addNewItem" ).text, "Add new input parameter..." )
-        compare( menuItem( "editItem" ).text, "Edit..." )
-        compare( menuItem( "extraItem" ).text, "Correlations..." )
+        compare( menuItem( "addNewItem" ).text, "Add new input parameter…" )
+        compare( menuItem( "editItem" ).text, "Edit…" )
+        compare( menuItem( "extraItem" ).text, "Correlations…" )
         clickMenuItem( data.item )
         compare( tableSpy.count, 1 )
         if ( data.edit !== undefined ) {

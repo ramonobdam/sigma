@@ -113,7 +113,7 @@ BaseDialog {
         control.removed ? tertiaryButton : secondaryButton
 
     // Changed: BaseDialog's secondary button ('Cancel') hides the dialog
-    secondaryButton.text: control.removed ? "Save project as..." :
+    secondaryButton.text: control.removed ? "Save project as…" :
                                             Properties.buttonTextCancel
     secondaryButton.onClicked: {
         if ( control.removed ) {
