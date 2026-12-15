@@ -68,6 +68,7 @@ Rectangle {
             parameter: control.tv.parameter
             extra: control.tv.extra
             extraEnabled: control.tv.extraEnabled
+            monteCarloItems: control.tv.monteCarloItems
             locked: control.locked
         }
     }

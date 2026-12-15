@@ -32,6 +32,7 @@ FocusScope {
     property alias parameter: tableView.parameter
     property alias extra: tableView.extra
     property alias extraEnabled: tableView.extraEnabled
+    property alias monteCarloItems: tableView.monteCarloItems
     property alias showHeader: headerView.visible
 
     signal openRequested( edit: bool )

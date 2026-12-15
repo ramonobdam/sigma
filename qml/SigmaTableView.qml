@@ -16,6 +16,8 @@ TableView {
     property string parameter: ""
     property string extra: ""
     property bool extraEnabled: true
+    // The context menu can start and stop the Monte Carlo simulation
+    property bool monteCarloItems: false
     property var upKeyFocusTarget: control
     property var downKeyFocusTarget: control
     property var leftKeyFocusTarget: control

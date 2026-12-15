@@ -1505,4 +1505,34 @@ TestCase {
         clickContextMenuItem( testCase.main, "stopItem" )
         tryVerify( () => !Properties.outputLocked, 30000 )
     }
+
+    // Start and Stop in the context menu of the output parameters table apply
+    // to the clicked row, which is selected (Y1, while Y2 was selected). The
+    // input parameters table doesn't have them.
+    function test_outputTableMonteCarloItems() {
+        setLongSimulation()
+        addTwoOutputs()
+        const root = rootItem( testCase.main )
+        rightClick( cell( item( "inputTable" ), 0, 0 ) )
+        const editItem = contextMenuItem( testCase.main, "editItem" )
+        compare( visibleItem( root, "startItem" ), null )
+        compare( visibleItem( root, "startExportItem" ), null )
+        compare( visibleItem( root, "stopItem" ), null )
+        closeContextMenu( editItem )
+
+        const table = item( "outputTable" )
+        compare( Properties.outputName, "Y2" )
+        rightClick( cell( table, 0, 0 ) )
+        clickContextMenuItem( testCase.main, "startItem" )
+        tryVerify( () => Properties.monteCarloRunning )
+        compare( Properties.outputName, "Y1" )
+        verify( Properties.outputLocked )
+        selectOutput( 1 )
+        verify( !Properties.outputLocked )
+
+        rightClick( cell( table, 0, 0 ) )
+        clickContextMenuItem( testCase.main, "stopItem" )
+        tryVerify( () => !Properties.monteCarloRunning, 30000 )
+        compare( Properties.outputName, "Y1" )
+    }
 }

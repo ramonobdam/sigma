@@ -24,10 +24,10 @@ import Sigma
 // - BaseContextMenu, the interactive list (Window.window ? ... : false):
 //   the menu is only shown in a window, so the list never lacks one.
 //
-// Not covered: "Start and export samples..." of MonteCarloContextMenu (it
-// opens samplesDialog, an id of the main window that doesn't exist here) and
-// the purely visual bindings (colours, animations). Copy uses the real
-// clipboard of the system.
+// Not covered: "Start and export samples..." of TableContextMenu and
+// MonteCarloContextMenu (it opens samplesDialog, an id of the main window that
+// doesn't exist here) and the purely visual bindings (colours, animations).
+// Copy uses the real clipboard of the system.
 TestCase {
     id: testCase
 
@@ -460,6 +460,56 @@ TestCase {
         pasteTarget.text = "before"
         clickItem( menu, "copyItem" )
         compare( pasted(), "12.345" )
+    }
+
+    // -------------------------------------- TableContextMenu: monteCarloItems
+
+    // The visibility of the items to start and stop a simulation and of the
+    // rule above them: monteCarloItems (true, and false by default)
+    function test_monteCarloItemsVisible_data() {
+        return [
+            { tag: "default", properties: {}, visible: false },
+            { tag: "shown", properties: { monteCarloItems: true },
+              visible: true }
+        ]
+    }
+
+    function test_monteCarloItemsVisible( data ) {
+        const menu = tableMenu( Object.assign( { label: "output parameter",
+                                                 parameter: "Y1",
+                                                 value: "1.5" },
+                                               data.properties ) )
+        openMenu( menu )
+        for ( let name of [ "monteCarloRule", "startItem", "startExportItem",
+                            "stopItem" ] ) {
+            compare( menuItem( menu, name ).visible, data.visible, name )
+        }
+        compare( menuItem( menu, "startItem" ).text,
+                 "Start Monte Carlo simulation" )
+        compare( menuItem( menu, "startExportItem" ).text,
+                 "Start and export samples..." )
+        compare( menuItem( menu, "stopItem" ).text,
+                 "Stop Monte Carlo simulation" )
+    }
+
+    // The enabled bindings of the items (see test_monteCarloEnabled)
+    function test_monteCarloItemsEnabled_data() {
+        return test_monteCarloEnabled_data()
+    }
+
+    function test_monteCarloItemsEnabled( data ) {
+        if ( data.running ) {
+            startSimulation()
+        }
+        else if ( data.output ) {
+            addValidOutput()
+        }
+        const menu = tableMenu( { label: "output parameter",
+                                  monteCarloItems: true } )
+        openMenu( menu )
+        compare( menuItem( menu, "startItem" ).enabled, data.start )
+        compare( menuItem( menu, "startExportItem" ).enabled, data.start )
+        compare( menuItem( menu, "stopItem" ).enabled, data.stop )
     }
 
     // ------------------------------------------------- MonteCarloContextMenu

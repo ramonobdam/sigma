@@ -17,6 +17,9 @@ BaseContextMenu {
     property bool extraEnabled: true
     property bool locked: false
     property bool addNewOnly: false
+    // Show the items to start and stop the Monte Carlo simulation of the
+    // selected output parameter (for a table with output parameters)
+    property bool monteCarloItems: false
     readonly property string space: parameter.length > 0 ? " " : ""
     readonly property bool labelAvailable: label.length > 0
 
@@ -49,6 +52,47 @@ BaseContextMenu {
         enabled: !control.locked
         onTriggered: { control.deleteRequested() }
         visible: !control.addNewOnly && control.labelAvailable
+    }
+
+    ContextMenuRule {
+        objectName: "monteCarloRule"
+        visible: control.monteCarloItems
+    }
+
+    ContextMenuItem {
+        objectName: "startItem"
+        text: "Start Monte Carlo simulation"
+        enabled: MenuState.canStartMonteCarlo(
+            calculation.outputValid,
+            Properties.outputLocked,
+            Properties.windowOpen
+        )
+        onTriggered: { calculation.runMonteCarlo() }
+        visible: control.monteCarloItems
+    }
+
+    ContextMenuItem {
+        objectName: "startExportItem"
+        text: "Start and export samples..."
+        enabled: MenuState.canStartMonteCarlo(
+            calculation.outputValid,
+            Properties.outputLocked,
+            Properties.windowOpen
+        )
+        onTriggered: { samplesDialog.open() }
+        visible: control.monteCarloItems
+    }
+
+    ContextMenuItem {
+        objectName: "stopItem"
+        text: "Stop Monte Carlo simulation"
+        enabled: MenuState.canStopMonteCarlo(
+            calculation.outputValid,
+            Properties.outputLocked,
+            Properties.windowOpen
+        )
+        onTriggered: { calculation.stopMonteCarlo() }
+        visible: control.monteCarloItems
     }
 
     ContextMenuRule {

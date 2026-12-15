@@ -1000,6 +1000,7 @@ ApplicationWindow {
                             label: "output parameter"
                             parameter: Properties.outputName
                             locked: Properties.outputLocked
+                            monteCarloItems: true
                             onDeleteRequested: { deleteOutputParam() }
                             onOpenRequested: ( edit ) => openOutputParam( edit )
                             upKeyFocusTarget: addOutputParamButton
