@@ -983,14 +983,14 @@ ApplicationWindow {
                             headerDelegate: HeaderDelegate {
                                 // The first column header delegate shows the
                                 // (in)valid icon
-                                useValid: column === 0
+                                useStatus: column === 0
 
                                 columnWidthProvider: window.getOutputColumnWidth
                             }
                             delegate: DefaultTableDelegate {
                                 // The first column table delegate shows the
                                 // (in)valid icon or the lock symbol
-                                useValid: column === 0
+                                useStatus: column === 0
                                 columnWidthProvider: window.getOutputColumnWidth
                                 TableView.editDelegate: Component {
                                     Item {

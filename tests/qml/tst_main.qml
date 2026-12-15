@@ -1471,15 +1471,15 @@ TestCase {
         verify( !dialog.subText.includes( "is used by" ) )
     }
 
-    // The headers of the input and output table: the lock symbol and the valid
-    // icon, only in the first column (HeaderDelegate useIcon: useValid ||
+    // The headers of the input and output table: the lock symbol and the info
+    // symbol, only in the first column (HeaderDelegate useIcon: useStatus ||
     // useLocked, with each true and both false)
     function test_headerIcons_data() {
         return [
             { tag: "input", table: "inputTable",
               icon: Properties.lockIcon },
             { tag: "output", table: "outputTable",
-              icon: Properties.validIcon }
+              icon: Properties.infoIcon }
         ]
     }
 

@@ -220,6 +220,7 @@ QtObject {
     property string invalidIcon: "\uf00d"
     property string lockIcon: "\uf023"
     property string clockIcon: "\uf017"
+    property string infoIcon: "\uf129"
     property string warningIcon: "\u0021"
     property string triangleExclamationIcon: "\uf071"
     property string circleXmarkIcon: "\uf057"

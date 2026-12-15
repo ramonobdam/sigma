@@ -6,16 +6,16 @@ import QtQuick
 import Sigma
 
 // Delegate component for table headers with an optional icon on the left side:
-// the valid icon (useValid), or the lock symbol (useLocked) for tables without
-// a valid icon
+// the info symbol (useStatus), or the lock symbol (useLocked) for tables that
+// only show whether an object is locked
 Item {
     id: control
 
     required property int column
     required property string display
-    property bool useValid: false
+    property bool useStatus: false
     property bool useLocked: false
-    readonly property bool useIcon: useValid || useLocked
+    readonly property bool useIcon: useStatus || useLocked
     property bool lastColumn: column === ( TableView.view.columns - 1 )
     property var columnWidthProvider:
         function( column ) { return Properties.defaultTableWidth }
@@ -55,7 +55,9 @@ Item {
                    0
 
         visible: control.useIcon
-        text: control.useValid ? Properties.validIcon : Properties.lockIcon
+        // With useStatus, the column shows several states: valid, invalid,
+        // locked and queued
+        text: control.useStatus ? Properties.infoIcon : Properties.lockIcon
         font.family: Fonts.fontAwesome.font.family
         font.pixelSize: Properties.fontSizeValidIcon
         color: Properties.colorTextStrong

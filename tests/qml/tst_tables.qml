@@ -39,7 +39,7 @@ TestCase {
 
     // The options of the delegates of scaleView
     property bool useScale: false
-    property bool useValid: false
+    property bool useStatus: false
     property bool useLocked: false
 
     // The window of the tables (like the main window in the application), with
@@ -133,7 +133,7 @@ TestCase {
             }
             delegate: DefaultTableDelegate {
                 useScale: testCase.useScale
-                useValid: testCase.useValid
+                useStatus: testCase.useStatus
                 useLocked: testCase.useLocked
             }
         }
@@ -187,7 +187,7 @@ TestCase {
         inputTable.extraEnabled = true
         testCase.editCount = 0
         testCase.useScale = false
-        testCase.useValid = false
+        testCase.useStatus = false
         testCase.useLocked = false
         scaleModel.setProperty( 0, "display", "1.5" )
         scaleModel.setProperty( 0, "decoration", 2 )
@@ -651,17 +651,17 @@ TestCase {
     // --------------------------------------------------- DefaultTableDelegate
 
     // icon and validColor: decoration ? ... (valid and invalid), and the valid
-    // icon and its separator: useValid ? ... (shown or not)
+    // icon and its separator: useStatus ? ... (shown or not)
     function test_valid_data() {
         return [
-            { tag: "valid", useValid: true, decoration: 1 },
-            { tag: "invalid", useValid: true, decoration: 0 },
-            { tag: "noValid", useValid: false, decoration: 1 }
+            { tag: "valid", useStatus: true, decoration: 1 },
+            { tag: "invalid", useStatus: true, decoration: 0 },
+            { tag: "noValid", useStatus: false, decoration: 1 }
         ]
     }
 
     function test_valid( data ) {
-        testCase.useValid = data.useValid
+        testCase.useStatus = data.useStatus
         scaleModel.setProperty( 0, "decoration", data.decoration )
         const c = cell( scaleView, 0, 0 )
         tryCompare( c, "decoration", data.decoration )
@@ -671,34 +671,34 @@ TestCase {
                                data.decoration ? Properties.colorSuccess500 :
                                                  Properties.colorError500 ) )
         const validRectangle = item( c, "validRectangle" )
-        compare( validRectangle.visible, data.useValid )
+        compare( validRectangle.visible, data.useStatus )
         compare( validRectangle.width,
-                 data.useValid ? Properties.validIconWidth : 0 )
+                 data.useStatus ? Properties.validIconWidth : 0 )
         compare( item( c, "separatorLeft" ).width,
-                 data.useValid ? Properties.borderWidth : 0 )
+                 data.useStatus ? Properties.borderWidth : 0 )
     }
 
-    // The lock symbol. useIcon: useValid || useLocked, showLock: useIcon &&
-    // locked, showIcon: useValid || showLock (masking MC/DC). The lock symbol
+    // The lock symbol. useIcon: useStatus || useLocked, showLock: useIcon &&
+    // locked, showIcon: useStatus || showLock (masking MC/DC). The lock symbol
     // replaces the (in)valid icon. With only useLocked, the space of the icon
     // is reserved, but empty when the row isn't locked.
     function test_locked_data() {
         return [
-            { tag: "validLocked", useValid: true, useLocked: false,
+            { tag: "validLocked", useStatus: true, useLocked: false,
               locked: true, reserved: true, shown: true },
-            { tag: "validNotLocked", useValid: true, useLocked: false,
+            { tag: "validNotLocked", useStatus: true, useLocked: false,
               locked: false, reserved: true, shown: true },
-            { tag: "lockedOnly", useValid: false, useLocked: true,
+            { tag: "lockedOnly", useStatus: false, useLocked: true,
               locked: true, reserved: true, shown: true },
-            { tag: "lockedOnlyNotLocked", useValid: false, useLocked: true,
+            { tag: "lockedOnlyNotLocked", useStatus: false, useLocked: true,
               locked: false, reserved: true, shown: false },
-            { tag: "noIconLocked", useValid: false, useLocked: false,
+            { tag: "noIconLocked", useStatus: false, useLocked: false,
               locked: true, reserved: false, shown: false }
         ]
     }
 
     function test_locked( data ) {
-        testCase.useValid = data.useValid
+        testCase.useStatus = data.useStatus
         testCase.useLocked = data.useLocked
         scaleModel.setProperty( 0, "decoration", 1 )
         scaleModel.setProperty( 0, "locked", data.locked )
@@ -723,24 +723,24 @@ TestCase {
     // (useIcon)
     function test_queued_data() {
         return [
-            { tag: "queued", useValid: true, queued: true },
-            { tag: "notQueued", useValid: true, queued: false },
-            { tag: "noIcon", useValid: false, queued: true }
+            { tag: "queued", useStatus: true, queued: true },
+            { tag: "notQueued", useStatus: true, queued: false },
+            { tag: "noIcon", useStatus: false, queued: true }
         ]
     }
 
     function test_queued( data ) {
-        testCase.useValid = data.useValid
+        testCase.useStatus = data.useStatus
         scaleModel.setProperty( 0, "decoration", 1 )
         scaleModel.setProperty( 0, "locked", true )
         scaleModel.setProperty( 0, "queued", data.queued )
         const c = cell( scaleView, 0, 0 )
         tryCompare( c, "locked", true )
         tryCompare( c, "queued", data.queued )
-        compare( c.icon, !data.useValid ? Properties.validIcon :
-                                          data.queued ? Properties.clockIcon :
-                                                        Properties.lockIcon )
-        compare( item( c, "validRectangle" ).visible, data.useValid )
+        compare( c.icon, !data.useStatus ? Properties.validIcon :
+                                           data.queued ? Properties.clockIcon :
+                                                         Properties.lockIcon )
+        compare( item( c, "validRectangle" ).visible, data.useStatus )
     }
 
     // locked: model?.locked ?? false (a model without the 'locked' role), and

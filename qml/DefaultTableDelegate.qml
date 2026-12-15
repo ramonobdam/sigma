@@ -6,19 +6,19 @@ import QtQuick
 import Sigma
 
 // Table delegate with optional icon on the left and color scale on the right.
-// The icon shows whether the object is valid (useValid), and a lock symbol when
-// it's locked by a Monte Carlo simulation (useValid or useLocked), or a clock
-// symbol when its own simulation is queued. With only useLocked, the space of
-// the icon is empty when the object isn't locked.
+// With useStatus, the icon shows the status of the object: valid, invalid,
+// locked by a Monte Carlo simulation (lock symbol), or its own simulation is
+// queued (clock symbol). With only useLocked, the space of the icon is empty
+// when the object isn't locked.
 TableDelegate {
     id: control
 
     property bool useScale: false
-    property bool useValid: false
+    property bool useStatus: false
     property bool useLocked: false
-    readonly property bool useIcon: useValid || useLocked
+    readonly property bool useIcon: useStatus || useLocked
     readonly property bool showLock: useIcon && locked
-    readonly property bool showIcon: useValid || showLock
+    readonly property bool showIcon: useStatus || showLock
     readonly property string lockedIcon: queued ? Properties.clockIcon :
                                                   Properties.lockIcon
     property string icon: showLock ? lockedIcon :
