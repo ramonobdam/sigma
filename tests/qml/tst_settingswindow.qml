@@ -68,6 +68,21 @@ TestCase {
         signalName: "valueModified"
     }
 
+    // The tab of each field
+    readonly property var tabs: ( {
+        radioButtonSystem: "colorSchemeTab",
+        radioButtonLight: "colorSchemeTab",
+        radioButtonDark: "colorSchemeTab",
+        autoSaveCheckBox: "projectTab",
+        restoreLastProjectCheckBox: "projectTab",
+        displayPrecisionField: "significantDigitsTab",
+        csvPrecisionField: "significantDigitsTab",
+        truncateDOFCheckBox: "effectiveDOFTab",
+        monteCarloDigitsField: "monteCarloTab",
+        monteCarloBatchSizeField: "monteCarloTab",
+        monteCarloMaxBatchesField: "monteCarloTab"
+    } )
+
     // The settings before the tests, restored afterwards (appSettings is
     // shared by all test files)
     property var initialSettings: ({})
@@ -131,6 +146,31 @@ TestCase {
         return w
     }
 
+    function showTab( w, objectName ) {
+        // Click the tab
+        const tab = helpers.item( w, objectName )
+        mouseClick( tab )
+        verify( tab.checked )
+    }
+
+    function pageItem( w, objectName ) {
+        // The item on one of the pages, after showing its page
+        showTab( w, testCase.tabs[ objectName ] )
+        const item = helpers.item( w, objectName )
+        tryVerify( () => item.visible )
+        return item
+    }
+
+    function focusName( w ) {
+        // The objectName of the item with the focus (or of its parent, e.g.
+        // the stepper of a text field)
+        let item = w.activeFocusItem
+        while ( item && item.objectName === "" ) {
+            item = item.parent
+        }
+        return item ? item.objectName : ""
+    }
+
     function addParameter( name ) {
         fixture.setName( name )
         fixture.setUnit( "m" )
@@ -142,7 +182,7 @@ TestCase {
 
     function stepUp( w, objectName ) {
         // Click the up indicator of a stepper (valueModified())
-        const field = helpers.item( w, objectName )
+        const field = pageItem( w, objectName )
         mouseClick( field.up.indicator )
     }
 
@@ -191,7 +231,7 @@ TestCase {
             return
         }
         // Below the minimum of 1
-        const field = helpers.item( w, data.field )
+        const field = pageItem( w, data.field )
         helpers.replaceText( field, "0" )
         verify( !field.acceptableInput )
         verify( !w.allValid )
@@ -236,7 +276,7 @@ TestCase {
         verify( Properties.unsavedChanges )
 
         const w = openWindow()
-        const checkBox = helpers.item( w, "autoSaveCheckBox" )
+        const checkBox = pageItem( w, "autoSaveCheckBox" )
         if ( data.click ) {
             mouseClick( checkBox )
         }
@@ -245,6 +285,84 @@ TestCase {
         tryVerify( () => !w.visible )
         compare( Properties.unsavedChanges, !data.saved )
         appSettings.setAutoSaveProject( false )
+    }
+
+    // ------------------------------------------------------------------- tabs
+
+    // Each tab shows its own page, and the window has the same size for all
+    // tabs. The Tab key goes from the tab bar through the fields of the page
+    // and the buttons, and back.
+    function test_tabs_data() {
+        return [
+            { tag: "colorScheme", tab: "colorSchemeTab" },
+            { tag: "project", tab: "projectTab" },
+            { tag: "significantDigits", tab: "significantDigitsTab" },
+            { tag: "effectiveDOF", tab: "effectiveDOFTab" },
+            { tag: "monteCarlo", tab: "monteCarloTab" }
+        ]
+    }
+
+    function test_tabs( data ) {
+        const w = openWindow()
+        const height = w.height
+        showTab( w, data.tab )
+        let fields = []
+        for ( let name in testCase.tabs ) {
+            const visible = testCase.tabs[ name ] === data.tab
+            compare( helpers.item( w, name ).visible, visible, name )
+            if ( visible ) {
+                fields.push( name )
+            }
+        }
+        compare( w.height, height )
+
+        // The tabs fit in the window
+        const tabBar = helpers.item( w, "tabBar" )
+        const lastTab = tabBar.itemAt( tabBar.count - 1 )
+        compare( lastTab.x + lastTab.width, tabBar.width )
+
+        const order = fields.concat(
+                  [ "saveButton", "cancelButton", "resetButton", "tabBar" ] )
+        compare( focusName( w ), "tabBar" )
+        for ( let name of order ) {
+            keyClick( Qt.Key_Tab )
+            compare( focusName( w ), name )
+        }
+        order.pop()
+        for ( let name of order.reverse().concat( [ "tabBar" ] ) ) {
+            keyClick( Qt.Key_Backtab, Qt.ShiftModifier )
+            compare( focusName( w ), name )
+        }
+    }
+
+    // Text typed in a stepper is committed (and clamped) when another tab is
+    // chosen, so a field on a hidden page can't prevent saving
+    function test_tabCommitsText_data() {
+        return [
+            { tag: "click", click: true },
+            { tag: "ctrlTab", click: false }
+        ]
+    }
+
+    function test_tabCommitsText( data ) {
+        const w = openWindow()
+        const field = pageItem( w, "displayPrecisionField" )
+        helpers.replaceText( field, "0" )
+        verify( !w.allValid )
+        if ( data.click ) {
+            showTab( w, "effectiveDOFTab" )
+        }
+        else {
+            keyClick( Qt.Key_Tab, Properties.macOS ? Qt.MetaModifier :
+                                                     Qt.ControlModifier )
+        }
+        verify( helpers.item( w, "effectiveDOFTab" ).checked )
+        verify( !field.visible )
+        verify( w.allValid )
+        compare( appSettings.displayPrecision,
+                 appSettings.minDisplayPrecision )
+        mouseClick( helpers.item( w, "saveButton" ) )
+        tryVerify( () => !w.visible )
     }
 
     // ----------------------------------------------------------- color scheme
@@ -266,7 +384,7 @@ TestCase {
     function test_theme( data ) {
         appSettings.setDisplayTheme( data.initial )
         const w = openWindow()
-        const radioButton = helpers.item( w, data.click )
+        const radioButton = pageItem( w, data.click )
         mouseClick( radioButton )
         verify( radioButton.checked )
         compare( appSettings.displayTheme, data.theme )
@@ -292,7 +410,7 @@ TestCase {
     function test_checkBoxes( data ) {
         const initial = appSettings[ data.setting ]
         const w = openWindow()
-        const checkBox = helpers.item( w, data.item )
+        const checkBox = pageItem( w, data.item )
         compare( checkBox.checked, initial )
         mouseClick( checkBox )
         compare( appSettings[ data.setting ], !initial )
@@ -366,7 +484,7 @@ TestCase {
 
     function test_stepperArrowKeys( data ) {
         const w = openWindow()
-        const field = helpers.item( w, data.item )
+        const field = pageItem( w, data.item )
         const value = field.value
         field.forceActiveFocus()
         tryVerify( () => field.activeFocus )
@@ -389,7 +507,7 @@ TestCase {
     function test_stepperArrowKeysAtLimit( data ) {
         appSettings.setDisplayPrecision( data.precision )
         const w = openWindow()
-        const field = helpers.item( w, "displayPrecisionField" )
+        const field = pageItem( w, "displayPrecisionField" )
         valueModifiedSpy.target = field
         valueModifiedSpy.clear()
         field.forceActiveFocus()
@@ -418,7 +536,7 @@ TestCase {
     function test_stepperNotCommittedAfterCancel( data ) {
         const initial = appSettings[ data.setting ]
         const w = openWindow()
-        const field = helpers.item( w, data.item )
+        const field = pageItem( w, data.item )
         helpers.replaceText( field, data.text )
         verify( field.acceptableInput )
         keyClick( Qt.Key_Escape )
@@ -435,7 +553,7 @@ TestCase {
     // is hidden.
     function test_stepperTextDiscardedAfterEscape() {
         const w = openWindow()
-        const field = helpers.item( w, "displayPrecisionField" )
+        const field = pageItem( w, "displayPrecisionField" )
         const precision = appSettings.displayPrecision
         const text = field.text
         helpers.replaceText( field,
@@ -458,10 +576,10 @@ TestCase {
     function test_cancelRestoresAll() {
         const initial = currentSettings()
         const w = openWindow()
-        mouseClick( helpers.item( w, "radioButtonDark" ) )
-        mouseClick( helpers.item( w, "autoSaveCheckBox" ) )
-        mouseClick( helpers.item( w, "restoreLastProjectCheckBox" ) )
-        mouseClick( helpers.item( w, "truncateDOFCheckBox" ) )
+        mouseClick( pageItem( w, "radioButtonDark" ) )
+        mouseClick( pageItem( w, "autoSaveCheckBox" ) )
+        mouseClick( pageItem( w, "restoreLastProjectCheckBox" ) )
+        mouseClick( pageItem( w, "truncateDOFCheckBox" ) )
         for ( let item of [ "displayPrecisionField", "csvPrecisionField",
                             "monteCarloDigitsField",
                             "monteCarloBatchSizeField",

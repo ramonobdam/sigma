@@ -129,6 +129,8 @@ qt_add_qml_module( SigmaLib
         qml/SigmaScrollBar.qml
         qml/SigmaScrollIndicator.qml
         qml/SigmaSplitView.qml
+        qml/SigmaTabBar.qml
+        qml/SigmaTabButton.qml
         qml/SigmaTableView.qml
         qml/SigmaText.qml
         qml/SigmaTextField.qml
