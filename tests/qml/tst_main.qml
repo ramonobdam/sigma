@@ -1739,6 +1739,7 @@ TestCase {
         contextMenuItem( testCase.main, "addNewItem" )
         const root = rootItem( testCase.main )
         compare( visibleItem( root, "editItem" ), null )
+        compare( visibleItem( root, "duplicateItem" ), null )
         compare( visibleItem( root, "deleteItem" ), null )
         clickContextMenuItem( testCase.main, data.item )
         const w = waitShown( data.window )
