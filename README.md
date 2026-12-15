@@ -450,45 +450,45 @@ When saving a project or using `--to-json`, *Sigma* adds a `monteCarlo` object w
 
 | File | Focus |
 |---|---|
-| `tst_correlation` | Correlation validity, uniqueness, consistency with the other correlations, JSON round-trip, diff application |
-| `tst_demoprojects` | Regression tests for all demo projects defined in `demo_projects.json`. Runs each project via the CLI and compares the saved `.sig` and exported `.csv` against reference results. |
-| `tst_diffutil` | Undo/redo snapshot/diff/transaction engine, clean (saved) state of the undo stack |
-| `tst_distribution` | Inverse-CDFs for all distributions, distribution/string mapping, normal CDF lower tail, inverse normal CDF accuracy (AS241) and round trip, Student's t quantile, CDF and coverage factor (also for non-integer degrees of freedom and degrees of freedom below 0.5), Student's t sampling |
-| `tst_inputparameter` | Input parameter validation, ExprTk symbol table, JSON round-trip, model CRUD |
-| `tst_mixedcopulasampler` | Portable uniform/normal generator (fixed values for a fixed seed on every platform), direct sampling of normal variables, latent correlation, inverse-CDF mapping, correlation matrix factorization (incl. correlations of -1 and 1), invalid correlation matrix |
-| `tst_model` | Table model of the parameters and correlations: no signals for changes of an empty model, refused row removals, locked state |
-| `tst_montecarlo` | Monte Carlo full simulation convergence loop, request stop, reset results, JSON round-trip, sample export, results independent of the thread count, minimum number of batches, perfect and inconsistent correlations, reading the state while the simulation runs in its own thread, stopping a running simulation when it is destroyed |
-| `tst_outputmodel` | Results and uncertainty budget tables: follow the selected output parameter, updated for changes of that output parameter and of the input parameters, no outdated results after a removal, not reset when only the locked state changes |
-| `tst_outputparameter` | Output parameter expression compilation, correlation/error-handling cases, GUM budget calculation validated against the [JCGM 100](https://doi.org/10.59161/JCGM100-2008E) Annex H.1 demo project's reference numbers, effective degrees of freedom with and without truncation (also for a negative denominator with correlated input parameters), stopping a running simulation when the output parameter is destroyed, copying an output parameter while its simulation runs, locked output parameters, input parameters and correlations during a simulation |
-| `tst_projectfilemonitor` | Detecting changes and removal of the open project file (signals emitted once, file system notifications incl. an atomic replace, changes outside the loaded data, skipped items, files that can't be loaded), unsaved changes and Auto Save after a detected change or removal, regression cases comparing the detection with the loaded project |
-| `tst_qml` | Qt Quick tests of the QML components (see [Qt Quick tests](#qt-quick-tests)) |
-| `tst_samplebatch` | Monte Carlo sample batch generation, reproducibility, correlated sampling, invalid-output handling, minimum batch size |
-| `tst_samplewriter` | CSV export of Monte Carlo samples (header, round-trip precision, no file without commit), valid and unique sample file names |
-| `tst_statistics` | Mean/std-dev, coverage-interval bounds, histogram |
-| `tst_stringutils` | Number/CSV formatting helpers, Unicode locale behaviour, URL to absolute path, local path and file name conversion |
-| `tst_uncertaintycalculation` | Add/remove/update input parameter/output parameter/correlation, delete cascades, JSON round-trip, project load/save (incl. invalid project files and Auto Save), unsaved changes state following the undo/redo system (no-op edits, undo/redo to the saved state, new/loaded projects, external edits of the project file), load/save/new project while a Monte Carlo simulation runs, no histogram of a locked output parameter, results updated when the simulation has finished, no simulation of an invalid or already running output parameter, concurrent simulations (own transactions, sample export file in use, postponed Auto Save, starting and stopping all), locked state of the objects used by running simulations, refused changes of locked objects and refused project actions, allowed changes of other objects without effect on the results, project export, undo/redo system, units model, output parameter references |
-| `tst_uncertaintycomponent` | Input parameter properties, sensitivity (partial derivative), component/correlation contributions, Welch-Satterthwaite, correlated component uniqueness |
+| `tst_correlation.cpp` | Validity, uniqueness and consistency of correlations, JSON round-trip |
+| `tst_demoprojects.cpp` | Regression tests for all demo projects defined in `demo_projects.json`: runs each project via the CLI and compares the saved `.sig` and exported `.csv` with reference results |
+| `tst_diffutil.cpp` | Undo/redo transactions and the saved state of the undo stack |
+| `tst_distribution.cpp` | Inverse CDFs and sampling of the distributions, accuracy of the normal and Student's t functions |
+| `tst_inputparameter.cpp` | Validation of input parameters, ExprTk symbol table, JSON round-trip |
+| `tst_mixedcopulasampler.cpp` | Portable random number generator, correlated sampling, correlation matrix factorization |
+| `tst_model.cpp` | Table model of the parameters and correlations: signals, removing rows, locked state |
+| `tst_montecarlo.cpp` | Convergence, stopping, reproducibility, correlations, sample export, JSON round-trip |
+| `tst_outputmodel.cpp` | Results and uncertainty budget tables: following the selected output parameter and its changes |
+| `tst_outputparameter.cpp` | Compiling the measurement function, the GUM uncertainty budget (validated against [JCGM 100](https://doi.org/10.59161/JCGM100-2008E) Annex H.1), copying and locking during a simulation |
+| `tst_projectfilemonitor.cpp` | Detecting changes and removal of the open project file, and their effect on unsaved changes and Auto Save |
+| `tst_qml.cpp` | Qt Quick tests of the QML components (see [Qt Quick tests](#qt-quick-tests)) |
+| `tst_samplebatch.cpp` | Generating sample batches: reproducibility, correlations, invalid output values |
+| `tst_samplewriter.cpp` | CSV export of Monte Carlo samples, sample file names |
+| `tst_statistics.cpp` | Mean, standard deviation, coverage interval and histogram |
+| `tst_stringutils.cpp` | Number and CSV formatting, locale behaviour, file path conversion |
+| `tst_uncertaintycalculation.cpp` | Adding, changing and removing parameters and correlations, undo/redo, loading and saving projects, unsaved changes and Auto Save, simultaneous simulations and locked objects |
+| `tst_uncertaintycomponent.cpp` | Sensitivity, component and correlation contributions, Welch-Satterthwaite |
 
 ### Qt Quick tests
 `tst_qml` runs all `tests/qml/tst_*.qml` files with the QML module of the application and the real application logic. The test files share the helpers in `TestHelpers.qml` and use `ParentWindow.qml` as a stand-in for the main window.
 
 | File | Focus |
 |---|---|
-| `tst_setup.qml` | Test setup: context properties, singletons, showing and closing a window and a dialog |
-| `tst_basewindow.qml` | BaseWindow, the base type of the windows: the title, restoring and storing the window position |
-| `tst_contextmenus.qml` | The context menus of the tables and cards: which items and separators are shown, the texts, the signal of each item and forwarding it to the table, copying a value, starting and stopping a single or all Monte Carlo simulations, the simulation items of the output parameters table, exporting the results, the items disabled for a locked object and while a simulation runs, scrolling a menu that doesn't fit in its window, no context menu on an open menu |
-| `tst_correlationeditwindow.qml` | CorrelationEditWindow: opening, focus, the validity and consistency of the correlation, a removed input parameter, a correlation that affects a running simulation, saving, the conversion of the coefficient |
-| `tst_correlationswindow.qml` | CorrelationsWindow: opening, the New button, keyboard navigation, adding, editing and deleting a correlation, the column widths, the lock symbols, a locked correlation |
-| `tst_inputparamwindow.qml` | InputParamWindow: opening (not for a locked parameter), focus, the distribution none, the degrees of freedom, saving, the units |
-| `tst_main.qml` | The main window (Main.qml): undo/redo and the menu unavailable while another window or dialog is open, the shortcuts, reloading and saving the project, unsaved changes when opening, creating or closing, Auto Save, starting and stopping a Monte Carlo simulation, simultaneous simulations, starting and stopping all simulations, starting and stopping the simulation of a clicked output parameter, the enabled state of the menu and the buttons and the locked parameters while a simulation runs, the results of the sample exports (postponed while another window is open), the lock symbols in the tables, the histogram, the windows and dialogs opened by the context menus and by double-clicking a cell |
-| `tst_menustate.qml` | The MenuState singleton: the enabled state of the menu items, unavailable while another window or dialog is open |
-| `tst_outputparamwindow.qml` | OutputParamWindow: opening (not for a locked parameter), focus, evaluating the measurement function, inserting input parameters, the level of confidence, saving |
-| `tst_projectfilechanged.qml` | Texts, actions, Cancel and keyboard navigation of the ProjectFileChanged dialog |
-| `tst_projectfilemonitor.qml` | When ProjectFileMonitor shows or postpones the ProjectFileChanged dialog |
-| `tst_properties.qml` | The Properties singleton: undo and redo are unavailable while another window or dialog is open |
-| `tst_settingswindow.qml` | SettingsWindow: the validation of the fields, saving with Auto Save switched on, the settings changed at once and restored by Cancel, Reset all |
-| `tst_tables.qml` | The tables: leaving a table with the arrow keys and (back)tab, Delete, the current and hovered row, the focus border, selecting a locked row, the context menu of a cell, the valid icon, the lock symbol and the colour scale of a cell, opening the edit window by double-click or Return, the header |
-| `tst_undohistorywindow.qml` | UndoHistoryWindow: the selection following the undo cursor, restoring a state, the Undo and Redo buttons, keyboard navigation |
+| `tst_setup.qml` | Test setup: context properties, singletons, showing a window and a dialog |
+| `tst_basewindow.qml` | BaseWindow, the base type of the windows: title and window position |
+| `tst_contextmenus.qml` | The context menus: visible and enabled items, texts and actions |
+| `tst_correlationeditwindow.qml` | CorrelationEditWindow: opening, validating and saving a correlation |
+| `tst_correlationswindow.qml` | CorrelationsWindow: adding, editing and deleting correlations, keyboard navigation, locked correlations |
+| `tst_inputparamwindow.qml` | InputParamWindow: opening, validating and saving an input parameter |
+| `tst_main.qml` | The main window: menus, shortcuts, context menus, opening and saving projects, starting and stopping simulations, sample export results |
+| `tst_menustate.qml` | The MenuState singleton: the enabled state of the menu items |
+| `tst_outputparamwindow.qml` | OutputParamWindow: opening, validating and saving an output parameter |
+| `tst_projectfilechanged.qml` | ProjectFileChanged dialog: texts, actions and keyboard navigation |
+| `tst_projectfilemonitor.qml` | ProjectFileMonitor: showing and postponing the ProjectFileChanged dialog |
+| `tst_properties.qml` | The Properties singleton: the availability of undo and redo |
+| `tst_settingswindow.qml` | SettingsWindow: validating, saving, cancelling and resetting the settings |
+| `tst_tables.qml` | The tables: keyboard navigation, selection, context menu, icons and colours of the cells, opening the edit window |
+| `tst_undohistorywindow.qml` | UndoHistoryWindow: selecting and restoring a state, undo and redo, keyboard navigation |
 
 ### Build integration
 The main *Sigma* CMakeLists.txt contains a `SIGMA_BUILD_TESTS` option, which is enabled by default. When enabled, CMake adds the `tests` subdirectory and registers the test executables with CTest. The tests require the Qt Test and Qt Quick Test modules; disable the option with `-DSIGMA_BUILD_TESTS=OFF` if they are not available. The application code except `main.cpp` (the QML module `Sigma` with the QML files, all C++ sources and the resources) is the static library `SigmaLib`, which is used by both the application and the Qt Quick tests.
