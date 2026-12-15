@@ -970,17 +970,25 @@ TestCase {
     }
 
     // The main menu and the context menu of the Monte Carlo card have the same
-    // items to start and stop simulations, in the same order
+    // items to start and stop simulations, in the same order. The context menu
+    // also contains an item without an objectName: the hidden TextEdit of
+    // BaseContextMenu.
     function test_monteCarloMenuTexts() {
         const texts = [ "Start", "Start and export samples...", "Start all",
                         "Stop", "Stop all" ]
-        const mainMenu = item( "startMenuItem" ).menu
+        const firstTexts = ( menu ) => {
+            const result = []
+            for ( let i = 0; i < menu.count; ++i ) {
+                if ( menu.itemAt( i ).objectName !== "" ) {
+                    result.push( menu.itemAt( i ).text )
+                }
+            }
+            return result.slice( 0, texts.length )
+        }
+        compare( firstTexts( item( "startMenuItem" ).menu ), texts )
         rightClick( item( "monteCarloCard" ).header )
         const startItem = contextMenuItem( testCase.main, "startItem" )
-        for ( let i = 0; i < texts.length; ++i ) {
-            compare( mainMenu.itemAt( i ).text, texts[ i ] )
-            compare( startItem.menu.itemAt( i ).text, texts[ i ] )
-        }
+        compare( firstTexts( startItem.menu ), texts )
         closeContextMenu( startItem )
     }
 
