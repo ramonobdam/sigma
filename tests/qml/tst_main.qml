@@ -1056,6 +1056,102 @@ TestCase {
         }
     }
 
+    // Regression test: the keys that leave the input table on the left and the
+    // output table on the right move the focus to runMonteCarloButton, or skip
+    // it when it's disabled (runMonteCarloButton.enabled ? ...: with and
+    // without a valid output parameter)
+    function test_tableFocusTargets_data() {
+        return [
+            { tag: "enabled", output: true, left: "runMonteCarloButton",
+              right: "runMonteCarloButton" },
+            { tag: "disabled", output: false, left: "addOutputParamButton",
+              right: "addInputParamButton" }
+        ]
+    }
+
+    function test_tableFocusTargets( data ) {
+        const inputTable = item( "inputTable" )
+        const outputTable = item( "outputTable" )
+        if ( data.output ) {
+            addInput( "X1" )
+            addOutput( "Y1", "X1" )
+            focusTable( outputTable, 0 )
+            keyClick( Qt.Key_End )
+            focusTable( inputTable, 0 )
+        }
+        else {
+            tryCompare( inputTable, "rows", 0 )
+            tryCompare( outputTable, "rows", 0 )
+            inputTable.tableView.forceActiveFocus()
+        }
+        keyClick( Qt.Key_Left )
+        tryVerify( () => item( data.left ).activeFocus )
+        outputTable.tableView.forceActiveFocus()
+        keyClick( Qt.Key_Right )
+        tryVerify( () => item( data.right ).activeFocus )
+    }
+
+    // Regression test: the focus of runMonteCarloButton moves to
+    // addInputParamButton when undo disables the button, in the main window or
+    // while the undo history window is open (leaveWhenUnavailable()). It
+    // returns to the button after a window that only disables it while it's
+    // open. The focus of another item isn't moved.
+    function test_startButtonFocus_data() {
+        return [
+            { tag: "undo", window: "", undo: true,
+              focus: "runMonteCarloButton", target: "addInputParamButton" },
+            { tag: "undoInWindow", window: "undoHistoryWindow", undo: true,
+              focus: "runMonteCarloButton", target: "addInputParamButton" },
+            { tag: "windowOnly", window: "undoHistoryWindow", undo: false,
+              focus: "runMonteCarloButton", target: "runMonteCarloButton" },
+            { tag: "otherFocus", window: "", undo: true,
+              focus: "correlationsButton", target: "correlationsButton" }
+        ]
+    }
+
+    function test_startButtonFocus( data ) {
+        addInput( "X1" )
+        addOutput( "Y1", "X1" )
+        const button = item( "runMonteCarloButton" )
+        button.forceActiveFocus()
+        verify( button.activeFocus )
+        item( data.focus ).forceActiveFocus()
+        verify( item( data.focus ).activeFocus )
+        if ( data.window !== "" ) {
+            const w = openWindow( data.window )
+            tryVerify( () => w.active )
+            if ( data.undo ) {
+                calculation.undo()
+            }
+            w.hide()
+            tryVerify( () => testCase.main.activeFocusItem !== null )
+        }
+        else {
+            keyClick( Qt.Key_Z, Qt.ControlModifier )
+        }
+        tryCompare( button, "enabled", !data.undo )
+        wait( 50 )
+        tryVerify( () => item( data.target ).activeFocus )
+    }
+
+    // Regression test: a click on the results and budget tables or on a header
+    // doesn't take the focus from the input table
+    function test_clickKeepsFocus() {
+        addInput( "X1" )
+        addOutput( "Y1", "X1" )
+        const inputTable = item( "inputTable" )
+        for ( let name of [ "resultsTable", "budgetTable" ] ) {
+            focusTable( inputTable, 0 )
+            const table = item( name )
+            mouseClick( cell( table, 0, 0 ) )
+            wait( 50 )
+            verify( inputTable.tableView.activeFocus, name )
+            mouseClick( table, 20, 10 )
+            wait( 50 )
+            verify( inputTable.tableView.activeFocus, name + " header" )
+        }
+    }
+
     // Regression test: the arrow keys work again after editing a parameter,
     // opened with Return or a double-click, saved (Return) or cancelled
     // (Escape). On Windows, the table ignored them because its editor wasn't

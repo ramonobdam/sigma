@@ -916,7 +916,10 @@ ApplicationWindow {
                             onExtraRequested: { openCorrelations() }
                             upKeyFocusTarget: addInputParamButton
                             rightKeyFocusTarget: outputTable
-                            leftKeyFocusTarget: runMonteCarloButton
+                            // A disabled button can't get the focus
+                            leftKeyFocusTarget: runMonteCarloButton.enabled ?
+                                                    runMonteCarloButton :
+                                                    addOutputParamButton
                             Component.onDestruction:
                                 storeInputColumnWidths( tableView )
                         }
@@ -1004,7 +1007,10 @@ ApplicationWindow {
                             onDeleteRequested: { deleteOutputParam() }
                             onOpenRequested: ( edit ) => openOutputParam( edit )
                             upKeyFocusTarget: addOutputParamButton
-                            rightKeyFocusTarget: runMonteCarloButton
+                            // A disabled button can't get the focus
+                            rightKeyFocusTarget: runMonteCarloButton.enabled ?
+                                                     runMonteCarloButton :
+                                                     addInputParamButton
                             leftKeyFocusTarget: inputTable
                             Component.onDestruction:
                                 storeOutputColumnWidths( tableView )
@@ -1136,6 +1142,28 @@ ApplicationWindow {
                         id: runMonteCarloButton
                         objectName: "runMonteCarloButton"
 
+                        // Disabled, and not only while a window is open
+                        readonly property bool unavailable:
+                            !calculation.outputValid && !Properties.windowOpen
+
+                        function leaveWhenUnavailable() {
+                            // Move the focus to the next button: a disabled
+                            // button loses it. Also while another window has
+                            // the focus (e.g. undo in the undo history window):
+                            // activeFocusItem is null then.
+                            if (
+                                unavailable &&
+                                focus &&
+                                monteCarloCard.focus &&
+                                (
+                                    monteCarloCard.activeFocus ||
+                                    window.activeFocusItem === null
+                                )
+                            ) {
+                                addInputParamButton.forceActiveFocus()
+                            }
+                        }
+
                         anchors {
                             right: parent.right
                         }
@@ -1156,6 +1184,9 @@ ApplicationWindow {
                         onClicked: !Properties.outputLocked ?
                                        calculation.runMonteCarlo() :
                                        calculation.stopMonteCarlo()
+                        // Later: the output can be invalid during a change
+                        onUnavailableChanged:
+                            Qt.callLater( leaveWhenUnavailable )
                         KeyNavigation.backtab: addOutputParamButton
                         KeyNavigation.tab: addInputParamButton
                     }

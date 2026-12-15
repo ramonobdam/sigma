@@ -67,6 +67,8 @@ FocusScope {
         implicitHeight: visible ? contentHeight : 0
         clip: true
         resizableColumns: true
+        // A click on the header doesn't move the focus to it
+        keyNavigationEnabled: false
         syncView: tableView
         boundsMovement: Flickable.StopAtBounds
     }

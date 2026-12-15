@@ -327,6 +327,46 @@ TestCase {
         }
     }
 
+    // Regression test: Return on a button, which loses the focus when nothing
+    // is left to undo or redo. leaveDisabledButton(): focus && !enabled of
+    // undoButton or redoButton (masking MC/DC: each button disabled with the
+    // focus, still enabled with the focus, and disabled without the focus).
+    function test_disabledButtonFocus_data() {
+        return [
+            { tag: "undoDisabled", button: "undoButton", undoFirst: 0,
+              steps: 2, target: "undoHistoryTable" },
+            { tag: "undoEnabled", button: "undoButton", undoFirst: 0,
+              steps: 1, target: "undoButton" },
+            { tag: "redoDisabled", button: "redoButton", undoFirst: 2,
+              steps: 2, target: "undoHistoryTable" },
+            { tag: "redoEnabled", button: "redoButton", undoFirst: 2,
+              steps: 1, target: "redoButton" },
+            { tag: "otherFocus", button: "closeButton", undoFirst: 0,
+              steps: 0, target: "closeButton" }
+        ]
+    }
+
+    function test_disabledButtonFocus( data ) {
+        addParameter( "X1" )
+        addParameter( "X2" )
+        for ( let i = 0; i < data.undoFirst; ++i ) {
+            calculation.undo()
+        }
+        const w = openWindow()
+        focusItem( w, data.button )
+        for ( let i = 0; i < data.steps; ++i ) {
+            keyClick( Qt.Key_Return )
+        }
+        if ( data.steps === 0 ) {
+            // Undone outside the window, the focus isn't on a disabled button
+            calculation.undo()
+            calculation.undo()
+            verify( !helpers.item( w, "undoButton" ).enabled )
+        }
+        wait( 50 )
+        verifyFocus( w, data.target, "Return" )
+    }
+
     // closeButton KeyNavigation.backtab (and up): redoButton.enabled ?
     // redoButton : ( undoButton.enabled ? undoButton : undoHistoryTable ) (all
     // outcomes) and KeyNavigation.tab (and down): undoHistoryTable

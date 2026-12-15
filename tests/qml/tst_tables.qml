@@ -384,6 +384,62 @@ TestCase {
         }
     }
 
+    // Regression test: all keys leave a table without rows (rows === 0), it
+    // kept the focus without showing it
+    function test_keysEmpty_data() {
+        return [
+            { tag: "up", key: Qt.Key_Up },
+            { tag: "down", key: Qt.Key_Down },
+            { tag: "right", key: Qt.Key_Right },
+            { tag: "tab", key: Qt.Key_Tab, target: "right" },
+            { tag: "left", key: Qt.Key_Left },
+            { tag: "backtab", key: Qt.Key_Backtab,
+              modifiers: Qt.ShiftModifier, target: "left" }
+        ]
+    }
+
+    function test_keysEmpty( data ) {
+        const targets = { up: upTarget, down: downTarget, left: leftTarget,
+                          right: rightTarget }
+        compare( inputTable.rows, 0 )
+        inputTable.tableView.forceActiveFocus()
+        tryVerify( () => inputTable.tableView.activeFocus )
+        keyClick( data.key, data.modifiers ?? Qt.NoModifier )
+        tryVerify( () => targets[ data.target ?? data.tag ].activeFocus )
+    }
+
+    // Regression test: a click only moves the focus to a table with a current
+    // cell that shows it (keyNavigationEnabled: selectionModel !== null &&
+    // rows > 0, both true and each false), and never to the header
+    function test_clickFocus_data() {
+        return [
+            { tag: "cell", rows: 2, focus: true },
+            { tag: "header", rows: 2, header: true, focus: false },
+            { tag: "noRows", rows: 0, focus: false },
+            { tag: "noSelectionModel", rows: 0, plain: true, focus: false }
+        ]
+    }
+
+    function test_clickFocus( data ) {
+        addInputs( data.rows )
+        const view = data.plain ? plainView : inputTable.tableView
+        upTarget.forceActiveFocus()
+        verify( upTarget.activeFocus )
+        if ( data.header ) {
+            mouseClick( item( inputTable, "headerView" ), 20, 10 )
+        }
+        else {
+            mouseClick( view, 20, 10 )
+        }
+        if ( data.focus ) {
+            tryVerify( () => view.activeFocus )
+        }
+        else {
+            wait( 50 )
+            verify( upTarget.activeFocus )
+        }
+    }
+
     // Delete: rows > 0 (deleteRequested, forwarded by the Table, or nothing
     // without rows)
     function test_delete_data() {

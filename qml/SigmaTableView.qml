@@ -35,6 +35,10 @@ TableView {
     // context menu of the table delegate
     signal extraRequested()
 
+    // Without a current cell that shows the focus, a click doesn't move the
+    // focus to the table
+    keyNavigationEnabled: selectionModel !== null && rows > 0
+
     function determineHoveredRow () {
         for ( var row = 0; row < rows; ++row ) {
             for ( var column = 0; column < columns; ++column ) {
@@ -77,10 +81,11 @@ TableView {
     // Overrule the arrow and (back)tab key presses for suitable current cell
     // positions. When the active focus is on a cell in the top row, left column
     // or right column, move the active focus to specified surrounding elements.
-    // The delete key emits deleteRequested.
+    // All these keys leave a table without rows. The delete key emits
+    // deleteRequested.
     Keys.onPressed: ( event ) => {
         if ( event.key === Qt.Key_Up ) {
-            if ( activeFocus && currentRow === 0 ) {
+            if ( activeFocus && ( rows === 0 || currentRow === 0 ) ) {
                 upKeyFocusTarget.forceActiveFocus()
                 event.accepted = true
             }
@@ -90,7 +95,10 @@ TableView {
             return
         }
         if ( event.key === Qt.Key_Down ) {
-            if ( activeFocus && currentRow === ( rows - 1 ) ) {
+            if (
+                activeFocus &&
+                ( rows === 0 || currentRow === ( rows - 1 ) )
+            ) {
                 downKeyFocusTarget.forceActiveFocus()
                 event.accepted = true
             }
@@ -100,7 +108,10 @@ TableView {
             return
         }
         if ( event.key === Qt.Key_Right || event.key === Qt.Key_Tab ) {
-            if ( activeFocus && currentColumn === ( columns - 1 ) ) {
+            if (
+                activeFocus &&
+                ( rows === 0 || currentColumn === ( columns - 1 ) )
+            ) {
                 rightKeyFocusTarget.forceActiveFocus()
                 event.accepted = true
             }
@@ -110,7 +121,7 @@ TableView {
             return
         }
         if ( event.key === Qt.Key_Left || event.key === Qt.Key_Backtab ) {
-            if ( activeFocus && currentColumn === 0 ) {
+            if ( activeFocus && ( rows === 0 || currentColumn === 0 ) ) {
                 leftKeyFocusTarget.forceActiveFocus()
                 event.accepted = true
             }
