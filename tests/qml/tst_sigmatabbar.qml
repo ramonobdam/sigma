@@ -43,6 +43,23 @@ TestCase {
         }
     }
 
+    // A tab bar of which the tabs haven't been the current tab yet
+    Component {
+        id: tabBarComponent
+
+        SigmaTabBar {
+            parent: parentWindow.contentItem
+            x: 10
+            y: 300
+            width: 400
+
+            SigmaTabButton { text: "A" }
+            SigmaTabButton { text: "B" }
+            SigmaTabButton { text: "C" }
+            SigmaTabButton { text: "D" }
+        }
+    }
+
     // ---------------------------------------------------------------- helpers
 
     function init() {
@@ -118,6 +135,21 @@ TestCase {
         tryVerify( () => tabBar.itemAt( 0 ).hovered )
         verify( Qt.colorEqual( part( 0, "tabBackground" ).color,
                                Properties.colorBrand ) )
+    }
+
+    // Regression test: the current tab is above the other tabs (z: checked ? 2
+    // : 1), so the background of the next tab doesn't cover its right edge
+    // when that tab is hovered. In a new tab bar, because the z of its tabs
+    // hasn't changed yet.
+    function test_currentTabOnTop() {
+        const bar = createTemporaryObject( tabBarComponent, testCase )
+        verify( bar )
+        for ( let current of [ 0, 2, 1, 3 ] ) {
+            bar.currentIndex = current
+            for ( let i = 0; i < bar.count; ++i ) {
+                compare( bar.itemAt( i ).z, i === current ? 2 : 1, i )
+            }
+        }
     }
 
     // Ctrl+Tab and Ctrl+Shift+Tab choose the next or previous tab and give
