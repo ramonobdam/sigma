@@ -24,7 +24,7 @@ FocusScope {
         id: hoverHandler
     }
 
-    RoundedRectangle {
+    Rectangle {
         id: bg
         objectName: "textAreaBackground"
 
@@ -47,7 +47,6 @@ FocusScope {
                 Properties.colorStrokeWeak
         border.width: Properties.borderWidth
         radius: Properties.radiusS
-        cornerSide: RoundedRectangle.Direction.All
 
         // Apply dropshadow on background when using lightTheme.
         layer.enabled: control.enabled && Properties.lightTheme
