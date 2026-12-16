@@ -21,6 +21,8 @@ Arbitrary measurement functions can be evaluated, and both independent and corre
 - [Project file changes outside of Sigma](#project-file-changes-outside-of-sigma)
 - [GUM uncertainty framework](#gum-uncertainty-framework)
 - [Monte Carlo simulation](#monte-carlo-simulation)
+  - [Simultaneous simulations](#simultaneous-simulations)
+  - [Locked objects](#locked-objects)
   - [Exporting Monte Carlo samples](#exporting-monte-carlo-samples)
 - [Demo projects](#demo-projects)
 - [Command-line interface](#command-line-interface)
@@ -37,6 +39,7 @@ Arbitrary measurement functions can be evaluated, and both independent and corre
   - [Example](#example)
   - [Notes](#notes-1)
 - [Automated tests](#automated-tests)
+  - [C++ tests](#c-tests)
   - [Qt Quick tests](#qt-quick-tests)
   - [Build integration](#build-integration)
 
@@ -91,7 +94,7 @@ For maintainability and reusability, *Sigma* is structured into separate UI, Orc
 Installers for Windows and macOS are bundled with the release. See the [latest release](https://github.com/ramonobdam/sigma/releases) on GitHub. 
 
 Compiling your own version of *Sigma* requires:
-- Qt 6.9+, including Qt Graphs ([Qt Installer](https://www.qt.io/development/download))
+- Qt 6.9.3+, including Qt Graphs ([Qt Installer](https://www.qt.io/development/download))
 - Qt Creator or the command-line tools CMake 3.16+ and Ninja
 - C++17 compiler:
   - Windows: MSVC 2022 or 2026 ([Build Tools for Visual Studio](https://visualstudio.microsoft.com/downloads)) or MinGW
@@ -107,22 +110,22 @@ The executable is created in the `build` directory (`build/Sigma.exe` on Windows
 
 ## Quick start guide
 1. Open *Sigma*
-2. Define the input parameters by clicking 'New' in the Input parameters panel or choosing 'Input parameters > Add new...' (Ctrl+Shift+I) from the main menu. Enter the input name, unit, input estimate, standard uncertainty, probability distribution type and degrees of freedom, and click 'Save input parameter'. See the GUM for details on how to determine these values. Note that the names of the input parameters must be unique and are case-insensitive, so 'X1' equals 'x1' and 'Δ' equals 'δ'. A name must start with a letter, may only contain letters, digits, underscores and periods (not at the end), and cannot be a mathematical function, operator or constant (e.g. `sin`, `and`, `pi`).
-3. Optionally, define the correlations between input parameters by clicking 'Correlations' in the Input parameters panel or choosing 'Input parameters > Correlations...' (Ctrl+Shift+C) from the main menu. Click 'New', select input parameters A and B, enter the correlation coefficient (-1 to 1), and click 'Save correlation'.
-4. Create at least one output parameter by clicking 'New' in the Output parameters panel or choosing 'Output parameters > Add new...' (Ctrl+Shift+O) from the main menu. Enter the output name, measurement function, unit and level of confidence, and click 'Save output parameter'. The measurement function of the output parameter defines the mathematical relation between the output value and the input parameters. The level of confidence specifies the required coverage probability of the expanded uncertainty interval. In other words, it gives the fraction of all possible output values that is contained in the expanded uncertainty interval.
+2. Define the input parameters by clicking 'New' in the Input parameters panel or choosing 'Input parameters > Add new…' (Ctrl+Shift+I) from the main menu. Enter the input name, unit, input estimate, standard uncertainty, probability distribution type and degrees of freedom, and click 'Save input parameter'. See the GUM for details on how to determine these values. Note that the names of the input parameters must be unique and are case-insensitive, so 'X1' equals 'x1' and 'Δ' equals 'δ'. A name must start with a letter, may only contain letters, digits, underscores and periods (not at the end), and cannot be a mathematical function, operator or constant (e.g. `sin`, `and`, `pi`).
+3. Optionally, define the correlations between input parameters by clicking 'Correlations' in the Input parameters panel or choosing 'Input parameters > Correlations…' (Ctrl+Shift+C) from the main menu. Click 'New', select input parameters A and B, enter the correlation coefficient (-1 to 1), and click 'Save correlation'.
+4. Create at least one output parameter by clicking 'New' in the Output parameters panel or choosing 'Output parameters > Add new…' (Ctrl+Shift+O) from the main menu. Enter the output name, measurement function, unit and level of confidence, and click 'Save output parameter'. The measurement function of the output parameter defines the mathematical relation between the output value and the input parameters. The level of confidence specifies the required coverage probability of the expanded uncertainty interval. In other words, it gives the fraction of all possible output values that is contained in the expanded uncertainty interval. An input or output parameter can be duplicated with 'Duplicate' in the main menu or in the right-click context menu of its table. The copy gets a new name. The correlations of an input parameter and the Monte Carlo results of an output parameter are not copied.
 5. The combined uncertainty and the uncertainty components (uncertainty budget) of the selected output parameter are shown in the Combined uncertainty panel on the bottom of the interface.
-6. Select an output parameter and click 'Start' in the Monte Carlo simulation panel, or choose 'Monte Carlo simulation > Start' (Ctrl+R) from the main menu to start the Monte Carlo simulation. A running simulation can be stopped using 'Monte Carlo simulation > Stop' (Ctrl+T). Editing, opening and saving a project are not possible while a Monte Carlo simulation runs. The results can be found in the Monte Carlo simulation panel on the right. To also export the samples of the simulation to a CSV file, choose 'Monte Carlo simulation > Start and export samples...' (see [Exporting Monte Carlo samples](#exporting-monte-carlo-samples)).
-7. Changes can be undone and redone via the 'Edit' menu. 'Edit > Undo history...' (Ctrl+Shift+H) shows the history of all changes. Edits that don't change any data (e.g. saving an input parameter without modifications) are not added to the history.
-8. To save a project, choose 'Project > Save' (Ctrl+S) or 'Project > Save As...' from the main menu, enter the filename and location, and click 'Save project'. The file extension of *Sigma* projects is 'sig'. When 'Project > Auto Save' is enabled, changes are saved automatically. When 'Project > Restore last project on startup' is enabled, the last project is opened when *Sigma* starts. Changes outside of *Sigma* to the currently open project file are detected (see [Project file changes outside of Sigma](#project-file-changes-outside-of-sigma)).
-9. The calculation results can be exported to CSV (Comma Separated Values) file by choosing 'Project > Export results to CSV file...' (Ctrl+E) from the main menu. Subsequently, enter the filename and location, and click 'Save CSV'. Individual table cell values can also be copied to the clipboard via the right-click context menu.
-10. Application settings (color scheme, project options, significant digits for the interface and CSV export, the truncation of the effective degrees of freedom, and the Monte Carlo convergence significant digits, batch size and maximum number of batches) can be accessed via 'Sigma > Settings...' (Ctrl+,). On macOS use 'Sigma > Preferences...' in the application menu.
+6. Select an output parameter and click 'Start' in the Monte Carlo simulation panel, or choose 'Monte Carlo simulation > Start' (Ctrl+R) from the main menu to start the Monte Carlo simulation. A running simulation can be stopped using 'Monte Carlo simulation > Stop' (Ctrl+T). The simulation of an output parameter can also be started and stopped via the right-click context menu of the Output parameters table. The simulations of several output parameters can run simultaneously (see [Simultaneous simulations](#simultaneous-simulations)); the panel shows the selected output parameter. 'Monte Carlo simulation > Start all' (Ctrl+Shift+R) starts the simulations of all valid output parameters that don't run or wait yet, and 'Monte Carlo simulation > Stop all' (Ctrl+Shift+T) stops all running and waiting simulations. While a simulation runs, the parameters and correlations it uses are locked (see [Locked objects](#locked-objects)), and opening or saving a project is not possible. The results can be found in the Monte Carlo simulation panel on the right. To also export the samples of the simulation to a CSV file, choose 'Monte Carlo simulation > Start and export samples…' (see [Exporting Monte Carlo samples](#exporting-monte-carlo-samples)).
+7. Changes can be undone and redone via the 'Edit' menu. 'Edit > Undo history…' (Ctrl+Shift+H) shows the history of all changes. Edits that don't change any data (e.g. saving an input parameter without modifications) are not added to the history.
+8. To save a project, choose 'Project > Save' (Ctrl+S) or 'Project > Save As…' from the main menu, enter the filename and location, and click 'Save project'. The file extension of *Sigma* projects is 'sig'. When 'Project > Auto Save' is enabled, changes are saved automatically. Changes made while a Monte Carlo simulation runs are saved when all simulations have finished. When 'Project > Restore last project on startup' is enabled, the last project is opened when *Sigma* starts. Changes outside of *Sigma* to the currently open project file are detected (see [Project file changes outside of Sigma](#project-file-changes-outside-of-sigma)).
+9. The calculation results can be exported to CSV (Comma Separated Values) file by choosing 'Project > Export results to CSV file…' (Ctrl+E) from the main menu. Subsequently, enter the filename and location, and click 'Save CSV'. Individual table cell values can also be copied to the clipboard via the right-click context menu.
+10. Application settings (color scheme, project options, significant digits for the interface and CSV export, the truncation of the effective degrees of freedom, and the Monte Carlo convergence significant digits, batch size, maximum number of batches and maximum number of simultaneous simulations) can be accessed via 'Sigma > Settings…' (Ctrl+,). On macOS use 'Sigma > Preferences…' in the application menu. Ctrl+Tab and Ctrl+Shift+Tab switch between the tabs of the settings window.
 
 ## Project file changes outside of Sigma
 - While a project file is open, *Sigma* monitors it. When the project data that *Sigma* loads (the input parameters, correlations and output parameters with their Monte Carlo results) differs from the data *Sigma* last read or wrote, the dialog 'Project file changed' is shown with the options 'Reload project' (the unsaved changes are lost) and 'Cancel'. Other changes are ignored: the Sigma version, the formatting, unknown fields, items that are skipped when loading, and values that are corrected to the same value when loading. A file that can no longer be loaded counts as changed.
-- When the project file is removed (or renamed or moved), the dialog 'Project file has been removed' is shown with the options 'Save project' (at the same location), 'Save project as...' and 'Cancel'.
+- When the project file is removed (or renamed or moved), the dialog 'Project file has been removed' is shown with the options 'Save project' (at the same location), 'Save project as…' and 'Cancel'.
 - After 'Cancel' (or Escape), *Sigma* doesn't ask again for the same open project file, until a project is opened or the project is saved to another file.
-- The dialogs are postponed while the main window isn't active, a Monte Carlo simulation runs, or another window or dialog is open.
-- After a detected change or removal, the project has unsaved changes ('*' in the title), also after undo, until it's saved, (re)loaded or a new project is created. Auto Save is paused in the meantime: changes are not saved automatically, so the changed file isn't overwritten and a removed file isn't recreated without the user's consent. Auto Save resumes after saving explicitly ('Project > Save', 'Save As...' or the options of the dialogs), loading a project or creating a new project.
+- The dialogs are postponed while the main window isn't active, any Monte Carlo simulation runs, or another window or dialog is open.
+- After a detected change or removal, the project has unsaved changes ('*' in the title), also after undo, until it's saved, (re)loaded or a new project is created. Auto Save is paused in the meantime: changes are not saved automatically, so the changed file isn't overwritten and a removed file isn't recreated without the user's consent. Auto Save resumes after saving explicitly ('Project > Save', 'Save As…' or the options of the dialogs), loading a project or creating a new project.
 - Switching on Auto Save ('Project > Auto Save' or in the settings window) saves any unsaved changes. Saving other settings in the settings window doesn't save the project.
 
 ## GUM uncertainty framework
@@ -135,7 +138,7 @@ The executable is created in the `build` directory (`build/Sigma.exe` on Windows
 - By default, the effective degrees of freedom are truncated to the next lower integer, as in the examples of the GUM. With negative correlations, the result of the extension can be below 1. The truncated effective degrees of freedom are then limited to 1.
 - The denominator of the extension can even become negative (for a valid set of correlations), which is outside the valid domain of the formula. The effective degrees of freedom are then set to 1, with and without truncation.
 - Such a low value indicates that the GUM uncertainty framework is not reliable for this output parameter; use the Monte Carlo simulation instead.
-- The truncation can be switched off in the settings ('Effective degrees of freedom') or with `--truncatedof false`. The coverage factor is then calculated from the Student's t-distribution with the non-integer effective degrees of freedom, which corresponds to interpolating in the table of the t-distribution. Both are allowed by [JCGM 100:2008](https://doi.org/10.59161/JCGM100-2008E) G.4.1 note 1.
+- The truncation can be switched off in the settings ('Effective DOF' tab) or with `--truncatedof false`. The coverage factor is then calculated from the Student's t-distribution with the non-integer effective degrees of freedom, which corresponds to interpolating in the table of the t-distribution. Both are allowed by [JCGM 100:2008](https://doi.org/10.59161/JCGM100-2008E) G.4.1 note 1.
 
 ## Monte Carlo simulation
 - The Monte Carlo simulation implements the propagation of distributions of [JCGM 101:2008](https://doi.org/10.59161/JCGM101-2008) (supplement 1 to the GUM). Instead of a linear approximation of the measurement function, samples are drawn from the probability distributions of the input parameters (taking their correlations into account), and the measurement function is evaluated for each set of samples. This gives a numerical representation of the probability distribution of the output parameter.
@@ -145,10 +148,34 @@ The executable is created in the `build` directory (`build/Sigma.exe` on Windows
 - Convergence is checked from the 10th batch onwards, so a simulation runs at least 10 batches (10 × the batch size).
 - Monte Carlo results are reproducible: the same project and settings give the same samples and results on every machine and platform (Windows, macOS and Linux), regardless of the number of CPU cores. Only the last digits of the full precision values stored in project files may differ between platforms, due to differences in the platforms' math libraries.
 
-### Exporting Monte Carlo samples
-The samples of a Monte Carlo simulation can be exported to a CSV file, for example to use them as training data. Each row contains the values of the input components followed by the resulting output value; the header row contains their names. All samples used for the Monte Carlo results are exported, at full (round-trip) precision. The file is only written when the simulation converges. The samples are not stored in the project file.
+### Simultaneous simulations
+The simulations of several output parameters can run simultaneously. They share the available CPU cores, so each of them takes longer, but their results are the same as when they run one after the other. 'Start' and 'Stop' apply to the selected output parameter, 'Start all' and 'Stop all' to all output parameters.
 
-In the GUI, use *Monte Carlo simulation > Start and export samples...*. On the command line:
+- The setting 'Maximum number of simultaneous simulations' (1 to 8, default 2) limits how many simulations run at the same time. The others wait in a queue, and start in the order in which 'Start' was clicked. A waiting output parameter shows a clock symbol in its table, and its last results remain visible until its simulation starts.
+- 'Stop' removes a waiting simulation from the queue and keeps its last results.
+- A higher maximum applies at once. A lower maximum doesn't stop running simulations.
+- A waiting simulation uses the other Monte Carlo settings (significant digits, batch size and maximum number of batches) as they are when it starts.
+- Each running simulation keeps all its samples in memory until it finishes, so a high maximum combined with a large batch size can use a lot of memory.
+
+### Locked objects
+While a simulation runs or waits, the objects that it uses or that would affect it are locked. They can be selected, but not edited or deleted. A locked object shows a lock symbol in the first column of its table (or a clock symbol for a waiting output parameter):
+
+| Object | Locked while |
+|---|---|
+| Output parameter | its simulation runs or waits |
+| Input parameter | the simulation of an output parameter that uses it in its measurement function runs or waits |
+| Correlation | the simulation of an output parameter that uses both of its input parameters runs or waits |
+
+- All other parameters and correlations can be added, edited and deleted. A locked parameter can be duplicated. A new or changed correlation that would affect a running or waiting simulation can't be saved until that simulation has finished.
+- Undo, redo, the undo history, creating, opening, saving and clearing a project, and exporting the results to a CSV file are not available while any simulation runs or waits.
+- The locks are released when the simulation finishes or is stopped. Each simulation is a separate step in the undo history.
+
+For example, while the simulation of `Y1 = X1 + X2` runs, `Y1`, `X1`, `X2` and the correlation between `X1` and `X2` are locked. The correlation between `X2` and `X3` can still be edited.
+
+### Exporting Monte Carlo samples
+The samples of a Monte Carlo simulation can be exported to a CSV file, for example to use them as training data. Each row contains the values of the input components followed by the resulting output value; the header row contains their names. All samples used for the Monte Carlo results are exported, at full (round-trip) precision. The file is only written when the simulation converges. The samples are not stored in the project file. Two simulations can't export to the same file simultaneously. A dialog shows the result of each export when its simulation has finished, or as soon as any other open window or dialog is closed.
+
+In the GUI, use *Monte Carlo simulation > Start and export samples…*. On the command line:
 ```bash
 Sigma --headless --open project.sig --run Y --export-samples y_samples.csv
 Sigma --headless --open project.sig --run-all --export-samples-dir samples
@@ -159,7 +186,7 @@ With `--export-samples-dir`, each file is named after its output parameter. Char
 ## Demo projects
 The [demo projects](https://github.com/ramonobdam/sigma/tree/main/demo_projects) folder contains *Sigma* project files (`.sig`) and reference CSV exports for the calculation examples given in GUM parts [JCGM 100:2008](https://doi.org/10.59161/JCGM100-2008E) and [JCGM 101:2008](https://doi.org/10.59161/JCGM101-2008). Note that the demo projects are also added to the installation folder when you use the installer.
 
-*Sigma* projects can be opened using 'Project > Open...' (Ctrl+O) from the main menu or via `--open <file>` on the command line.
+*Sigma* projects can be opened using 'Project > Open…' (Ctrl+O) from the main menu or via `--open <file>` on the command line.
 
 ## Command-line interface
 ### Usage
@@ -430,45 +457,51 @@ When saving a project or using `--to-json`, *Sigma* adds a `monteCarlo` object w
 ## Automated tests
 *Sigma* contains a Qt Test based test suite containing unit and regression tests, and Qt Quick tests of the QML components.
 
+### C++ tests
+Each file is a separate test program that is registered with CTest.
+
 | File | Focus |
 |---|---|
-| `tst_correlation` | Correlation validity, uniqueness, consistency with the other correlations, JSON round-trip, diff application |
-| `tst_demoprojects` | Regression tests for all demo projects defined in `demo_projects.json`. Runs each project via the CLI and compares the saved `.sig` and exported `.csv` against reference results. |
-| `tst_diffutil` | Undo/redo snapshot/diff/transaction engine, clean (saved) state of the undo stack |
-| `tst_distribution` | Inverse-CDFs for all distributions, distribution/string mapping, normal CDF lower tail, inverse normal CDF accuracy (AS241) and round trip, Student's t quantile, CDF and coverage factor (also for non-integer degrees of freedom and degrees of freedom below 0.5), Student's t sampling |
-| `tst_inputparameter` | Input parameter validation, ExprTk symbol table, JSON round-trip, model CRUD |
-| `tst_mixedcopulasampler` | Portable uniform/normal generator (fixed values for a fixed seed on every platform), direct sampling of normal variables, latent correlation, inverse-CDF mapping, correlation matrix factorization (incl. correlations of -1 and 1), invalid correlation matrix |
-| `tst_montecarlo` | Monte Carlo full simulation convergence loop, request stop, reset results, JSON round-trip, sample export, results independent of the thread count, minimum number of batches, perfect and inconsistent correlations |
-| `tst_outputparameter` | Output parameter expression compilation, correlation/error-handling cases, GUM budget calculation validated against the [JCGM 100](https://doi.org/10.59161/JCGM100-2008E) Annex H.1 demo project's reference numbers, effective degrees of freedom with and without truncation (also for a negative denominator with correlated input parameters) |
-| `tst_projectfilemonitor` | Detecting changes and removal of the open project file (signals emitted once, file system notifications incl. an atomic replace, changes outside the loaded data, skipped items, files that can't be loaded), unsaved changes and Auto Save after a detected change or removal, regression cases comparing the detection with the loaded project |
-| `tst_qml` | Qt Quick tests of the QML components (see [Qt Quick tests](#qt-quick-tests)) |
-| `tst_samplebatch` | Monte Carlo sample batch generation, reproducibility, correlated sampling, invalid-output handling, minimum batch size |
-| `tst_samplewriter` | CSV export of Monte Carlo samples (header, round-trip precision, no file without commit), valid and unique sample file names |
-| `tst_statistics` | Mean/std-dev, coverage-interval bounds, histogram |
-| `tst_stringutils` | Number/CSV formatting helpers, Unicode locale behaviour, URL to local path and file name conversion |
-| `tst_uncertaintycalculation` | Add/remove/update input parameter/output parameter/correlation, delete cascades, JSON round-trip, project load/save (incl. invalid project files and Auto Save), unsaved changes state following the undo/redo system (no-op edits, undo/redo to the saved state, new/loaded projects, external edits of the project file), load/save/new project while a Monte Carlo simulation runs, project export, undo/redo system, units model, output parameter references |
-| `tst_uncertaintycomponent` | Input parameter properties, sensitivity (partial derivative), component/correlation contributions, Welch-Satterthwaite, correlated component uniqueness |
+| `tst_correlation.cpp` | Validity, uniqueness and consistency of correlations, JSON round-trip |
+| `tst_demoprojects.cpp` | Regression tests for all demo projects defined in `demo_projects.json`: runs each project via the CLI and compares the saved `.sig` and exported `.csv` with reference results |
+| `tst_diffutil.cpp` | Undo/redo transactions and the saved state of the undo stack |
+| `tst_distribution.cpp` | Inverse CDFs and sampling of the distributions, accuracy of the normal and Student's t functions |
+| `tst_inputparameter.cpp` | Validation of input parameters, ExprTk symbol table, JSON round-trip |
+| `tst_mixedcopulasampler.cpp` | Portable random number generator, correlated sampling, correlation matrix factorization |
+| `tst_model.cpp` | Table model of the parameters and correlations: signals, removing rows, locked and queued state |
+| `tst_montecarlo.cpp` | Convergence, stopping, reproducibility, correlations, sample export, JSON round-trip |
+| `tst_outputmodel.cpp` | Results and uncertainty budget tables: following the selected output parameter and its changes |
+| `tst_outputparameter.cpp` | Compiling the measurement function, the GUM uncertainty budget (validated against [JCGM 100](https://doi.org/10.59161/JCGM100-2008E) Annex H.1), copying and locking during a simulation, waiting simulations |
+| `tst_projectfilemonitor.cpp` | Detecting changes and removal of the open project file, and their effect on unsaved changes and Auto Save |
+| `tst_qml.cpp` | Qt Quick tests of the QML components (see [Qt Quick tests](#qt-quick-tests)) |
+| `tst_samplebatch.cpp` | Generating sample batches: reproducibility, correlations, invalid output values |
+| `tst_samplewriter.cpp` | CSV export of Monte Carlo samples, sample file names |
+| `tst_statistics.cpp` | Mean, standard deviation, coverage interval and histogram |
+| `tst_stringutils.cpp` | Number and CSV formatting, locale behaviour, file path conversion |
+| `tst_uncertaintycalculation.cpp` | Adding, changing and removing parameters and correlations, undo/redo, loading and saving projects, unsaved changes and Auto Save, simultaneous and waiting simulations, locked objects |
+| `tst_uncertaintycomponent.cpp` | Sensitivity, component and correlation contributions, Welch-Satterthwaite |
 
 ### Qt Quick tests
 `tst_qml` runs all `tests/qml/tst_*.qml` files with the QML module of the application and the real application logic. The test files share the helpers in `TestHelpers.qml` and use `ParentWindow.qml` as a stand-in for the main window.
 
 | File | Focus |
 |---|---|
-| `tst_setup.qml` | Test setup: context properties, singletons, showing and closing a window and a dialog |
-| `tst_basewindow.qml` | BaseWindow, the base type of the windows: the title, restoring and storing the window position |
-| `tst_contextmenus.qml` | The context menus of the tables and cards: which items and separators are shown, the texts, the signal of each item and forwarding it to the table, copying a value, starting, stopping and exporting the Monte Carlo results, the items disabled while a simulation runs, scrolling a menu that doesn't fit in its window, no context menu on an open menu |
-| `tst_correlationeditwindow.qml` | CorrelationEditWindow: opening, focus, the validity and consistency of the correlation, a removed input parameter, saving, the conversion of the coefficient |
-| `tst_correlationswindow.qml` | CorrelationsWindow: opening, the New button, keyboard navigation, adding, editing and deleting a correlation, the column widths |
-| `tst_inputparamwindow.qml` | InputParamWindow: opening, focus, the distribution none, the degrees of freedom, saving, the units |
-| `tst_main.qml` | The main window (Main.qml): undo/redo and the menu unavailable while another window or dialog is open, the shortcuts, reloading and saving the project, unsaved changes when opening, creating or closing, Auto Save, starting and stopping a Monte Carlo simulation, the histogram, the windows and dialogs opened by the context menus and by double-clicking a cell |
-| `tst_menustate.qml` | The MenuState singleton: the enabled state of the menu items, unavailable while another window or dialog is open |
-| `tst_outputparamwindow.qml` | OutputParamWindow: opening, focus, evaluating the measurement function, inserting input parameters, the level of confidence, saving |
-| `tst_projectfilechanged.qml` | Texts, actions, Cancel and keyboard navigation of the ProjectFileChanged dialog |
-| `tst_projectfilemonitor.qml` | When ProjectFileMonitor shows or postpones the ProjectFileChanged dialog |
-| `tst_properties.qml` | The Properties singleton: undo and redo are unavailable while another window or dialog is open |
-| `tst_settingswindow.qml` | SettingsWindow: the validation of the fields, saving with Auto Save switched on, the settings changed at once and restored by Cancel, Reset all |
-| `tst_tables.qml` | The tables: leaving a table with the arrow keys and (back)tab, Delete, the current and hovered row, the focus border, the context menu of a cell, the valid icon and the colour scale of a cell, opening the edit window by double-click or Return, the header |
-| `tst_undohistorywindow.qml` | UndoHistoryWindow: the selection following the undo cursor, restoring a state, the Undo and Redo buttons, keyboard navigation |
+| `tst_setup.qml` | Test setup: context properties, singletons, showing a window and a dialog |
+| `tst_basewindow.qml` | BaseWindow, the base type of the windows: title and window position |
+| `tst_contextmenus.qml` | The context menus: visible and enabled items, texts and actions |
+| `tst_correlationeditwindow.qml` | CorrelationEditWindow: opening, validating and saving a correlation |
+| `tst_correlationswindow.qml` | CorrelationsWindow: adding, editing and deleting correlations, keyboard navigation, locked correlations |
+| `tst_inputparamwindow.qml` | InputParamWindow: opening, validating and saving an input parameter |
+| `tst_main.qml` | The main window: menus, shortcuts, context menus, opening and saving projects, starting and stopping simulations, sample export results |
+| `tst_menustate.qml` | The MenuState singleton: the enabled state of the menu items |
+| `tst_outputparamwindow.qml` | OutputParamWindow: opening, validating and saving an output parameter |
+| `tst_projectfilechanged.qml` | ProjectFileChanged dialog: texts, actions and keyboard navigation |
+| `tst_projectfilemonitor.qml` | ProjectFileMonitor: showing and postponing the ProjectFileChanged dialog |
+| `tst_properties.qml` | The Properties singleton: the availability of undo and redo |
+| `tst_settingswindow.qml` | SettingsWindow: the tabs, validating, saving, cancelling and resetting the settings |
+| `tst_sigmatabbar.qml` | SigmaTabBar and SigmaTabButton: choosing a tab, keyboard navigation, colours and separators |
+| `tst_tables.qml` | The tables: keyboard navigation, selection, context menu, icons and colours of the cells, opening the edit window |
+| `tst_undohistorywindow.qml` | UndoHistoryWindow: selecting and restoring a state, undo and redo, keyboard navigation |
 
 ### Build integration
 The main *Sigma* CMakeLists.txt contains a `SIGMA_BUILD_TESTS` option, which is enabled by default. When enabled, CMake adds the `tests` subdirectory and registers the test executables with CTest. The tests require the Qt Test and Qt Quick Test modules; disable the option with `-DSIGMA_BUILD_TESTS=OFF` if they are not available. The application code except `main.cpp` (the QML module `Sigma` with the QML files, all C++ sources and the resources) is the static library `SigmaLib`, which is used by both the application and the Qt Quick tests.

@@ -42,7 +42,7 @@ BaseDialog {
         "or save the project to another file" :
         "Please make sure the selected file is readable"
 
-    primaryButton.text: control.save ? "Save project as..." :
+    primaryButton.text: control.save ? "Save project as…" :
                                        Properties.buttonTextOK
     primaryButton.onClicked: {
         if ( control.save ) {

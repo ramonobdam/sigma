@@ -12,6 +12,9 @@ FocusScope {
     id: control
 
     property bool empty: rows === 0
+    // The current object is locked by a Monte Carlo simulation: it can't be
+    // edited
+    property bool locked: false
     property alias resizableColumns: headerView.resizableColumns
     property alias headerDelegate: headerView.delegate
     property alias model: tableView.model
@@ -26,11 +29,14 @@ FocusScope {
     property alias leftKeyFocusTarget: tableView.leftKeyFocusTarget
     property alias rightKeyFocusTarget: tableView.rightKeyFocusTarget
     property alias label: tableView.label
-    property alias parameter: tableView.parameter
     property alias extra: tableView.extra
+    property alias extraEnabled: tableView.extraEnabled
+    property alias canDuplicate: tableView.canDuplicate
+    property alias monteCarloItems: tableView.monteCarloItems
     property alias showHeader: headerView.visible
 
     signal openRequested( edit: bool )
+    signal duplicateRequested()
     signal deleteRequested()
     signal extraRequested()
 
@@ -46,6 +52,7 @@ FocusScope {
         target: tableView
 
         function onOpenRequested( edit ) { control.openRequested( edit ) }
+        function onDuplicateRequested() { control.duplicateRequested() }
         function onDeleteRequested() { control.deleteRequested() }
         function onExtraRequested() { control.extraRequested() }
     }
@@ -62,6 +69,8 @@ FocusScope {
         implicitHeight: visible ? contentHeight : 0
         clip: true
         resizableColumns: true
+        // A click on the header doesn't move the focus to it
+        keyNavigationEnabled: false
         syncView: tableView
         boundsMovement: Flickable.StopAtBounds
     }
@@ -102,7 +111,7 @@ FocusScope {
             resizableColumns: false
             selectionBehavior: TableView.SelectRows
             selectionMode: TableView.SingleSelection
-            editTriggers: Properties.outputLocked ? TableView.NoEditTriggers :
+            editTriggers: control.locked ? TableView.NoEditTriggers :
                           ( TableView.DoubleTapped | TableView.EditKeyPressed )
             boundsMovement: Flickable.StopAtBounds
         }

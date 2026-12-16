@@ -269,7 +269,12 @@ int CommandLineInterface::runMonteCarlo(
             &loop,
             &QEventLoop::quit
         );
-        mCalculation->runMonteCarlo( sampleExportUrl );
+        if ( !mCalculation->runMonteCarlo( sampleExportUrl ) ) {
+            // The output parameter is invalid, which is logged by
+            // runMonteCarlo(). Don't start the event loop:
+            // monteCarloFinished() is not emitted.
+            return static_cast<int>( ExitCode::SimulationError );
+        }
         loop.exec();  // wait for Monte Carlo to finish
 
         if ( !mCalculation->getHistogramValid() ) {

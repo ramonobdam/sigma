@@ -9,6 +9,7 @@
 #include "modelcontrol.hpp"
 #include "outputparameter.h"
 #include <QAbstractTableModel>
+#include <QList>
 #include <QModelIndex>
 #include <QObject>
 #include <QPersistentModelIndex>
@@ -41,7 +42,12 @@ public:
     virtual int rowCount( const QModelIndex &parent = QModelIndex() ) const = 0;
 
 public slots:
-    void onInputParameterDataChanged();
+    void onInputParameterDataChanged(
+        const QModelIndex &topLeft,
+        const QModelIndex &bottomRight,
+        const QList<int> &roles
+    );
+    void onInputParameterModelReset();
     void onOutputParameterDataChanged(
         const QModelIndex &topLeft,
         const QModelIndex &bottomRight,
@@ -53,6 +59,9 @@ public slots:
 
 protected:
     OutputParameter *getOutputParameter() const;
+
+    // The results don't depend on the locked and queued state
+    static bool onlyLockedChanged( const QList<int> &roles );
 
     ModelControl<InputParameter *> *mInputParameterModel;
     ModelControl<OutputParameter *> *mOutputParameterModel;

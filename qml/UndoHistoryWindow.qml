@@ -21,7 +21,7 @@ BaseWindow {
 
     function restoreState( row ) {
         // Restore the state of the UndoStack at the row
-        if ( row !== undoCursor && !Properties.outputLocked ) {
+        if ( row !== undoCursor && !Properties.monteCarloRunning ) {
             calculation.restoreState( row )
         }
     }
@@ -36,6 +36,18 @@ BaseWindow {
                 )
             }
         )
+    }
+
+    function leaveDisabledButton() {
+        // A button that is disabled (nothing left to undo or redo) loses the
+        // focus: move it to the table. Not to the other button, because a
+        // Return key that is held down would undo and redo all steps in turn.
+        if (
+            ( undoButton.focus && !undoButton.enabled ) ||
+            ( redoButton.focus && !redoButton.enabled )
+        ) {
+            undoHistoryTable.forceActiveFocus()
+        }
     }
 
     function columnWidth( column ) {
@@ -171,6 +183,7 @@ BaseWindow {
 
             text: Properties.buttonTextUndo
             enabled: Properties.canUndo
+            onEnabledChanged: { Qt.callLater( control.leaveDisabledButton ) }
 
             onClicked: { calculation.undo() }
 
@@ -192,6 +205,7 @@ BaseWindow {
 
             text: Properties.buttonTextRedo
             enabled: Properties.canRedo
+            onEnabledChanged: { Qt.callLater( control.leaveDisabledButton ) }
 
             onClicked: { calculation.redo() }
 

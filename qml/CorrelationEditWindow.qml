@@ -27,6 +27,10 @@ BaseWindow {
     property alias coef: coefField.text
 
     function open( editMode = true ) {
+        // A locked correlation can't be edited
+        if ( editMode && Properties.correlationLocked ) {
+            return
+        }
         control.edit = editMode
         control.show()
     }
@@ -154,6 +158,14 @@ BaseWindow {
             return
         }
 
+        // The correlation can't affect a running or queued simulation
+        if ( correlation.getLocked() ) {
+            control.valid = false
+            control.unacceptableInputMessage =
+                    Properties.errorCorrelationLocked
+            return
+        }
+
         control.valid = true
         control.unacceptableInputMessage = ""
 
@@ -172,7 +184,8 @@ BaseWindow {
 
     function inputParametersChanged() {
         // Check the correlation again when the input parameters change while
-        // the window is open. A safeguard: undo/redo, which could remove the
+        // the window is open: a simulation that finishes unlocks its input
+        // parameters. Also a safeguard: undo/redo, which could remove the
         // chosen input parameter, isn't available while the window is open.
         if ( control.visible ) {
             control.setCorrelation()
@@ -206,6 +219,9 @@ BaseWindow {
         // position)
         if ( control.visible ) {
             control.getCorrelation()
+            // The fields can differ from the selected correlation (none
+            // selected: the first two input parameters)
+            control.setCorrelation()
             control.setActiveFocus()
             control.showValid()
         }

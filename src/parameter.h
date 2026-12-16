@@ -9,11 +9,13 @@
 #include "QLatin1StringView"
 #include <QObject>
 #include <QString>
+#include <atomic>
 #include <string>
 
 // Abstract Parameter class with the attributes name, unit, nominal value,
 // locked and valid. Derives from QObject to enable the 'signals and slots'
-// mechanism and Q_INVOKABLE methods that can be invoked from QML.
+// mechanism and Q_INVOKABLE methods that can be invoked from QML. The locked
+// state belongs to a single object: it's not copied.
 class Parameter : public QObject, public Data {
     Q_OBJECT
 
@@ -48,7 +50,8 @@ public:
 protected:
     QString mName;
     QString mUnit;
-    bool mLocked;
+    // Set by the Monte Carlo simulation thread and read by the GUI thread
+    std::atomic<bool> mLocked;
     bool mValid;
     double mNominalValue;
 

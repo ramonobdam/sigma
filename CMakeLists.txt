@@ -4,7 +4,7 @@
 
 cmake_minimum_required( VERSION 3.16 )
 
-project( Sigma VERSION 1.7.1 LANGUAGES CXX )
+project( Sigma VERSION 1.8.0 LANGUAGES CXX )
 
 set( CMAKE_CXX_STANDARD 17 )
 
@@ -12,7 +12,7 @@ set( CMAKE_CXX_STANDARD_REQUIRED ON )
 
 find_package( Qt6 REQUIRED COMPONENTS Quick Graphs )
 
-qt_standard_project_setup( REQUIRES 6.9 )
+qt_standard_project_setup( REQUIRES 6.9.3 )
 
 if ( WIN32 )
 #! [appicon_windows]
@@ -129,6 +129,8 @@ qt_add_qml_module( SigmaLib
         qml/SigmaScrollBar.qml
         qml/SigmaScrollIndicator.qml
         qml/SigmaSplitView.qml
+        qml/SigmaTabBar.qml
+        qml/SigmaTabButton.qml
         qml/SigmaTableView.qml
         qml/SigmaText.qml
         qml/SigmaTextField.qml
@@ -165,8 +167,6 @@ qt_add_qml_module( SigmaLib
         src/inputparameter.cpp
         src/inputparameter.h
         src/jsondiff.h
-        src/lockableitemselectionmodel.cpp
-        src/lockableitemselectionmodel.h
         src/mathconstants.h
         src/mixedcopulasampler.hpp
         src/model.hpp

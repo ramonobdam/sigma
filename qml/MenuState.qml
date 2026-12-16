@@ -11,25 +11,26 @@ import QtQuick
 // tested independently. The menu items aren't available while another window
 // or dialog is open (windowOpen): their shortcuts would also work while a
 // modal window is open. Used in bindings, e.g.:
-//   enabled: MenuState.canSave( Properties.outputLocked,
+//   enabled: MenuState.canSave( Properties.monteCarloRunning,
 //                               Properties.unsavedChanges,
 //                               Properties.windowOpen )
 QtObject {
 
-    // Open a window or change the project (e.g. 'Project > New...', 'Input
-    // parameters > Add new...'): not while a simulation runs
-    function canOpen( outputLocked, windowOpen ) {
-        return !outputLocked && !windowOpen
+    // Project actions and the undo history (e.g. 'Project > New…'): not
+    // while any simulation runs
+    function canOpen( monteCarloRunning, windowOpen ) {
+        return !monteCarloRunning && !windowOpen
     }
 
     // 'Project > Save': only with unsaved changes
-    function canSave( outputLocked, unsavedChanges, windowOpen ) {
-        return !outputLocked && unsavedChanges && !windowOpen
+    function canSave( monteCarloRunning, unsavedChanges, windowOpen ) {
+        return !monteCarloRunning && unsavedChanges && !windowOpen
     }
 
-    // Edit or delete the selected input or output parameter
-    function canEditParameter( outputLocked, parameterAvailable, windowOpen ) {
-        return !outputLocked && parameterAvailable && !windowOpen
+    // Edit or delete the selected input or output parameter: not while it's
+    // locked by a simulation
+    function canEditParameter( locked, parameterAvailable, windowOpen ) {
+        return !locked && parameterAvailable && !windowOpen
     }
 
     // Start a Monte Carlo simulation of the selected output parameter
@@ -37,8 +38,19 @@ QtObject {
         return outputValid && !outputLocked && !windowOpen
     }
 
-    // Stop the running Monte Carlo simulation
+    // Stop the Monte Carlo simulation of the selected output parameter
     function canStopMonteCarlo( outputValid, outputLocked, windowOpen ) {
         return outputValid && outputLocked && !windowOpen
+    }
+
+    // Start the Monte Carlo simulations of all valid output parameters that
+    // aren't running or queued (canStartAll: there is at least one)
+    function canStartAllMonteCarlo( canStartAll, windowOpen ) {
+        return canStartAll && !windowOpen
+    }
+
+    // Stop all running and queued Monte Carlo simulations
+    function canStopAllMonteCarlo( monteCarloRunning, windowOpen ) {
+        return monteCarloRunning && !windowOpen
     }
 }

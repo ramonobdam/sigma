@@ -77,7 +77,34 @@ TestCase {
         id: correlationFixture
     }
 
+    OutputParameter {
+        id: outputFixture
+    }
+
+    // The settings of the Monte Carlo simulation, restored after each test
+    // (they're shared by all test files)
+    property var initialSettings: ({})
+
     // ---------------------------------------------------------------- helpers
+
+    function initTestCase() {
+        testCase.initialSettings = {
+            monteCarloDigits: appSettings.monteCarloDigits,
+            monteCarloMaxNumOfBatches: appSettings.monteCarloMaxNumOfBatches
+        }
+    }
+
+    function cleanup() {
+        // Also after a failed test
+        if ( calculation.monteCarloRunning ) {
+            calculation.stopAllMonteCarlo()
+            tryVerify( () => !calculation.monteCarloRunning, 30000 )
+        }
+        appSettings.setMonteCarloDigits(
+            testCase.initialSettings.monteCarloDigits )
+        appSettings.setMonteCarloMaxNumOfBatches(
+            testCase.initialSettings.monteCarloMaxNumOfBatches )
+    }
 
     function init() {
         calculation.newProject()
@@ -174,6 +201,106 @@ TestCase {
         const button = helpers.item( w, "addCorrelationButton" )
         compare( button.enabled, data.enabled )
         compare( button.toolTipText, data.toolTip )
+    }
+
+    // The lock symbol of the correlations table: in the first column of the
+    // header, and of the correlation A1-A2 while the simulation of
+    // Y1 = A1 + A2 runs (also when its row isn't selected)
+    function test_lockSymbols() {
+        addCorrelation( "A1", "A2", 0.5 )
+        addCorrelation( "A2", "A3", 0.2 )       // selected
+        outputFixture.setName( "Y1" )
+        outputFixture.setFormula( "A1 + A2" )
+        outputFixture.setConfidence( 0.95 )
+        calculation.addOutputParameter( outputFixture )
+        tryVerify( () => calculation.outputValid )
+        const w = createWindow()
+        helpers.openWindow( w )
+        const table = helpers.item( w, "correlationsTable" )
+        tryCompare( table, "rows", 2 )
+
+        const header = helpers.item( table, "headerView" )
+        for ( let column of [ 0, 1 ] ) {
+            let c = null
+            tryVerify( () => ( c = header.itemAtCell( Qt.point( column, 0 ) ) )
+                             !== null )
+            const icon = helpers.item( c, "headerIcon" )
+            compare( icon.visible, column === 0 )
+            if ( column === 0 ) {
+                compare( icon.text, Properties.lockIcon )
+            }
+        }
+        checkLockSymbols( table, [ false, false ] )
+
+        // Settings for a long simulation, stopped before it converges
+        appSettings.setMonteCarloDigits( appSettings.maxMonteCarloDigits )
+        appSettings.setMonteCarloMaxNumOfBatches(
+            appSettings.maxMonteCarloMaxNumOfBatches )
+        verify( calculation.runMonteCarlo() )
+        checkLockSymbols( table, [ true, false ] )
+
+        calculation.stopAllMonteCarlo()
+        tryVerify( () => !calculation.monteCarloRunning, 30000 )
+        checkLockSymbols( table, [ false, false ] )
+    }
+
+    function checkLockSymbols( table, locked ) {
+        // Whether the rows are locked: only these show a symbol
+        for ( let row = 0; row < locked.length; ++row ) {
+            let c = null
+            tryVerify( () => ( c = table.tableView.itemAtCell(
+                                   Qt.point( 0, row ) ) ) !== null )
+            tryCompare( c, "locked", locked[ row ] )
+            compare( helpers.item( c, "validRectangle" ).visible,
+                     locked[ row ] )
+            if ( locked[ row ] ) {
+                compare( c.icon, Properties.lockIcon )
+            }
+        }
+    }
+
+    // A locked correlation can't be edited or deleted: correlationsTable.locked
+    // and openDelete(), !Properties.correlationLocked (Return and Delete on
+    // the locked correlation A1-A2 and on A2-A3, while Y1 = A1 + A2 runs).
+    // Adding a correlation remains possible.
+    function test_lockedCorrelation_data() {
+        return [
+            { tag: "editLocked", row: 0, key: Qt.Key_Return, window: "" },
+            { tag: "deleteLocked", row: 0, key: Qt.Key_Delete, window: "" },
+            { tag: "editNotLocked", row: 1, key: Qt.Key_Return,
+              window: "editCorrelation" },
+            { tag: "deleteNotLocked", row: 1, key: Qt.Key_Delete,
+              window: "deleteCorrelation" }
+        ]
+    }
+
+    function test_lockedCorrelation( data ) {
+        addCorrelation( "A1", "A2", 0.5 )
+        addCorrelation( "A2", "A3", 0.2 )
+        outputFixture.setName( "Y1" )
+        outputFixture.setFormula( "A1 + A2" )
+        outputFixture.setConfidence( 0.95 )
+        calculation.addOutputParameter( outputFixture )
+        tryVerify( () => calculation.outputValid )
+        appSettings.setMonteCarloDigits( appSettings.maxMonteCarloDigits )
+        appSettings.setMonteCarloMaxNumOfBatches(
+            appSettings.maxMonteCarloMaxNumOfBatches )
+        verify( calculation.runMonteCarlo() )
+
+        const w = createWindow()
+        helpers.openWindow( w )
+        const table = focusTableCell( w, data.row, 0 )
+        compare( table.locked, data.row === 0 )
+        verify( helpers.item( w, "addCorrelationButton" ).enabled )
+        keyClick( data.key )
+        if ( data.window !== "" ) {
+            const opened = helpers.item( w, data.window )
+            tryVerify( () => opened.visible )
+        }
+        else {
+            wait( 50 )
+            verify( !w.editOrDeleteOpen )
+        }
     }
 
     // Escape (onEscapePressed of the container) and the Close button hide the
@@ -291,7 +418,7 @@ TestCase {
     }
 
     // The edit key on a cell of the table opens the edit window in edit mode
-    // (editDelegate: openCorrelation( true )) with the selected correlation
+    // (editDelegate: requestEdit()) with the selected correlation
     function test_editCorrelation() {
         addCorrelation( "A1", "A3", 0.5 )
         const w = createWindow()
@@ -304,6 +431,26 @@ TestCase {
         compare( editWindow.paramA, "A1" )
         compare( editWindow.paramB, "A3" )
         compare( editWindow.coef, "0.5" )
+    }
+
+    // Regression test: the arrow keys work again after closing the edit window
+    // (on Windows, the table ignored them because its editor wasn't closed)
+    function test_navigationAfterEdit() {
+        addCorrelation( "A1", "A2", 0.5 )
+        addCorrelation( "A1", "A3", 0.5 )
+        const w = createWindow()
+        helpers.openWindow( w )
+        focusTableCell( w, 0, 2 )
+        keyClick( Qt.Key_Return )
+        const editWindow = helpers.item( w, "editCorrelation" )
+        tryVerify( () => editWindow.visible && editWindow.active )
+        keyClick( Qt.Key_Escape )
+        tryVerify( () => !editWindow.visible )
+        helpers.reactivate( w )
+        const tv = helpers.item( w, "correlationsTable" ).tableView
+        tryVerify( () => tv.activeFocus )
+        keyClick( Qt.Key_Down )
+        compare( tv.currentRow, 1 )
     }
 
     // The Delete key on the table opens the delete dialog with the selected

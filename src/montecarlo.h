@@ -16,6 +16,7 @@
 #include <QStringList>
 #include <QThread>
 #include <QUrl>
+#include <atomic>
 
 // Forward declaration of OutputParameter (to avoid recursion loop)
 class OutputParameter;
@@ -113,11 +114,16 @@ private:
     OutputParameter *mOutputParameter;
     QList<double> mHistogramValues;
     QMutex mMutex;
+    // Protects mStatus: mMutex can't be used, run() holds it during the whole
+    // simulation. Use getStatus() and setStatus() to access mStatus.
+    mutable QMutex mStatusMutex;
     QString mStatus;
     Statistics mOutputStat;
-    bool mRequestStop;
-    bool mValid;
-    double mConvergenceFactor;
+    // Accessed by both the simulation thread and the GUI thread during a
+    // simulation
+    std::atomic<bool> mRequestStop;
+    std::atomic<bool> mValid;
+    std::atomic<double> mConvergenceFactor;
     double mHigherBound;
     double mHistogramXMax;
     double mHistogramXMin;

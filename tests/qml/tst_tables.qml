@@ -39,7 +39,8 @@ TestCase {
 
     // The options of the delegates of scaleView
     property bool useScale: false
-    property bool useValid: false
+    property bool useStatus: false
+    property bool useLocked: false
 
     // The window of the tables (like the main window in the application), with
     // the items that get the focus when the keys leave the table
@@ -105,8 +106,9 @@ TestCase {
                     }
                 }
                 label: "input parameter"
-                parameter: "P"
-                extra: "Correlations..."
+                canDuplicate: true
+                locked: Properties.inputLocked
+                extra: "Correlations…"
                 upKeyFocusTarget: upTarget
                 downKeyFocusTarget: downTarget
                 leftKeyFocusTarget: leftTarget
@@ -123,14 +125,17 @@ TestCase {
             model: ListModel {
                 id: scaleModel
 
-                ListElement { display: "1.5"; decoration: 2 }
+                ListElement {
+                    display: "1.5"; decoration: 2; locked: false; queued: false
+                }
             }
             selectionModel: ItemSelectionModel {
                 model: scaleModel
             }
             delegate: DefaultTableDelegate {
                 useScale: testCase.useScale
-                useValid: testCase.useValid
+                useStatus: testCase.useStatus
+                useLocked: testCase.useLocked
             }
         }
 
@@ -180,11 +185,15 @@ TestCase {
         stopSimulation()
         inputTable.tableView.closeEditor()
         inputTable.showHeader = true
+        inputTable.extraEnabled = true
         testCase.editCount = 0
         testCase.useScale = false
-        testCase.useValid = false
+        testCase.useStatus = false
+        testCase.useLocked = false
         scaleModel.setProperty( 0, "display", "1.5" )
         scaleModel.setProperty( 0, "decoration", 2 )
+        scaleModel.setProperty( 0, "locked", false )
+        scaleModel.setProperty( 0, "queued", false )
         scaleView.selectionModel.clearCurrentIndex()
         verify( calculation.newProject() )
         tryCompare( inputTable, "rows", 0 )
@@ -208,9 +217,9 @@ TestCase {
     }
 
     function stopSimulation() {
-        if ( Properties.outputLocked ) {
-            calculation.stopMonteCarlo()
-            tryVerify( () => !Properties.outputLocked, 30000 )
+        if ( Properties.monteCarloRunning ) {
+            calculation.stopAllMonteCarlo()
+            tryVerify( () => !Properties.monteCarloRunning, 30000 )
         }
     }
 
@@ -228,7 +237,7 @@ TestCase {
     }
 
     function startSimulation() {
-        // Needs the input parameter X1
+        // Locks the input parameter X1, which is needed
         outputFixture.setName( "Y1" )
         outputFixture.setFormula( "X1 * 2" )
         outputFixture.setUnit( "m" )
@@ -378,6 +387,62 @@ TestCase {
         }
     }
 
+    // Regression test: all keys leave a table without rows (rows === 0), it
+    // kept the focus without showing it
+    function test_keysEmpty_data() {
+        return [
+            { tag: "up", key: Qt.Key_Up },
+            { tag: "down", key: Qt.Key_Down },
+            { tag: "right", key: Qt.Key_Right },
+            { tag: "tab", key: Qt.Key_Tab, target: "right" },
+            { tag: "left", key: Qt.Key_Left },
+            { tag: "backtab", key: Qt.Key_Backtab,
+              modifiers: Qt.ShiftModifier, target: "left" }
+        ]
+    }
+
+    function test_keysEmpty( data ) {
+        const targets = { up: upTarget, down: downTarget, left: leftTarget,
+                          right: rightTarget }
+        compare( inputTable.rows, 0 )
+        inputTable.tableView.forceActiveFocus()
+        tryVerify( () => inputTable.tableView.activeFocus )
+        keyClick( data.key, data.modifiers ?? Qt.NoModifier )
+        tryVerify( () => targets[ data.target ?? data.tag ].activeFocus )
+    }
+
+    // Regression test: a click only moves the focus to a table with a current
+    // cell that shows it (keyNavigationEnabled: selectionModel !== null &&
+    // rows > 0, both true and each false), and never to the header
+    function test_clickFocus_data() {
+        return [
+            { tag: "cell", rows: 2, focus: true },
+            { tag: "header", rows: 2, header: true, focus: false },
+            { tag: "noRows", rows: 0, focus: false },
+            { tag: "noSelectionModel", rows: 0, plain: true, focus: false }
+        ]
+    }
+
+    function test_clickFocus( data ) {
+        addInputs( data.rows )
+        const view = data.plain ? plainView : inputTable.tableView
+        upTarget.forceActiveFocus()
+        verify( upTarget.activeFocus )
+        if ( data.header ) {
+            mouseClick( item( inputTable, "headerView" ), 20, 10 )
+        }
+        else {
+            mouseClick( view, 20, 10 )
+        }
+        if ( data.focus ) {
+            tryVerify( () => view.activeFocus )
+        }
+        else {
+            wait( 50 )
+            verify( upTarget.activeFocus )
+        }
+    }
+
     // Delete: rows > 0 (deleteRequested, forwarded by the Table, or nothing
     // without rows)
     function test_delete_data() {
@@ -459,8 +524,8 @@ TestCase {
         }
     }
 
-    // hasFocus: current && tv.activeFocus && !Properties.outputLocked (all
-    // true, and each false), shown by the border of the text box
+    // hasFocus: current && tv.activeFocus (both true, and each false), shown
+    // by the border of the text box. Also for a locked row.
     function test_hasFocus_data() {
         return [
             { tag: "focus", row: 0, focusTable: true, running: false,
@@ -469,20 +534,17 @@ TestCase {
               hasFocus: false },
             { tag: "tableNotFocused", row: 0, focusTable: false,
               running: false, hasFocus: false },
-            { tag: "outputLocked", row: 0, focusTable: true, running: true,
-              hasFocus: false }
+            { tag: "lockedRow", row: 0, focusTable: true, running: true,
+              hasFocus: true }
         ]
     }
 
     function test_hasFocus( data ) {
         addInputs( 3 )
-        // The current cell is set first: the selection is locked while a
-        // simulation runs
-        focusCell( 0, 0 )
         if ( data.running ) {
             startSimulation()
-            verify( inputTable.tableView.activeFocus )
         }
+        focusCell( 0, 0 )
         if ( !data.focusTable ) {
             upTarget.forceActiveFocus()
             tryVerify( () => !inputTable.tableView.activeFocus )
@@ -491,6 +553,62 @@ TestCase {
         compare( c.hasFocus, data.hasFocus )
         compare( item( c, "textBox" ).border.width,
                  data.hasFocus ? Properties.borderWidth : 0 )
+    }
+
+    // Selecting rows with the mouse and the keyboard while the simulation of
+    // X1 * 2 runs: from a row that isn't locked (X2) to the locked row (X1)
+    // and back
+    function test_selectLockedRow_data() {
+        return [
+            { tag: "mouse", mouse: true },
+            { tag: "keyboard", mouse: false }
+        ]
+    }
+
+    function test_selectLockedRow( data ) {
+        addInputs( 3 )
+        startSimulation()
+        focusCell( 1, 0 )
+        const tv = inputTable.tableView
+        for ( let row of [ 0, 1 ] ) {
+            if ( data.mouse ) {
+                mouseClick( cell( tv, row, 0 ) )
+            }
+            else {
+                keyClick( row === 0 ? Qt.Key_Up : Qt.Key_Down )
+            }
+            tryCompare( tv, "currentRow", row )
+            compare( inputTable.locked, row === 0 )
+            compare( cell( tv, row, 0 ).locked, row === 0 )
+            tryCompare( cell( tv, row, 0 ), "hasFocus", true )
+        }
+        compare( testCase.editCount, 0 )
+    }
+
+    // The context menu of a cell while a simulation runs: Edit and Delete
+    // depend on the clicked row (the delegate's locked), not on the row that
+    // was current before. The extra item follows extraEnabled of the table.
+    function test_contextMenu_locked_data() {
+        return [
+            { tag: "lockedRow", current: 1, row: 0, extraEnabled: true },
+            { tag: "otherRow", current: 0, row: 1, extraEnabled: false }
+        ]
+    }
+
+    function test_contextMenu_locked( data ) {
+        addInputs( 3 )
+        startSimulation()
+        focusCell( data.current, 0 )
+        inputTable.extraEnabled = data.extraEnabled
+        openContextMenu( inputTable.tableView, data.row, 0 )
+        const locked = data.row === 0
+        verify( menuItem( "addNewItem" ).enabled )
+        compare( menuItem( "editItem" ).enabled, !locked )
+        compare( menuItem( "deleteItem" ).enabled, !locked )
+        compare( menuItem( "extraItem" ).enabled, data.extraEnabled )
+        const menu = menuItem( "editItem" ).menu
+        menu.close()
+        tryVerify( () => !menu.visible )
     }
 
     // The context menu: if ( enableContextMenu ) (the cell becomes current
@@ -503,6 +621,8 @@ TestCase {
               edit: true },
             { tag: "addNew", item: "addNewItem", signal: "openRequested",
               edit: false },
+            { tag: "duplicate", item: "duplicateItem",
+              signal: "duplicateRequested" },
             { tag: "delete", item: "deleteItem", signal: "deleteRequested" },
             { tag: "extra", item: "extraItem", signal: "extraRequested" }
         ]
@@ -515,9 +635,9 @@ TestCase {
         openContextMenu( inputTable.tableView, 1, 0 )
         tryCompare( inputTable.tableView, "currentRow", 1 )
         compare( menuItem( "copyItem" ).text, "Copy value 'X2'" )
-        compare( menuItem( "addNewItem" ).text, "Add new input parameter..." )
-        compare( menuItem( "editItem" ).text, "Edit P..." )
-        compare( menuItem( "extraItem" ).text, "Correlations..." )
+        compare( menuItem( "addNewItem" ).text, "Add new input parameter…" )
+        compare( menuItem( "editItem" ).text, "Edit…" )
+        compare( menuItem( "extraItem" ).text, "Correlations…" )
         clickMenuItem( data.item )
         compare( tableSpy.count, 1 )
         if ( data.edit !== undefined ) {
@@ -534,17 +654,17 @@ TestCase {
     // --------------------------------------------------- DefaultTableDelegate
 
     // icon and validColor: decoration ? ... (valid and invalid), and the valid
-    // icon and its separator: useValid ? ... (shown or not)
+    // icon and its separator: useStatus ? ... (shown or not)
     function test_valid_data() {
         return [
-            { tag: "valid", useValid: true, decoration: 1 },
-            { tag: "invalid", useValid: true, decoration: 0 },
-            { tag: "noValid", useValid: false, decoration: 1 }
+            { tag: "valid", useStatus: true, decoration: 1 },
+            { tag: "invalid", useStatus: true, decoration: 0 },
+            { tag: "noValid", useStatus: false, decoration: 1 }
         ]
     }
 
     function test_valid( data ) {
-        testCase.useValid = data.useValid
+        testCase.useStatus = data.useStatus
         scaleModel.setProperty( 0, "decoration", data.decoration )
         const c = cell( scaleView, 0, 0 )
         tryCompare( c, "decoration", data.decoration )
@@ -554,11 +674,83 @@ TestCase {
                                data.decoration ? Properties.colorSuccess500 :
                                                  Properties.colorError500 ) )
         const validRectangle = item( c, "validRectangle" )
-        compare( validRectangle.visible, data.useValid )
+        compare( validRectangle.visible, data.useStatus )
         compare( validRectangle.width,
-                 data.useValid ? Properties.validIconWidth : 0 )
+                 data.useStatus ? Properties.validIconWidth : 0 )
         compare( item( c, "separatorLeft" ).width,
-                 data.useValid ? Properties.borderWidth : 0 )
+                 data.useStatus ? Properties.borderWidth : 0 )
+    }
+
+    // The lock symbol. useIcon: useStatus || useLocked, showLock: useIcon &&
+    // locked, showIcon: useStatus || showLock (masking MC/DC). The lock symbol
+    // replaces the (in)valid icon. With only useLocked, the space of the icon
+    // is reserved, but empty when the row isn't locked.
+    function test_locked_data() {
+        return [
+            { tag: "validLocked", useStatus: true, useLocked: false,
+              locked: true, reserved: true, shown: true },
+            { tag: "validNotLocked", useStatus: true, useLocked: false,
+              locked: false, reserved: true, shown: true },
+            { tag: "lockedOnly", useStatus: false, useLocked: true,
+              locked: true, reserved: true, shown: true },
+            { tag: "lockedOnlyNotLocked", useStatus: false, useLocked: true,
+              locked: false, reserved: true, shown: false },
+            { tag: "noIconLocked", useStatus: false, useLocked: false,
+              locked: true, reserved: false, shown: false }
+        ]
+    }
+
+    function test_locked( data ) {
+        testCase.useStatus = data.useStatus
+        testCase.useLocked = data.useLocked
+        scaleModel.setProperty( 0, "decoration", 1 )
+        scaleModel.setProperty( 0, "locked", data.locked )
+        const c = cell( scaleView, 0, 0 )
+        tryCompare( c, "decoration", 1 )
+        tryCompare( c, "locked", data.locked )
+        const lock = data.locked && data.reserved
+        compare( c.icon, lock ? Properties.lockIcon : Properties.validIcon )
+        verify( Qt.colorEqual( c.validColor,
+                               lock ? Properties.colorWarning500 :
+                                      Properties.colorSuccess500 ) )
+        const validRectangle = item( c, "validRectangle" )
+        const separator = item( c, "separatorLeft" )
+        compare( validRectangle.visible, data.shown )
+        compare( separator.visible, data.shown )
+        compare( validRectangle.width,
+                 data.reserved ? Properties.validIconWidth : 0 )
+        compare( separator.width, data.reserved ? Properties.borderWidth : 0 )
+    }
+
+    // lockedIcon: queued ? clockIcon : lockIcon, only when the lock is shown
+    // (useIcon)
+    function test_queued_data() {
+        return [
+            { tag: "queued", useStatus: true, queued: true },
+            { tag: "notQueued", useStatus: true, queued: false },
+            { tag: "noIcon", useStatus: false, queued: true }
+        ]
+    }
+
+    function test_queued( data ) {
+        testCase.useStatus = data.useStatus
+        scaleModel.setProperty( 0, "decoration", 1 )
+        scaleModel.setProperty( 0, "locked", true )
+        scaleModel.setProperty( 0, "queued", data.queued )
+        const c = cell( scaleView, 0, 0 )
+        tryCompare( c, "locked", true )
+        tryCompare( c, "queued", data.queued )
+        compare( c.icon, !data.useStatus ? Properties.validIcon :
+                                           data.queued ? Properties.clockIcon :
+                                                         Properties.lockIcon )
+        compare( item( c, "validRectangle" ).visible, data.useStatus )
+    }
+
+    // locked: model?.locked ?? false (a model without the 'locked' role), and
+    // the same for queued
+    function test_locked_noRole() {
+        compare( cell( plainView, 0, 0 ).locked, false )
+        compare( cell( plainView, 0, 0 ).queued, false )
     }
 
     // The colour of the text: currentRow ? backgroundColor : colorTextWeak
@@ -620,33 +812,44 @@ TestCase {
 
     // ------------------------------------------------------------------ Table
 
-    // editTriggers: Properties.outputLocked ? NoEditTriggers : ( DoubleTapped
-    // | EditKeyPressed ) (a double-click and Return open the edit delegate,
-    // but not while a simulation runs)
+    // editTriggers: locked ? NoEditTriggers : ( DoubleTapped |
+    // EditKeyPressed ) (a double-click and Return open the edit delegate, but
+    // not for a locked row). While the simulation of X1 * 2 runs, only row 0
+    // is locked. A double-click on another row than the current one first
+    // makes it current.
     function test_editTriggers_data() {
         return [
-            { tag: "doubleClick", key: false, running: false, count: 1 },
-            { tag: "returnKey", key: true, running: false, count: 1 },
-            { tag: "doubleClickLocked", key: false, running: true, count: 0 },
-            { tag: "returnKeyLocked", key: true, running: true, count: 0 }
+            { tag: "doubleClick", key: false, running: false, current: 0,
+              row: 0, count: 1 },
+            { tag: "returnKey", key: true, running: false, current: 0,
+              row: 0, count: 1 },
+            { tag: "doubleClickLocked", key: false, running: true, current: 0,
+              row: 0, count: 0 },
+            { tag: "returnKeyLocked", key: true, running: true, current: 0,
+              row: 0, count: 0 },
+            { tag: "doubleClickNotLocked", key: false, running: true,
+              current: 1, row: 1, count: 1 },
+            { tag: "returnKeyNotLocked", key: true, running: true, current: 1,
+              row: 1, count: 1 },
+            { tag: "doubleClickFromOtherToLocked", key: false, running: true,
+              current: 1, row: 0, count: 0 },
+            { tag: "doubleClickFromLockedToOther", key: false, running: true,
+              current: 0, row: 1, count: 1 }
         ]
     }
 
     function test_editTriggers( data ) {
         addInputs( 3 )
-        // The current cell is set first: the selection is locked while a
-        // simulation runs
-        focusCell( 1, 0 )
         if ( data.running ) {
             startSimulation()
-            verify( inputTable.tableView.activeFocus )
         }
+        focusCell( data.current, 0 )
         if ( data.key ) {
             keyClick( Qt.Key_Return )
         }
         else {
             // Not mouseDoubleClickSequence(): see TestInput in tst_qml.cpp
-            testInput.doubleClick( cell( inputTable.tableView, 1, 0 ) )
+            testInput.doubleClick( cell( inputTable.tableView, data.row, 0 ) )
         }
         if ( data.count > 0 ) {
             tryCompare( testCase, "editCount", data.count )

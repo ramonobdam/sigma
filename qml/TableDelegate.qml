@@ -16,20 +16,25 @@ Rectangle {
     required property string display
     required property int row
     required property int column
+    required property var model
     readonly property TableView tv: TableView.view
     property var columnWidthProvider:
         function( column ) { return Properties.defaultTableWidth }
-    property bool hasFocus: current &&
-                            tv.activeFocus &&
-                            !Properties.outputLocked
+    property bool hasFocus: current && tv.activeFocus
 
     property bool enableContextMenu: true
     property bool enableHover: true
+    // The object of this row is used by or affects a Monte Carlo simulation
+    // that runs or is queued. Always false for models without the 'locked'
+    // role.
+    readonly property bool locked: control.model?.locked ?? false
+    // The simulation of the output parameter of this row is queued. The row is
+    // also locked then. Always false for models without the 'queued' role.
+    readonly property bool queued: control.model?.queued ?? false
     property bool currentRow: tv.currentRow === row
     property bool hoveredRow: tv.hoveredRow === row
     property string backgroundColor: Properties.colorRaised
     property string label: ""
-    property string parameter: ""
     property alias hovered: hoverHandler.hovered
 
     implicitWidth: columnWidthProvider( column )
@@ -63,8 +68,11 @@ Rectangle {
         TableContextMenu {
             tableView: control.tv
             label: control.tv.label
-            parameter: control.tv.parameter
             extra: control.tv.extra
+            extraEnabled: control.tv.extraEnabled
+            canDuplicate: control.tv.canDuplicate
+            monteCarloItems: control.tv.monteCarloItems
+            locked: control.locked
         }
     }
 }

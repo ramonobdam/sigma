@@ -40,6 +40,7 @@ public:
     static bool setMonteCarloBatchSize( int batchSize );
     static bool setMonteCarloDigits( int numberOfDigits );
     static bool setMonteCarloMaxNumOfBatches ( int maxNumOfBatches );
+    static bool setMonteCarloMaxSimulations( int maxSimulations );
     static bool setRestoreLastProject( bool restoreLastProject );
     static bool setTruncateEffectiveDOF( bool truncateEffectiveDOF );
     static int getCSVPrecision();
@@ -48,20 +49,24 @@ public:
     static int getDefaultMonteCarloBatchSize();
     static int getDefaultMonteCarloDigits();
     static int getDefaultMonteCarloMaxNumOfBatches();
+    static int getDefaultMonteCarloMaxSimulations();
     static int getDisplayPrecision();
     static int getMaxCSVPrecision();
     static int getMaxDisplayPrecision();
     static int getMaxMonteCarloBatchSize();
     static int getMaxMonteCarloDigits();
     static int getMaxMonteCarloMaxNumOfBatches();
+    static int getMaxMonteCarloMaxSimulations();
     static int getMinCSVPrecision();
     static int getMinDisplayPrecision();
     static int getMinMonteCarloBatchSize();
     static int getMinMonteCarloDigits();
     static int getMinMonteCarloMaxNumOfBatches();
+    static int getMinMonteCarloMaxSimulations();
     static int getMonteCarloBatchSize();
     static int getMonteCarloDigits();
     static int getMonteCarloMaxNumOfBatches();
+    static int getMonteCarloMaxSimulations();
     static void setLastProjectFilePath( const QUrl &lastProjectFilePath );
     static void setToDefaults();
 
@@ -102,6 +107,9 @@ private:
     inline static Setting<int> sMonteCarloBatchSize { 100, 100000, 1000000 };
     inline static Setting<int> sMonteCarloDigits { 1, 2, 3 };
     inline static Setting<int> sMonteCarloMaxNumOfBatches { 10, 1000, 100000 };
+    // Maximum number of simultaneous simulations in the GUI. A simulation
+    // already uses all CPU cores and keeps its samples in memory.
+    inline static Setting<int> sMonteCarloMaxSimulations { 1, 2, 8 };
 };
 
 // Create a foreign namespace to make the Settings::DisplayTheme enum availble

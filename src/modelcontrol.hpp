@@ -5,8 +5,8 @@
 #ifndef MODELCONTROL_HPP
 #define MODELCONTROL_HPP
 
-#include "lockableitemselectionmodel.h"
 #include "model.hpp"
+#include <QItemSelectionModel>
 #include <QList>
 #include <QModelIndex>
 #include <QObject>
@@ -15,7 +15,7 @@
 #include <QVariant>
 #include <QtMinMax>
 
-// Class that combines a Model and LockableItemSelectionModel for type T
+// Class that combines a Model and QItemSelectionModel for type T
 template <typename pT>
 class ModelControl : public QObject {
     using T = typename std::remove_pointer_t<pT>;
@@ -23,7 +23,7 @@ class ModelControl : public QObject {
 public:
     ModelControl( QObject *parent = nullptr )
         :   mModel { Model<T>( this ) },
-            mSelection { LockableItemSelectionModel { &mModel, this } }
+            mSelection { &mModel, this }
     {
         setParent( parent );
     }
@@ -34,7 +34,7 @@ public:
     }
 
 
-    LockableItemSelectionModel *selectionModel() {
+    QItemSelectionModel *selectionModel() {
         return &mSelection;
     }
 
@@ -88,6 +88,14 @@ public:
 
     void emitAllDataChanged() {
         mModel.emitAllDataChanged();
+    }
+
+
+    void emitLockedChanged() {
+        // Only the locked and queued state of the rows can have changed
+        mModel.emitAllDataChanged(
+            { Model<T>::lockedRole, Model<T>::queuedRole }
+        );
     }
 
 
@@ -224,8 +232,8 @@ public:
         if ( index.isValid() ) {
             mSelection.setCurrentIndex(
                 index,
-                LockableItemSelectionModel::Clear |
-                LockableItemSelectionModel::Rows
+                QItemSelectionModel::Clear |
+                QItemSelectionModel::Rows
             );
         }
     }
@@ -242,14 +250,9 @@ public:
     }
 
 
-    void setSelectionLocked( bool locked ) {
-        mSelection.setSelectionLocked( locked );
-    }
-
-
 private:
     Model<T> mModel;
-    LockableItemSelectionModel mSelection;
+    QItemSelectionModel mSelection;
 };
 
 #endif // MODELCONTROL_HPP

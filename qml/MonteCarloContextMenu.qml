@@ -12,6 +12,8 @@ BaseContextMenu {
 
     property Item table
 
+    width: Properties.contextMenuWidthMonteCarlo
+
     Connections {
         // Connections between ContextMenu signals and TableView signals
         target: control
@@ -25,7 +27,7 @@ BaseContextMenu {
 
     ContextMenuItem {
         objectName: "startItem"
-        text: "Start Monte Carlo simulation"
+        text: Properties.menuTextStart
         enabled: MenuState.canStartMonteCarlo(
             calculation.outputValid,
             Properties.outputLocked,
@@ -36,7 +38,7 @@ BaseContextMenu {
 
     ContextMenuItem {
         objectName: "startExportItem"
-        text: "Start and export samples..."
+        text: Properties.menuTextStartExport
         enabled: MenuState.canStartMonteCarlo(
             calculation.outputValid,
             Properties.outputLocked,
@@ -46,14 +48,34 @@ BaseContextMenu {
     }
 
     ContextMenuItem {
+        objectName: "startAllItem"
+        text: "Start all"
+        enabled: MenuState.canStartAllMonteCarlo(
+            Properties.canStartAllMonteCarlo,
+            Properties.windowOpen
+        )
+        onTriggered: { calculation.startAllMonteCarlo() }
+    }
+
+    ContextMenuItem {
         objectName: "stopItem"
-        text: "Stop Monte Carlo simulation"
+        text: Properties.menuTextStop
         enabled: MenuState.canStopMonteCarlo(
             calculation.outputValid,
             Properties.outputLocked,
             Properties.windowOpen
         )
         onTriggered: { calculation.stopMonteCarlo() }
+    }
+
+    ContextMenuItem {
+        objectName: "stopAllItem"
+        text: "Stop all"
+        enabled: MenuState.canStopAllMonteCarlo(
+            Properties.monteCarloRunning,
+            Properties.windowOpen
+        )
+        onTriggered: { calculation.stopAllMonteCarlo() }
     }
 
     Rectangle {
@@ -77,8 +99,8 @@ BaseContextMenu {
 
     ContextMenuItem {
         objectName: "exportItem"
-        text: "Export results to CSV file..."
+        text: "Export results to CSV file…"
         onTriggered: { control.extraRequested() }
-        enabled: !Properties.outputLocked
+        enabled: !Properties.monteCarloRunning
     }
 }

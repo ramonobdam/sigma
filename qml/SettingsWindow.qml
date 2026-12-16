@@ -4,9 +4,11 @@
 
 import QtQuick
 import QtCore
+import QtQuick.Layouts
 import Sigma
 
-// Window with a form to change the persistent settings
+// Window with a form to change the persistent settings. The settings are
+// divided into pages, which are chosen with the tabs.
 BaseWindow {
     id: control
 
@@ -19,7 +21,15 @@ BaseWindow {
                             csvPrecisionField.acceptableInput &&
                             monteCarloDigitsField.acceptableInput &&
                             monteCarloBatchSizeField.acceptableInput &&
-                            monteCarloMaxBatchesField.acceptableInput
+                            monteCarloMaxBatchesField.acceptableInput &&
+                            monteCarloMaxSimulationsField.acceptableInput
+
+    // Tab with the first and the last field of its page, for the keyboard
+    // navigation between the tab bar, the page and the buttons
+    component SettingsTab: SigmaTabButton {
+        required property Item firstField
+        required property Item lastField
+    }
 
     function cancel() {
         control.formActive = false
@@ -61,6 +71,7 @@ BaseWindow {
         monteCarloDigitsField.storeInitial()
         monteCarloBatchSizeField.storeInitial()
         monteCarloMaxBatchesField.storeInitial()
+        monteCarloMaxSimulationsField.storeInitial()
     }
 
     function restoreInitialValues() {
@@ -75,10 +86,11 @@ BaseWindow {
         monteCarloDigitsField.restoreInitial()
         monteCarloBatchSizeField.restoreInitial()
         monteCarloMaxBatchesField.restoreInitial()
+        monteCarloMaxSimulationsField.restoreInitial()
     }
 
     windowTitle: "Settings"
-    width: 380
+    width: 580
     height: container.childrenRect.height +
             titleBar.height +
             container.anchors.margins * 2
@@ -104,478 +116,605 @@ BaseWindow {
             right: parent.right
             top: titleBar.bottom
             bottom: parent.bottom
-            margins: Properties.spacingM        }
+            margins: Properties.spacingM
+        }
 
         focus: true
         Keys.onEscapePressed: { control.cancel() }
 
-        FormSubHeading {
-            id: displayThemeLabel
+        SigmaTabBar {
+            id: tabBar
+            objectName: "tabBar"
 
             anchors {
-                topMargin: 0
-            }
-
-            text: "Color scheme"
-        }
-
-        SigmaRadioButton {
-            id: radioButtonSystem
-            objectName: "radioButtonSystem"
-
-            property bool initial
-            property int theme: DisplayTheme.System
-
-            function storeInitial() {
-                initial = checked
-            }
-
-            function restoreInitial() {
-                if ( initial ) {
-                    appSettings.setDisplayTheme( theme )
-                }
-            }
-
-            anchors {
-                top: displayThemeLabel.bottom
-                topMargin: control.interLabelSpacing
                 left: parent.left
-            }
-
-            text: "Follow system setting (" +
-                  ( Properties.systemThemeLight ? "light" : "dark") +
-                  ")"
-            checked: Properties.displayTheme === theme
-            onToggled: {
-                if ( checked ) {
-                    appSettings.setDisplayTheme( theme )
-                }
+                right: parent.right
+                top: parent.top
             }
 
             KeyNavigation.backtab: resetButton
-            KeyNavigation.tab: radioButtonLight
-        }
+            KeyNavigation.tab: currentItem?.firstField ?? null
 
-        SigmaRadioButton {
-            id: radioButtonLight
-            objectName: "radioButtonLight"
+            SettingsTab {
+                objectName: "colorSchemeTab"
 
-            property bool initial
-            property int theme: DisplayTheme.Light
-
-            function storeInitial() {
-                initial = checked
+                text: "Color scheme"
+                firstField: radioButtonSystem
+                lastField: radioButtonDark
             }
 
-            function restoreInitial() {
-                if ( initial ) {
-                    appSettings.setDisplayTheme( theme )
+            SettingsTab {
+                objectName: "projectTab"
+
+                text: "Project"
+                firstField: autoSaveCheckBox
+                lastField: restoreLastProjectCheckBox
+            }
+
+            SettingsTab {
+                objectName: "significantDigitsTab"
+
+                text: "Significant digits"
+                firstField: displayPrecisionField
+                lastField: csvPrecisionField
+            }
+
+            SettingsTab {
+                objectName: "effectiveDOFTab"
+
+                text: "Effective DOF"
+                firstField: truncateDOFCheckBox
+                lastField: truncateDOFCheckBox
+            }
+
+            SettingsTab {
+                objectName: "monteCarloTab"
+
+                text: "Monte Carlo simulation"
+                firstField: monteCarloDigitsField
+                lastField: monteCarloMaxSimulationsField
+            }
+        }
+
+        // The pages of the tabs, in the same order. The height is the height
+        // of the highest page, so the window has the same size for all tabs.
+        StackLayout {
+            id: pages
+
+            anchors {
+                left: parent.left
+                right: parent.right
+                top: tabBar.bottom
+                topMargin: Properties.spacingM
+            }
+
+            currentIndex: tabBar.currentIndex
+
+            // Color scheme
+            Item {
+                implicitHeight: childrenRect.height
+
+                SigmaRadioButton {
+                    id: radioButtonSystem
+                    objectName: "radioButtonSystem"
+
+                    property bool initial
+                    property int theme: DisplayTheme.System
+
+                    function storeInitial() {
+                        initial = checked
+                    }
+
+                    function restoreInitial() {
+                        if ( initial ) {
+                            appSettings.setDisplayTheme( theme )
+                        }
+                    }
+
+                    anchors {
+                        top: parent.top
+                        left: parent.left
+                    }
+
+                    text: "Follow system setting (" +
+                          ( Properties.systemThemeLight ? "light" : "dark") +
+                          ")"
+                    checked: Properties.displayTheme === theme
+                    onToggled: {
+                        if ( checked ) {
+                            appSettings.setDisplayTheme( theme )
+                        }
+                    }
+
+                    KeyNavigation.backtab: tabBar
+                    KeyNavigation.tab: radioButtonLight
+                }
+
+                SigmaRadioButton {
+                    id: radioButtonLight
+                    objectName: "radioButtonLight"
+
+                    property bool initial
+                    property int theme: DisplayTheme.Light
+
+                    function storeInitial() {
+                        initial = checked
+                    }
+
+                    function restoreInitial() {
+                        if ( initial ) {
+                            appSettings.setDisplayTheme( theme )
+                        }
+                    }
+
+                    anchors {
+                        top: radioButtonSystem.bottom
+                        topMargin: control.interLabelSpacing
+                        left: parent.left
+                    }
+
+                    text: "Light"
+                    checked: Properties.displayTheme === theme
+                    onToggled: {
+                        if ( checked ) {
+                            appSettings.setDisplayTheme( theme )
+                        }
+                    }
+
+                    KeyNavigation.backtab: radioButtonSystem
+                    KeyNavigation.tab: radioButtonDark
+                }
+
+                SigmaRadioButton {
+                    id: radioButtonDark
+                    objectName: "radioButtonDark"
+
+                    property bool initial
+                    property int theme: DisplayTheme.Dark
+
+                    function storeInitial() {
+                        initial = checked
+                    }
+
+                    function restoreInitial() {
+                        if ( initial ) {
+                            appSettings.setDisplayTheme( theme )
+                        }
+                    }
+
+                    anchors {
+                        top: radioButtonLight.bottom
+                        topMargin: control.interLabelSpacing
+                        left: parent.left
+                    }
+
+                    text: "Dark"
+                    checked: Properties.displayTheme === theme
+                    onToggled: {
+                        if ( checked ) {
+                            appSettings.setDisplayTheme( theme )
+                        }
+                    }
+
+                    KeyNavigation.backtab: radioButtonLight
+                    KeyNavigation.tab: saveButton
                 }
             }
 
-            anchors {
-                top: radioButtonSystem.bottom
-                topMargin: control.interLabelSpacing
-                left: parent.left
-            }
+            // Project
+            Item {
+                implicitHeight: childrenRect.height
 
-            text: "Light"
-            checked: Properties.displayTheme === theme
-            onToggled: {
-                if ( checked ) {
-                    appSettings.setDisplayTheme( theme )
+                SigmaCheckBox {
+                    id: autoSaveCheckBox
+                    objectName: "autoSaveCheckBox"
+
+                    property bool initial
+
+                    function storeInitial() {
+                        initial = checked
+                    }
+
+                    function restoreInitial() {
+                        appSettings.setAutoSaveProject( initial )
+                    }
+
+                    anchors {
+                        top: parent.top
+                        left: parent.left
+                    }
+
+                    checked: Properties.autoSaveProject
+                    text: "Auto Save project"
+                    onToggled: { appSettings.setAutoSaveProject( checked ) }
+
+                    KeyNavigation.backtab: tabBar
+                    KeyNavigation.tab: restoreLastProjectCheckBox
+                }
+
+                SigmaCheckBox {
+                    id: restoreLastProjectCheckBox
+                    objectName: "restoreLastProjectCheckBox"
+
+                    property bool initial
+
+                    function storeInitial() {
+                        initial = checked
+                    }
+
+                    function restoreInitial() {
+                        appSettings.setRestoreLastProject( initial )
+                    }
+
+                    anchors {
+                        top: autoSaveCheckBox.bottom
+                        topMargin: control.interLabelSpacing
+                        left: parent.left
+                    }
+
+                    checked: Properties.restoreLastProject
+                    text: "Restore last project on startup"
+                    onToggled: { appSettings.setRestoreLastProject( checked ) }
+
+                    KeyNavigation.backtab: autoSaveCheckBox
+                    KeyNavigation.tab: saveButton
                 }
             }
 
-            KeyNavigation.backtab: radioButtonSystem
-            KeyNavigation.tab: radioButtonDark
-        }
+            // Significant digits
+            Item {
+                implicitHeight: childrenRect.height
 
-        SigmaRadioButton {
-            id: radioButtonDark
-            objectName: "radioButtonDark"
+                SigmaText {
+                    id: displayPrecisionLabel
 
-            property bool initial
-            property int theme: DisplayTheme.Dark
+                    anchors {
+                        top: parent.top
+                        left: parent.left
+                    }
 
-            function storeInitial() {
-                initial = checked
-            }
+                    text: "Interface (" +
+                          displayPrecisionField.from +
+                          " to " +
+                          displayPrecisionField.to +
+                          ")"
+                }
 
-            function restoreInitial() {
-                if ( initial ) {
-                    appSettings.setDisplayTheme( theme )
+                Stepper {
+                    id: displayPrecisionField
+                    objectName: "displayPrecisionField"
+
+                    property int initial
+
+                    function storeInitial() {
+                        initial = value
+                    }
+                    function restoreInitial() {
+                        appSettings.setDisplayPrecision( initial )
+                    }
+
+                    anchors {
+                        top: displayPrecisionLabel.bottom
+                        topMargin: control.bottomLabelSpacing
+                        left: parent.left
+                    }
+
+                    from: appSettings.minDisplayPrecision
+                    to: appSettings.maxDisplayPrecision
+                    value: appSettings.displayPrecision
+                    onValueModified: {
+                        if ( control.formActive ) {
+                            appSettings.setDisplayPrecision( value )
+                        }
+                    }
+
+                    KeyNavigation.backtab: tabBar
+                    KeyNavigation.tab: csvPrecisionField
+                }
+
+                SigmaText {
+                    id: csvPrecisionLabel
+
+                    anchors {
+                        top: displayPrecisionField.bottom
+                        topMargin: control.interFieldSpacing
+                        left: parent.left
+                    }
+
+                    text: "CSV export (" +
+                          csvPrecisionField.from +
+                          " to " +
+                          csvPrecisionField.to +
+                          ")"
+                }
+
+                Stepper {
+                    id: csvPrecisionField
+                    objectName: "csvPrecisionField"
+
+                    property int initial
+
+                    function storeInitial() {
+                        initial = value
+                    }
+
+                    function restoreInitial() {
+                        appSettings.setCSVPrecision( initial )
+                    }
+
+                    anchors {
+                        top: csvPrecisionLabel.bottom
+                        topMargin: control.bottomLabelSpacing
+                        left: parent.left
+                    }
+
+                    from: appSettings.minCSVPrecision
+                    to: appSettings.maxCSVPrecision
+                    value: appSettings.csvPrecision
+                    onValueModified: {
+                        if ( formActive ) {
+                            appSettings.setCSVPrecision( value )
+                        }
+                    }
+
+                    KeyNavigation.backtab: displayPrecisionField
+                    KeyNavigation.tab: saveButton
                 }
             }
 
-            anchors {
-                top: radioButtonLight.bottom
-                topMargin: control.interLabelSpacing
-                left: parent.left
-            }
+            // Effective DOF
+            Item {
+                implicitHeight: childrenRect.height
 
-            text: "Dark"
-            checked: Properties.displayTheme === theme
-            onToggled: {
-                if ( checked ) {
-                    appSettings.setDisplayTheme( theme )
+                SigmaText {
+                    id: effectiveDOFLabel
+
+                    anchors {
+                        top: parent.top
+                        left: parent.left
+                    }
+
+                    text: "Effective degrees of freedom (combined uncertainty)"
+                }
+
+                SigmaCheckBox {
+                    id: truncateDOFCheckBox
+                    objectName: "truncateDOFCheckBox"
+
+                    property bool initial
+
+                    function storeInitial() {
+                        initial = checked
+                    }
+
+                    function restoreInitial() {
+                        appSettings.setTruncateEffectiveDOF( initial )
+                    }
+
+                    anchors {
+                        top: effectiveDOFLabel.bottom
+                        topMargin: control.interLabelSpacing
+                        left: parent.left
+                    }
+
+                    checked: appSettings.truncateEffectiveDOF
+                    text: "Truncate to the next lower integer"
+                    onToggled: {
+                        appSettings.setTruncateEffectiveDOF( checked )
+                    }
+
+                    KeyNavigation.backtab: tabBar
+                    KeyNavigation.tab: saveButton
                 }
             }
 
-            KeyNavigation.backtab: radioButtonLight
-            KeyNavigation.tab: autoSaveCheckBox
-        }
+            // Monte Carlo simulation
+            Item {
+                implicitHeight: childrenRect.height
 
-        FormSubHeading {
-            id: projectLabel
+                SigmaText {
+                    id: monteCarloDigitsLabel
 
-            anchors {
-                top: radioButtonDark.bottom
-            }
+                    anchors {
+                        top: parent.top
+                        left: parent.left
+                    }
 
-            text: "Project"
-        }
+                    text: "Convergence significant digits (" +
+                          monteCarloDigitsField.from +
+                          " to " +
+                          monteCarloDigitsField.to +
+                          ")"
+                }
 
-        SigmaCheckBox {
-            id: autoSaveCheckBox
-            objectName: "autoSaveCheckBox"
+                Stepper {
+                    id: monteCarloDigitsField
+                    objectName: "monteCarloDigitsField"
 
-            property bool initial
+                    property int initial
 
-            function storeInitial() {
-                initial = checked
-            }
+                    function storeInitial() {
+                        initial = value
+                    }
 
-            function restoreInitial() {
-                appSettings.setAutoSaveProject( initial )
-            }
+                    function restoreInitial() {
+                        appSettings.setMonteCarloDigits( initial )
+                    }
 
-            anchors {
-                top: projectLabel.bottom
-                topMargin: interLabelSpacing
-                left: parent.left
-            }
+                    anchors {
+                        top: monteCarloDigitsLabel.bottom
+                        topMargin: control.bottomLabelSpacing
+                        left: parent.left
+                    }
 
-            checked: Properties.autoSaveProject
-            text: "Auto Save project"
-            onToggled: { appSettings.setAutoSaveProject( checked ) }
+                    from: appSettings.minMonteCarloDigits
+                    to: appSettings.maxMonteCarloDigits
+                    value: appSettings.monteCarloDigits
+                    onValueModified: {
+                        if ( control.formActive ) {
+                            appSettings.setMonteCarloDigits( value )
+                        }
+                    }
 
-            KeyNavigation.backtab: radioButtonDark
-            KeyNavigation.tab: restoreLastProjectCheckBox
-        }
+                    KeyNavigation.backtab: tabBar
+                    KeyNavigation.tab: monteCarloBatchSizeField
+                }
 
-        SigmaCheckBox {
-            id: restoreLastProjectCheckBox
-            objectName: "restoreLastProjectCheckBox"
+                SigmaText {
+                    id: monteCarloBatchSizeLabel
 
-            property bool initial
+                    anchors {
+                        top: monteCarloDigitsField.bottom
+                        topMargin: control.interFieldSpacing
+                        left: parent.left
+                    }
 
-            function storeInitial() {
-                initial = checked
-            }
+                    text: "Batch size (" +
+                          monteCarloBatchSizeField.fromString +
+                          " to " +
+                          monteCarloBatchSizeField.toString +
+                          ")"
+                }
 
-            function restoreInitial() {
-                appSettings.setRestoreLastProject( initial )
-            }
+                StepperExp {
+                    id: monteCarloBatchSizeField
+                    objectName: "monteCarloBatchSizeField"
 
-            anchors {
-                top: autoSaveCheckBox.bottom
-                topMargin: control.interLabelSpacing
-                left: parent.left
-            }
+                    property int initial
 
-            checked: Properties.restoreLastProject
-            text: "Restore last project on startup"
-            onToggled: { appSettings.setRestoreLastProject( checked ) }
+                    function storeInitial() {
+                        initial = number
+                    }
 
-            KeyNavigation.backtab: autoSaveCheckBox
-            KeyNavigation.tab: displayPrecisionField
-        }
+                    function restoreInitial() {
+                        appSettings.setMonteCarloBatchSize( initial )
+                    }
 
-        FormSubHeading {
-            id: numericalPrecisionLabel
+                    anchors {
+                        top: monteCarloBatchSizeLabel.bottom
+                        topMargin: control.bottomLabelSpacing
+                        left: parent.left
+                    }
 
-            anchors {
-                top: restoreLastProjectCheckBox.bottom
-            }
+                    numberFrom: appSettings.minMonteCarloBatchSize
+                    numberTo: appSettings.maxMonteCarloBatchSize
+                    value: numberToValue( appSettings.monteCarloBatchSize )
+                    onValueModified: {
+                        if ( control.formActive) {
+                            appSettings.setMonteCarloBatchSize( number )
+                        }
+                    }
 
-            text: "Significant numerical digits"
-            subText: "Interface (" +
-                     displayPrecisionField.from +
-                     " to " +
-                     displayPrecisionField.to +
-                     ")"
-        }
+                    KeyNavigation.backtab: monteCarloDigitsField
+                    KeyNavigation.tab: monteCarloMaxBatchesField
+                }
 
-        Stepper {
-            id: displayPrecisionField
-            objectName: "displayPrecisionField"
+                SigmaText {
+                    id: monteCarloMaxBatchesLabel
 
-            property int initial
+                    anchors {
+                        top: monteCarloBatchSizeField.bottom
+                        topMargin: control.interFieldSpacing
+                        left: parent.left
+                    }
 
-            function storeInitial() {
-                initial = value
-            }
-            function restoreInitial() {
-                appSettings.setDisplayPrecision( initial )
-            }
+                    text: "Maximum number of batches (" +
+                          monteCarloMaxBatchesField.fromString +
+                          " to " +
+                          monteCarloMaxBatchesField.toString +
+                          ")"
+                }
 
-            anchors {
-                top: numericalPrecisionLabel.bottom
-                topMargin: control.bottomLabelSpacing
-                left: parent.left
-            }
+                StepperExp {
+                    id: monteCarloMaxBatchesField
+                    objectName: "monteCarloMaxBatchesField"
 
-            from: appSettings.minDisplayPrecision
-            to: appSettings.maxDisplayPrecision
-            value: appSettings.displayPrecision
-            onValueModified: {
-                if ( control.formActive ) {
-                    appSettings.setDisplayPrecision( value )
+                    property int initial
+
+                    function storeInitial() {
+                        initial = number
+                    }
+                    function restoreInitial() {
+                        appSettings.setMonteCarloMaxNumOfBatches( initial )
+                    }
+
+                    anchors {
+                        top: monteCarloMaxBatchesLabel.bottom
+                        topMargin: control.bottomLabelSpacing
+                        left: parent.left
+                    }
+
+                    numberFrom: appSettings.minMonteCarloMaxNumOfBatches
+                    numberTo: appSettings.maxMonteCarloMaxNumOfBatches
+                    value: numberToValue(
+                               appSettings.monteCarloMaxNumOfBatches
+                           )
+                    onValueModified: {
+                        if ( control.formActive ) {
+                            appSettings.setMonteCarloMaxNumOfBatches( number )
+                        }
+                    }
+
+                    KeyNavigation.backtab: monteCarloBatchSizeField
+                    KeyNavigation.tab: monteCarloMaxSimulationsField
+                }
+
+                SigmaText {
+                    id: monteCarloMaxSimulationsLabel
+
+                    anchors {
+                        top: monteCarloMaxBatchesField.bottom
+                        topMargin: control.interFieldSpacing
+                        left: parent.left
+                    }
+
+                    text: "Maximum number of simultaneous simulations (" +
+                          monteCarloMaxSimulationsField.from +
+                          " to " +
+                          monteCarloMaxSimulationsField.to +
+                          ")"
+                }
+
+                Stepper {
+                    id: monteCarloMaxSimulationsField
+                    objectName: "monteCarloMaxSimulationsField"
+
+                    property int initial
+
+                    function storeInitial() {
+                        initial = value
+                    }
+
+                    function restoreInitial() {
+                        appSettings.setMonteCarloMaxSimulations( initial )
+                    }
+
+                    anchors {
+                        top: monteCarloMaxSimulationsLabel.bottom
+                        topMargin: control.bottomLabelSpacing
+                        left: parent.left
+                    }
+
+                    from: appSettings.minMonteCarloMaxSimulations
+                    to: appSettings.maxMonteCarloMaxSimulations
+                    value: appSettings.monteCarloMaxSimulations
+                    onValueModified: {
+                        if ( control.formActive ) {
+                            appSettings.setMonteCarloMaxSimulations( value )
+                        }
+                    }
+
+                    KeyNavigation.backtab: monteCarloMaxBatchesField
+                    KeyNavigation.tab: saveButton
                 }
             }
-
-            KeyNavigation.backtab: restoreLastProjectCheckBox
-            KeyNavigation.tab: csvPrecisionField
-        }
-
-        SigmaText {
-            id: csvPrecisionLabel
-
-            anchors {
-                top: displayPrecisionField.bottom
-                topMargin: control.interFieldSpacing
-                left: parent.left
-            }
-
-            text: "CSV export (" +
-                  csvPrecisionField.from +
-                  " to " +
-                  csvPrecisionField.to +
-                  ")"
-        }
-
-        Stepper {
-            id: csvPrecisionField
-            objectName: "csvPrecisionField"
-
-            property int initial
-
-            function storeInitial() {
-                initial = value
-            }
-
-            function restoreInitial() {
-                appSettings.setCSVPrecision( initial )
-            }
-
-            anchors {
-                top: csvPrecisionLabel.bottom
-                topMargin: control.bottomLabelSpacing
-                left: parent.left
-            }
-
-            from: appSettings.minCSVPrecision
-            to: appSettings.maxCSVPrecision
-            value: appSettings.csvPrecision
-            onValueModified: {
-                if ( formActive ) {
-                    appSettings.setCSVPrecision( value )
-                }
-            }
-
-            KeyNavigation.backtab: displayPrecisionField
-            KeyNavigation.tab: truncateDOFCheckBox
-        }
-
-        FormSubHeading {
-            id: effectiveDOFLabel
-
-            anchors {
-                top: csvPrecisionField.bottom
-            }
-
-            text: "Effective degrees of freedom (combined uncertainty)"
-        }
-
-        SigmaCheckBox {
-            id: truncateDOFCheckBox
-            objectName: "truncateDOFCheckBox"
-
-            property bool initial
-
-            function storeInitial() {
-                initial = checked
-            }
-
-            function restoreInitial() {
-                appSettings.setTruncateEffectiveDOF( initial )
-            }
-
-            anchors {
-                top: effectiveDOFLabel.bottom
-                topMargin: control.interLabelSpacing
-                left: parent.left
-            }
-
-            checked: appSettings.truncateEffectiveDOF
-            text: "Truncate to the next lower integer"
-            onToggled: { appSettings.setTruncateEffectiveDOF( checked ) }
-
-            KeyNavigation.backtab: csvPrecisionField
-            KeyNavigation.tab: monteCarloDigitsField
-        }
-
-        FormSubHeading {
-            id: monteCarloLabel
-
-            anchors {
-                top: truncateDOFCheckBox.bottom
-            }
-
-            text: "Monte Carlo simulation"
-            subText: "Convergence significant digits (" +
-                     monteCarloDigitsField.from +
-                     " to " +
-                     monteCarloDigitsField.to +
-                     ")"
-        }
-
-        Stepper {
-            id: monteCarloDigitsField
-            objectName: "monteCarloDigitsField"
-
-            property int initial
-
-            function storeInitial() {
-                initial = value
-            }
-
-            function restoreInitial() {
-                appSettings.setMonteCarloDigits( initial )
-            }
-
-            anchors {
-                top: monteCarloLabel.bottom
-                topMargin: control.bottomLabelSpacing
-                left: parent.left
-            }
-
-            from: appSettings.minMonteCarloDigits
-            to: appSettings.maxMonteCarloDigits
-            value: appSettings.monteCarloDigits
-            onValueModified: {
-                if ( control.formActive ) {
-                    appSettings.setMonteCarloDigits( value )
-                }
-            }
-
-            KeyNavigation.backtab: truncateDOFCheckBox
-            KeyNavigation.tab: monteCarloBatchSizeField
-        }
-
-        SigmaText {
-            id: monteCarloBatchSizeLabel
-
-            anchors {
-                top: monteCarloDigitsField.bottom
-                topMargin: control.interFieldSpacing
-                left: parent.left
-            }
-
-            text: "Batch size (" +
-                  monteCarloBatchSizeField.fromString +
-                  " to " +
-                  monteCarloBatchSizeField.toString +
-                  ")"
-        }
-
-        StepperExp {
-            id: monteCarloBatchSizeField
-            objectName: "monteCarloBatchSizeField"
-
-            property int initial
-
-            function storeInitial() {
-                initial = number
-            }
-
-            function restoreInitial() {
-                appSettings.setMonteCarloBatchSize( initial )
-            }
-
-            anchors {
-                top: monteCarloBatchSizeLabel.bottom
-                topMargin: control.bottomLabelSpacing
-                left: parent.left
-            }
-
-            numberFrom: appSettings.minMonteCarloBatchSize
-            numberTo: appSettings.maxMonteCarloBatchSize
-            value: numberToValue( appSettings.monteCarloBatchSize )
-            onValueModified: {
-                if ( control.formActive) {
-                    appSettings.setMonteCarloBatchSize( number )
-                }
-            }
-
-            KeyNavigation.backtab: monteCarloDigitsField
-            KeyNavigation.tab: monteCarloMaxBatchesField
-        }
-
-        SigmaText {
-            id: monteCarloMaxBatchesLabel
-
-            anchors {
-                top: monteCarloBatchSizeField.bottom
-                topMargin: control.interFieldSpacing
-                left: parent.left
-            }
-
-            text: "Maximum number of batches (" +
-                  monteCarloMaxBatchesField.fromString +
-                  " to " +
-                  monteCarloMaxBatchesField.toString +
-                  ")"
-        }
-
-        StepperExp {
-            id: monteCarloMaxBatchesField
-            objectName: "monteCarloMaxBatchesField"
-
-            property int initial
-
-            function storeInitial() {
-                initial = number
-            }
-            function restoreInitial() {
-                appSettings.setMonteCarloMaxNumOfBatches( initial )
-            }
-
-            anchors {
-                top: monteCarloMaxBatchesLabel.bottom
-                topMargin: control.bottomLabelSpacing
-                left: parent.left
-            }
-
-            numberFrom: appSettings.minMonteCarloMaxNumOfBatches
-            numberTo: appSettings.maxMonteCarloMaxNumOfBatches
-            value: numberToValue( appSettings.monteCarloMaxNumOfBatches )
-            onValueModified: {
-                if ( control.formActive ) {
-                    appSettings.setMonteCarloMaxNumOfBatches( number )
-                }
-            }
-
-            KeyNavigation.backtab: monteCarloBatchSizeField
-            KeyNavigation.tab: saveButton
         }
 
         FormSubHeading {
             id: horizontalRule
 
             anchors {
-                top: monteCarloMaxBatchesField.bottom
+                top: pages.bottom
             }
         }
 
@@ -592,7 +731,7 @@ BaseWindow {
             text: "Save settings"
             onClicked: { control.save() }
 
-            KeyNavigation.backtab: monteCarloMaxBatchesField
+            KeyNavigation.backtab: tabBar.currentItem?.lastField ?? null
             KeyNavigation.tab: cancelButton
             KeyNavigation.up: KeyNavigation.backtab
             KeyNavigation.down: KeyNavigation.tab
@@ -630,7 +769,7 @@ BaseWindow {
             onClicked: { control.reset() }
 
             KeyNavigation.backtab: cancelButton
-            KeyNavigation.tab: radioButtonSystem
+            KeyNavigation.tab: tabBar
             KeyNavigation.up: KeyNavigation.backtab
             KeyNavigation.down: KeyNavigation.tab
         }

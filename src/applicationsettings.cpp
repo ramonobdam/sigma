@@ -20,6 +20,7 @@ void ApplicationSettings::notifyAllChanged() {
     emit monteCarloBatchSizeChanged();
     emit monteCarloDigitsChanged();
     emit monteCarloMaxNumOfBatchesChanged();
+    emit monteCarloMaxSimulationsChanged();
     emit restoreLastProjectChanged();
     emit truncateEffectiveDOFChanged();
 }
@@ -56,6 +57,12 @@ void ApplicationSettings::load() {
         mPersistentSettings.value(
            sMonteCarloMaxNumOfBatchesString,
            getDefaultMonteCarloMaxNumOfBatches()
+        ).toInt()
+    );
+    Settings::setMonteCarloMaxSimulations(
+        mPersistentSettings.value(
+            sMonteCarloMaxSimulationsString,
+            getDefaultMonteCarloMaxSimulations()
         ).toInt()
     );
     Settings::setMonteCarloDigits(
@@ -111,6 +118,10 @@ void ApplicationSettings::save() {
     mPersistentSettings.setValue(
         sMonteCarloMaxNumOfBatchesString,
         getMonteCarloMaxNumOfBatches()
+    );
+    mPersistentSettings.setValue(
+        sMonteCarloMaxSimulationsString,
+        getMonteCarloMaxSimulations()
     );
     mPersistentSettings.setValue(
         sMonteCarloDigitsString,
@@ -191,6 +202,13 @@ void ApplicationSettings::setMonteCarloMaxNumOfBatches( int maxNumOfBatches ) {
     if ( getMonteCarloMaxNumOfBatches() == maxNumOfBatches ) return;
     Settings::setMonteCarloMaxNumOfBatches( maxNumOfBatches );
     emit monteCarloMaxNumOfBatchesChanged();
+}
+
+
+void ApplicationSettings::setMonteCarloMaxSimulations( int maxSimulations ) {
+    if ( getMonteCarloMaxSimulations() == maxSimulations ) return;
+    Settings::setMonteCarloMaxSimulations( maxSimulations );
+    emit monteCarloMaxSimulationsChanged();
 }
 
 

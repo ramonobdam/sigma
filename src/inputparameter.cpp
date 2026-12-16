@@ -4,6 +4,7 @@
 
 #include "correlation.h"
 #include "inputparameter.h"
+#include "outputparameter.h"
 #include "settings.h"
 #include "stringutils.h"
 #include <QJsonValue>
@@ -452,6 +453,18 @@ QUuid InputParameter::getSelectedId() {
 }
 
 
+bool InputParameter::getLocked() const {
+    for ( const OutputParameter *output : OutputParameter::getAll() ) {
+        if (
+            output->getLocked() && output->isInputParameterReferenced( getId() )
+        ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+
 bool InputParameter::inputParameterIsConstant( const QString &name ) {
     InputParameter *inputParameter { getByName( name ) };
     if (
@@ -644,8 +657,8 @@ void InputParameter::parametersFromJson(
 }
 
 
-void InputParameter::setSelectionLocked( bool locked ) {
-    mInputModel.setSelectionLocked( locked );
+void InputParameter::notifyLockedChanged() {
+    mInputModel.emitLockedChanged();
 }
 
 

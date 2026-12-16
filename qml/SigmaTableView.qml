@@ -13,8 +13,12 @@ TableView {
 
     property int hoveredRow: -1
     property string label: ""
-    property string parameter: ""
     property string extra: ""
+    property bool extraEnabled: true
+    // The context menu can duplicate the object of the row
+    property bool canDuplicate: false
+    // The context menu can start and stop the Monte Carlo simulation
+    property bool monteCarloItems: false
     property var upKeyFocusTarget: control
     property var downKeyFocusTarget: control
     property var leftKeyFocusTarget: control
@@ -28,9 +32,17 @@ TableView {
     // context menu of the table delegate
     signal openRequested( edit: bool )
 
+    // The duplicateRequested signal is usually connected to the same signal of
+    // the context menu of the table delegate
+    signal duplicateRequested()
+
     // The extraRequested signal is usually connected to the same signal of the
     // context menu of the table delegate
     signal extraRequested()
+
+    // Without a current cell that shows the focus, a click doesn't move the
+    // focus to the table
+    keyNavigationEnabled: selectionModel !== null && rows > 0
 
     function determineHoveredRow () {
         for ( var row = 0; row < rows; ++row ) {
@@ -58,13 +70,27 @@ TableView {
         }
     }
 
+    function requestEdit() {
+        // Called by the edit delegate, which only serves to open the window to
+        // edit the object of the row. The editor is closed first, otherwise
+        // the table ignores the navigation keys. TableView does that itself
+        // when the editor loses the focus, but not on Windows: there the new
+        // window already has the focus before the editor gets it. Later,
+        // because the editor can't be closed while it's created.
+        Qt.callLater( () => {
+                         control.closeEditor()
+                         control.openRequested( true )
+                     } )
+    }
+
     // Overrule the arrow and (back)tab key presses for suitable current cell
     // positions. When the active focus is on a cell in the top row, left column
     // or right column, move the active focus to specified surrounding elements.
-    // The delete key emits deleteRequested.
+    // All these keys leave a table without rows. The delete key emits
+    // deleteRequested.
     Keys.onPressed: ( event ) => {
         if ( event.key === Qt.Key_Up ) {
-            if ( activeFocus && currentRow === 0 ) {
+            if ( activeFocus && ( rows === 0 || currentRow === 0 ) ) {
                 upKeyFocusTarget.forceActiveFocus()
                 event.accepted = true
             }
@@ -74,7 +100,10 @@ TableView {
             return
         }
         if ( event.key === Qt.Key_Down ) {
-            if ( activeFocus && currentRow === ( rows - 1 ) ) {
+            if (
+                activeFocus &&
+                ( rows === 0 || currentRow === ( rows - 1 ) )
+            ) {
                 downKeyFocusTarget.forceActiveFocus()
                 event.accepted = true
             }
@@ -84,7 +113,10 @@ TableView {
             return
         }
         if ( event.key === Qt.Key_Right || event.key === Qt.Key_Tab ) {
-            if ( activeFocus && currentColumn === ( columns - 1 ) ) {
+            if (
+                activeFocus &&
+                ( rows === 0 || currentColumn === ( columns - 1 ) )
+            ) {
                 rightKeyFocusTarget.forceActiveFocus()
                 event.accepted = true
             }
@@ -94,7 +126,7 @@ TableView {
             return
         }
         if ( event.key === Qt.Key_Left || event.key === Qt.Key_Backtab ) {
-            if ( activeFocus && currentColumn === 0 ) {
+            if ( activeFocus && ( rows === 0 || currentColumn === 0 ) ) {
                 leftKeyFocusTarget.forceActiveFocus()
                 event.accepted = true
             }

@@ -59,6 +59,10 @@ public:
 
     Q_INVOKABLE QString getInputParameterNameA( bool csvMode = false ) const;
     Q_INVOKABLE QString getInputParameterNameB( bool csvMode = false ) const;
+    // True when this correlation affects a running or queued simulation, i.e.
+    // one locked output parameter references both input parameters. Only the
+    // ids are used, so this correlation doesn't have to be in the model.
+    Q_INVOKABLE bool getLocked() const override;
     Q_INVOKABLE bool isUnique( bool checkCurrentSelection = false ) const;
     // Returns true when this correlation is consistent with the other
     // correlations: together they must form a valid (positive semi-definite)
@@ -131,9 +135,10 @@ public:
     );
     static void notifyInputParameterChanged( const QUuid &id );
     static void onDisplayPrecisionChanged();
-    static void setSelectionLocked( bool locked );
+    // Notify the model that the locked state of its objects can have changed
+    static void notifyLockedChanged();
 
-    inline const static QList<int> columnWidths { 155, 155, 158 };
+    inline const static QList<int> columnWidths { 164, 146, 158 };
     inline const static QStringList headerLabels {
         "Input parameter A",
         "Input parameter B",

@@ -7,9 +7,9 @@ import Sigma
 
 // Decides when the dialog about a change or removal of the project file
 // outside of Sigma (ProjectFileChanged) is shown. A requested dialog is
-// postponed while the main window isn't active, a Monte Carlo simulation runs,
-// or another window or dialog is open, and it's shown as soon as that's no
-// longer the case. All inputs are properties (bound in Main.qml), so the
+// postponed while the main window isn't active, any Monte Carlo simulation
+// runs, or another window or dialog is open, and it's shown as soon as that's
+// no longer the case. All inputs are properties (bound in Main.qml), so the
 // decisions can be tested without the main window.
 Item {
     id: control
@@ -18,8 +18,8 @@ Item {
     required property ProjectFileChanged dialog
     // The main window is active
     property bool windowActive: false
-    // A Monte Carlo simulation runs
-    property bool outputLocked: false
+    // Any Monte Carlo simulation runs
+    property bool monteCarloRunning: false
     // Any other window or (file) dialog is open
     property bool otherWindowOpen: false
     // The project file was changed or removed outside of Sigma and the
@@ -60,7 +60,7 @@ Item {
             control.dialog.visible ||
             control.dialog.closing ||
             !control.windowActive ||
-            control.outputLocked ||
+            control.monteCarloRunning ||
             control.otherWindowOpen
         ) {
             return
@@ -72,7 +72,7 @@ Item {
 
     // A postponed dialog is shown as soon as possible
     onWindowActiveChanged: { control.showPendingDialog() }
-    onOutputLockedChanged: { control.showPendingDialog() }
+    onMonteCarloRunningChanged: { control.showPendingDialog() }
     onOtherWindowOpenChanged: { control.showPendingDialog() }
 
     Connections {

@@ -38,7 +38,11 @@ UncertaintyCalculation::UncertaintyCalculation(
         mUnits { sDefaultUnits },
         mProjectFilePath {},
         mUnsavedChanges { !UndoStack::instance().isClean() },
-        mDiffUtil {},
+        mMonteCarloDiffUtils {},
+        mMonteCarloQueue {},
+        mSampleExportPaths {},
+        mLockedOutputIds {},
+        mQueuedOutputIds {},
         mAppSettings { appSettings },
         mProjectFileWatcher {},
         mProjectFileCheckTimer {},
@@ -111,7 +115,7 @@ QStringList UncertaintyCalculation::getUnits() const {
 
 bool UncertaintyCalculation::getHistogramValid() const {
     const OutputParameter *parameter { OutputParameter::getSelected() };
-    if ( parameter && parameter->getValid() && !parameter->getLocked() ) {
+    if ( parameter && parameter->getValid() && !parameter->getRunning() ) {
         return parameter->getMonteCarloValid();
     }
     return false;
@@ -345,8 +349,8 @@ bool UncertaintyCalculation::inputParameterIsConstant(
 
 
 bool UncertaintyCalculation::loadProject( const QUrl &url ) {
-    // Loading would clear the output parameter of the running simulation
-    if ( getOutputLocked() ) {
+    // Loading would clear the output parameters of the running simulations
+    if ( getMonteCarloRunning() ) {
         return false;
     }
     QString path { url.toLocalFile() };
@@ -364,7 +368,7 @@ bool UncertaintyCalculation::loadProject( const QUrl &url ) {
     QString error {};
     if ( !parseProjectJson( loadFile.readAll(), project, error ) ) {
         qCritical().noquote() <<
-            QString( sLoadFailedString ).arg( displayPath ) + " " + error;
+            QString( sLoadFailedString ).arg( displayPath ) + ": " + error;
         return false;
     }
     // Clearing and loading don't create transactions, so the currently open
@@ -386,6 +390,10 @@ bool UncertaintyCalculation::loadProject( const QUrl &url ) {
 
 
 bool UncertaintyCalculation::saveCSV( const QUrl &url ) {
+    // The Monte Carlo results of the running simulations aren't complete yet
+    if ( getMonteCarloRunning() ) {
+        return false;
+    }
     QString path { url.toLocalFile() };
     // Path with native separators for the messages
     const QString displayPath { StringUtils::urlToLocalPath( url ) };
@@ -419,8 +427,8 @@ bool UncertaintyCalculation::saveProject() {
 
 
 bool UncertaintyCalculation::saveProject( const QUrl &url ) {
-    // The Monte Carlo results of the running simulation aren't complete yet
-    if ( getOutputLocked() ) {
+    // The Monte Carlo results of the running simulations aren't complete yet
+    if ( getMonteCarloRunning() ) {
         return false;
     }
     QString path { url.toLocalFile() };
@@ -534,6 +542,11 @@ UndoHistoryModel * UncertaintyCalculation::undoHistoryModel() {
 
 void UncertaintyCalculation::addCorrelation( const Correlation *correlation ) {
     if ( correlation ) {
+        if ( correlation->getLocked() ) {
+            qCritical().noquote() << sAddAffectingCorrelationString;
+            return;
+        }
+
         Correlation newCorrelation { *correlation };
         newCorrelation.resetId();   // Fresh Id in the model
         Correlation *addedCorrelation { newCorrelation.appendToModel() };
@@ -673,9 +686,9 @@ void UncertaintyCalculation::checkProjectFile() {
 
 
 bool UncertaintyCalculation::newProject() {
-    // Creating a new project would clear the output parameter of the running
-    // simulation
-    if ( getOutputLocked() ) {
+    // Creating a new project would clear the output parameters of the running
+    // simulations
+    if ( getMonteCarloRunning() ) {
         return false;
     }
     // Reset the project file path first: with Auto Save enabled, clearing the
@@ -691,11 +704,36 @@ bool UncertaintyCalculation::newProject() {
 }
 
 
+void UncertaintyCalculation::duplicateInputParameter() {
+    const InputParameter *parameter { InputParameter::getSelected() };
+    if ( parameter ) {
+        InputParameter newParameter { *parameter };
+        newParameter.setName( getNewInputParameterName() );
+        addInputParameter( &newParameter );
+    }
+}
+
+
+void UncertaintyCalculation::duplicateOutputParameter() {
+    const OutputParameter *parameter { OutputParameter::getSelected() };
+    if ( parameter ) {
+        // Adding the copy compiles it, which resets the Monte Carlo results
+        OutputParameter newParameter { *parameter };
+        newParameter.setName( getNewOutputParameterName() );
+        addOutputParameter( &newParameter );
+    }
+}
+
+
 void UncertaintyCalculation::removeCorrelation() {
     QUuid id { Correlation::getSelectedId() };
     if ( !id.isNull() ) {
         Correlation *correlation { Correlation::getById( id ) };
         if ( correlation ) {
+            if ( correlation->getLocked() ) {
+                qCritical().noquote() << sRemoveLockedCorrelationString;
+                return;
+            }
             DiffUtil diffUtil {};
             diffUtil.takeSnapshot( correlation );
 
@@ -730,11 +768,18 @@ void UncertaintyCalculation::removeInputParameter() {
     InputParameter *parameter { InputParameter::getById( id ) };
     if ( !parameter ) return;
 
-    DiffUtil diffUtil {};
     const QString name { parameter->getName() };
+    if ( parameter->getLocked() ) {
+        // The simulation threads use the InputParameter
+        qCritical().noquote() << sRemoveLockedInputString.arg( name );
+        return;
+    }
+
+    DiffUtil diffUtil {};
 
     // Remove correlations that reference the deleted InputParameter first -
-    // ensures the InputParameter is restored before correlations on undo
+    // ensures the InputParameter is restored before correlations on undo. They
+    // aren't locked: that requires both InputParameters to be locked.
     const QList<Correlation *> &correlations {
         Correlation::getCorrelationsForInputParameter( id )
     };
@@ -759,11 +804,16 @@ void UncertaintyCalculation::removeOutputParameter() {
     if ( !id.isNull() ) {
         OutputParameter *parameter { OutputParameter::getById( id ) };
         if ( parameter ) {
+            // Store needed data before removal
+            const QString name { parameter->getName() };
+            if ( parameter->getLocked() ) {
+                qCritical().noquote() << sRemoveLockedOutputString.arg( name );
+                return;
+            }
+
             DiffUtil diffUtil {};
             diffUtil.takeSnapshot( parameter );
 
-            // Store needed data before removal
-            const QString name { parameter->getName() };
             if ( OutputParameter::remove( id ) ) {
                 diffUtil.commitChanges( "Delete output parameter " + name );
 
@@ -775,25 +825,144 @@ void UncertaintyCalculation::removeOutputParameter() {
 
 
 void UncertaintyCalculation::restoreState( int index ) {
-    if ( !getOutputLocked() ) {
+    if ( !getMonteCarloRunning() ) {
         UndoStack::instance().restoreState( index );
     }
 }
 
 
-void UncertaintyCalculation::runMonteCarlo( const QUrl &sampleExportUrl ) {
+bool UncertaintyCalculation::runMonteCarlo( const QUrl &sampleExportUrl ) {
     OutputParameter *parameter { OutputParameter::getSelected() };
-    if ( parameter && !parameter->getLocked() ) {
-        mDiffUtil.takeSnapshot( parameter );
-        parameter->startMonteCarlo( sampleExportUrl );
-        // Note that commitChanges() is called in onMonteCarloFinished()
+    if ( !parameter || parameter->getLocked() ) {
+        return false;
+    }
+    if ( !parameter->getValid() ) {
+        // No samples can be generated for an invalid output parameter
+        qCritical().noquote() << sInvalidMonteCarloString.arg(
+            parameter->getName(),
+            parameter->getError()
+        );
+        return false;
+    }
+    const QString path {
+        StringUtils::urlToAbsolutePath( sampleExportUrl )
+    };
+    if ( const OutputParameter *user { getSampleExportUser( path ) } ) {
+        // The last simulation to finish would overwrite the samples
+        const QString message {
+            sSampleFileInUseString.arg(
+                StringUtils::urlToLocalPath( sampleExportUrl ),
+                user->getName()
+            )
+        };
+        qCritical().noquote() << message;
+        emit sampleExportFinished( false, message );
+        return false;
+    }
+    startOrQueueMonteCarlo( parameter, sampleExportUrl );
+    return true;
+}
+
+
+void UncertaintyCalculation::startAllMonteCarlo() {
+    for ( OutputParameter *parameter : OutputParameter::getAll() ) {
+        if ( parameter->getValid() && !parameter->getLocked() ) {
+            startOrQueueMonteCarlo( parameter );
+        }
+    }
+}
+
+
+void UncertaintyCalculation::startMonteCarlo(
+    OutputParameter *parameter,
+    const QUrl &sampleExportUrl
+) {
+    // Each simulation has its own transaction: the changes are committed in
+    // onMonteCarloFinished()
+    const QUuid id { parameter->getId() };
+    DiffUtil diffUtil {};
+    diffUtil.takeSnapshot( parameter );
+    mMonteCarloDiffUtils.insert( id, diffUtil );
+    parameter->startMonteCarlo( sampleExportUrl );
+}
+
+
+void UncertaintyCalculation::startOrQueueMonteCarlo(
+    OutputParameter *parameter,
+    const QUrl &sampleExportUrl
+) {
+    const QUuid id { parameter->getId() };
+    mSampleExportPaths.remove( id );
+    const QString path {
+        StringUtils::urlToAbsolutePath( sampleExportUrl )
+    };
+    if ( !path.isEmpty() ) {
+        mSampleExportPaths.insert( id, path );
+    }
+
+    // Simulations that are already queued go first
+    if (
+        mMonteCarloQueue.isEmpty() &&
+        mMonteCarloDiffUtils.size() < Settings::getMonteCarloMaxSimulations()
+    ) {
+        startMonteCarlo( parameter, sampleExportUrl );
+        return;
+    }
+    mMonteCarloQueue.append( QueuedMonteCarlo { id, sampleExportUrl } );
+    parameter->setQueued( true );
+}
+
+
+void UncertaintyCalculation::startQueuedMonteCarlo() {
+    while (
+        !mMonteCarloQueue.isEmpty() &&
+        mMonteCarloDiffUtils.size() < Settings::getMonteCarloMaxSimulations()
+    ) {
+        const QueuedMonteCarlo next = mMonteCarloQueue.takeFirst();
+        OutputParameter *parameter {
+            OutputParameter::getById( next.outputId )
+        };
+        if ( parameter ) {
+            startMonteCarlo( parameter, next.sampleExportUrl );
+        }
+    }
+}
+
+
+void UncertaintyCalculation::removeFromMonteCarloQueue(
+    OutputParameter *parameter
+) {
+    const QUuid id { parameter->getId() };
+    mMonteCarloQueue.removeIf( [ &id ]( const QueuedMonteCarlo &queued ) {
+        return queued.outputId == id;
+    } );
+    mSampleExportPaths.remove( id );
+    parameter->setQueued( false );
+}
+
+
+void UncertaintyCalculation::stopAllMonteCarlo() {
+    // The running simulations finish later (see onMonteCarloFinished()): the
+    // queue is empty by then, so no queued simulation is started
+    for ( OutputParameter *parameter : OutputParameter::getAll() ) {
+        if ( parameter->getQueued() ) {
+            removeFromMonteCarloQueue( parameter );
+        }
+        else if ( parameter->getLocked() ) {
+            parameter->stopMonteCarlo();
+        }
     }
 }
 
 
 void UncertaintyCalculation::stopMonteCarlo() {
     OutputParameter *parameter { OutputParameter::getSelected() };
-    if ( parameter && parameter->getLocked() ) {
+    if ( !parameter ) return;
+
+    if ( parameter->getQueued() ) {
+        removeFromMonteCarloQueue( parameter );
+    }
+    else if ( parameter->getLocked() ) {
         parameter->stopMonteCarlo();
         // Note that commitChanges() is called in onMonteCarloFinished()
     }
@@ -806,6 +975,15 @@ bool UncertaintyCalculation::updateCorrelation(
     QUuid id { Correlation::getSelectedId() };
     Correlation *originalCorrelation { Correlation::getById( id ) };
     if ( correlation && originalCorrelation ) {
+        if ( originalCorrelation->getLocked() ) {
+            qCritical().noquote() << sUpdateLockedCorrelationString;
+            return false;
+        }
+        if ( correlation->getLocked() ) {
+            qCritical().noquote() << sUpdateAffectingCorrelationString;
+            return false;
+        }
+
         Correlation newCorrelation { *correlation };
         newCorrelation.setId( id );   // Keep the existing id in the model
 
@@ -864,6 +1042,13 @@ bool UncertaintyCalculation::updateInputParameter(
     QUuid id { InputParameter::getSelectedId() };
     InputParameter *originalParameter { InputParameter::getById( id ) };
     if ( parameter && originalParameter ) {
+        if ( originalParameter->getLocked() ) {
+            qCritical().noquote() << sUpdateLockedInputString.arg(
+                originalParameter->getName()
+            );
+            return false;
+        }
+
         InputParameter newParameter { *parameter };
         newParameter.setId( id );   // Keep the existing id in the model
 
@@ -911,6 +1096,13 @@ bool UncertaintyCalculation::updateOutputParameter(
     QUuid id { OutputParameter::getSelectedId() };
     OutputParameter *originalParameter { OutputParameter::getById( id ) };
     if ( parameter && originalParameter ) {
+        if ( originalParameter->getLocked() ) {
+            qCritical().noquote() << sUpdateLockedOutputString.arg(
+                originalParameter->getName()
+            );
+            return false;
+        }
+
         OutputParameter newParameter { *parameter };
         newParameter.setId( id );   // Keep the existing id in the model
 
@@ -951,6 +1143,9 @@ bool UncertaintyCalculation::updateOutputParameter(
 
 void UncertaintyCalculation::userClearProject() {
     // The project is cleared by the user and can be undone
+    if ( getMonteCarloRunning() ) {
+        return;
+    }
 
     // Take snapshot and remove all objects. The objects are removed in this
     // particular order - output parameters, correlations, input parameters - to
@@ -980,39 +1175,98 @@ void UncertaintyCalculation::userClearProject() {
 
 
 void UncertaintyCalculation::undo() {
-    if ( !getOutputLocked() ) {
+    if ( !getMonteCarloRunning() ) {
         UndoStack::instance().undo();
     }
 }
 
 
 void UncertaintyCalculation::redo() {
-    if ( !getOutputLocked() ) {
+    if ( !getMonteCarloRunning() ) {
         UndoStack::instance().redo();
     }
 }
 
 
-void UncertaintyCalculation::lockItemSelectionModels() {
-    bool locked { getOutputLocked() };
-    InputParameter::setSelectionLocked( locked );
-    OutputParameter::setSelectionLocked( locked );
-    Correlation::setSelectionLocked( locked );
+void UncertaintyCalculation::onLockedChanged() {
+    // The running and queued output parameters determine the locked state of
+    // all objects. Only notify when they have changed: lockedChanged() is
+    // emitted more than once per simulation.
+    QSet<QUuid> lockedOutputIds {};
+    QSet<QUuid> queuedOutputIds {};
+    for ( const OutputParameter *parameter : OutputParameter::getAll() ) {
+        if ( parameter->getLocked() ) {
+            lockedOutputIds.insert( parameter->getId() );
+        }
+        if ( parameter->getQueued() ) {
+            queuedOutputIds.insert( parameter->getId() );
+        }
+    }
+    const bool lockedChanged { lockedOutputIds != mLockedOutputIds };
+    const bool queuedChanged { queuedOutputIds != mQueuedOutputIds };
+    if ( !lockedChanged && !queuedChanged ) return;
+
+    const bool wasRunning { !mLockedOutputIds.isEmpty() };
+    const bool running { !lockedOutputIds.isEmpty() };
+    mLockedOutputIds = lockedOutputIds;
+    mQueuedOutputIds = queuedOutputIds;
+
+    OutputParameter::notifyLockedChanged();
+    if ( queuedChanged ) {
+        emit outputQueuedChanged();
+    }
+    // A queued simulation that starts stays locked
+    if ( !lockedChanged ) return;
+
+    InputParameter::notifyLockedChanged();
+    Correlation::notifyLockedChanged();
+
+    emit inputLockedChanged();
+    emit correlationLockedChanged();
     emit outputLockedChanged();
+    if ( running != wasRunning ) {
+        emit monteCarloRunningChanged();
+    }
 }
 
 
 void UncertaintyCalculation::onMonteCarloFinished() {
-    const OutputParameter *parameter { OutputParameter::getSelected() };
-    QString name { parameter ? " " + parameter->getName() : "" };
-    mDiffUtil.commitChanges( "Run Monte Carlo simulation" + name );
+    // The output parameter of the simulation, which isn't necessarily the
+    // selected one
+    const OutputParameter *parameter {
+        qobject_cast<const OutputParameter *>( sender() )
+    };
+    if ( !parameter ) return;
+
+    // The result of the sample export (if requested for this run)
+    const QString exportMessage {
+        parameter->getMonteCarloSampleExportMessage()
+    };
+    const bool exported { parameter->getMonteCarloSamplesExported() };
+
+    // Committing changes also Auto Saves the project, unless another
+    // simulation still runs or is queued
+    const QUuid id { parameter->getId() };
+    mSampleExportPaths.remove( id );
+    DiffUtil diffUtil { mMonteCarloDiffUtils.take( id ) };
+    const bool committed {
+        diffUtil.commitChanges(
+            "Run Monte Carlo simulation " + parameter->getName()
+        )
+    };
     emit monteCarloFinished();
 
-    // Report the result of the sample export (if requested for this run)
-    const QString exportMessage { getSampleExportMessage() };
-    if ( !exportMessage.isEmpty() ) {
-        emit sampleExportFinished( getSamplesExported(), exportMessage );
+    if ( !committed ) {
+        // The simulation gave the same results as before, so there was nothing
+        // to commit: Auto Save the changes made while it was running
+        updateUnsavedChanges( true );
     }
+
+    if ( !exportMessage.isEmpty() ) {
+        emit sampleExportFinished( exported, exportMessage );
+    }
+
+    startQueuedMonteCarlo();
 }
 
 
@@ -1046,7 +1300,7 @@ void UncertaintyCalculation::onUndoCleanChanged() {
 
 QList<double> UncertaintyCalculation::getHistogramValues() const {
     const OutputParameter *parameter { OutputParameter::getSelected() };
-    if ( parameter && parameter->getValid() ) {
+    if ( parameter && parameter->getValid() && !parameter->getRunning() ) {
         return parameter->getHistogramValues();
     }
     return QList<double> {};
@@ -1186,8 +1440,40 @@ bool UncertaintyCalculation::canRedo() const {
 }
 
 
+bool UncertaintyCalculation::canStartAllMonteCarlo() const {
+    for ( const OutputParameter *parameter : OutputParameter::getAll() ) {
+        if ( parameter->getValid() && !parameter->getLocked() ) {
+            return true;
+        }
+    }
+    return false;
+}
+
+
 bool UncertaintyCalculation::canUndo() const {
     return UndoStack::instance().canUndo();
+}
+
+
+bool UncertaintyCalculation::getCorrelationLocked() const {
+    const Correlation *correlation { Correlation::getSelected() };
+    return correlation && correlation->getLocked();
+}
+
+
+bool UncertaintyCalculation::getInputLocked() const {
+    const InputParameter *parameter { InputParameter::getSelected() };
+    return parameter && parameter->getLocked();
+}
+
+
+bool UncertaintyCalculation::getMonteCarloRunning() const {
+    for ( const OutputParameter *parameter : OutputParameter::getAll() ) {
+        if ( parameter->getLocked() ) {
+            return true;
+        }
+    }
+    return false;
 }
 
 
@@ -1197,6 +1483,12 @@ bool UncertaintyCalculation::getOutputLocked() const {
         return parameter->getLocked();
     }
     return false;
+}
+
+
+bool UncertaintyCalculation::getOutputQueued() const {
+    const OutputParameter *parameter { OutputParameter::getSelected() };
+    return parameter && parameter->getQueued();
 }
 
 
@@ -1221,7 +1513,7 @@ bool UncertaintyCalculation::getUnsavedChanges() const {
 
 double UncertaintyCalculation::getHistogramXMax() const {
     const OutputParameter *parameter { OutputParameter::getSelected() };
-    if ( parameter && parameter->getValid() ) {
+    if ( parameter && parameter->getValid() && !parameter->getRunning() ) {
         return parameter->getHistogramXMax();
     }
     return 1.;
@@ -1230,7 +1522,7 @@ double UncertaintyCalculation::getHistogramXMax() const {
 
 double UncertaintyCalculation::getHistogramXMin() const {
     const OutputParameter *parameter { OutputParameter::getSelected() };
-    if ( parameter && parameter->getValid() ) {
+    if ( parameter && parameter->getValid() && !parameter->getRunning() ) {
         return parameter->getHistogramXMin();
     }
     return -1.;
@@ -1239,7 +1531,7 @@ double UncertaintyCalculation::getHistogramXMin() const {
 
 double UncertaintyCalculation::getHistogramYMax() const {
     const OutputParameter *parameter { OutputParameter::getSelected() };
-    if ( parameter && parameter->getValid() ) {
+    if ( parameter && parameter->getValid() && !parameter->getRunning() ) {
         return parameter->getHistogramYMax();
     }
     return 1.;
@@ -1257,7 +1549,7 @@ double UncertaintyCalculation::getMonteCarloConvergenceFactor() const {
 
 int UncertaintyCalculation::getHistogramHigherIndex() const {
     const OutputParameter *parameter { OutputParameter::getSelected() };
-    if ( parameter && parameter->getValid() ) {
+    if ( parameter && parameter->getValid() && !parameter->getRunning() ) {
         return parameter->getHistogramHigherIndex();
     }
     return -1;
@@ -1266,7 +1558,7 @@ int UncertaintyCalculation::getHistogramHigherIndex() const {
 
 int UncertaintyCalculation::getHistogramLowerIndex() const {
     const OutputParameter *parameter { OutputParameter::getSelected() };
-    if ( parameter && parameter->getValid() ) {
+    if ( parameter && parameter->getValid() && !parameter->getRunning() ) {
         return parameter->getHistogramLowerIndex();
     }
     return -1;
@@ -1316,6 +1608,15 @@ void UncertaintyCalculation::connectToOutputParameter(
             &UncertaintyCalculation::monteCarloResultsListChanged,
             Qt::UniqueConnection
         );
+        // The results are omitted until the lock is released, which is after
+        // the last change of the status
+        connect(
+            parameter,
+            &OutputParameter::monteCarloFinished,
+            this,
+            &UncertaintyCalculation::monteCarloResultsListChanged,
+            Qt::UniqueConnection
+        );
         connect(
             parameter,
             &OutputParameter::monteCarloConvergenceFactorChanged,
@@ -1327,7 +1628,7 @@ void UncertaintyCalculation::connectToOutputParameter(
             parameter,
             &OutputParameter::lockedChanged,
             this,
-            &UncertaintyCalculation::lockItemSelectionModels,
+            &UncertaintyCalculation::onLockedChanged,
             Qt::UniqueConnection
         );
         connect(
@@ -1342,18 +1643,70 @@ void UncertaintyCalculation::connectToOutputParameter(
 
 
 void UncertaintyCalculation::createConnections() {
-    // Create connections to the input and output model
+    // Create connections to the selection models. The locked properties are
+    // those of the selected objects.
     connect(
-        InputParameter::getInputModel()->selectionModel(),
+        inputSelectionModel(),
         &QItemSelectionModel::currentRowChanged,
         this,
         &UncertaintyCalculation::inputParameterChanged
     );
     connect(
-        OutputParameter::getOutputModel()->selectionModel(),
+        outputSelectionModel(),
         &QItemSelectionModel::currentRowChanged,
         this,
         &UncertaintyCalculation::emitAllResultsChanged
+    );
+    connect(
+        inputSelectionModel(),
+        &QItemSelectionModel::currentRowChanged,
+        this,
+        &UncertaintyCalculation::inputLockedChanged
+    );
+    connect(
+        correlationSelectionModel(),
+        &QItemSelectionModel::currentRowChanged,
+        this,
+        &UncertaintyCalculation::correlationLockedChanged
+    );
+    connect(
+        outputSelectionModel(),
+        &QItemSelectionModel::currentRowChanged,
+        this,
+        &UncertaintyCalculation::outputLockedChanged
+    );
+    connect(
+        outputSelectionModel(),
+        &QItemSelectionModel::currentRowChanged,
+        this,
+        &UncertaintyCalculation::outputQueuedChanged
+    );
+
+    // canStartAllMonteCarlo depends on the valid and locked state of all
+    // output parameters
+    connect(
+        outputItemModel(),
+        &QAbstractItemModel::dataChanged,
+        this,
+        &UncertaintyCalculation::canStartAllMonteCarloChanged
+    );
+    connect(
+        outputItemModel(),
+        &QAbstractItemModel::rowsInserted,
+        this,
+        &UncertaintyCalculation::canStartAllMonteCarloChanged
+    );
+    connect(
+        outputItemModel(),
+        &QAbstractItemModel::rowsRemoved,
+        this,
+        &UncertaintyCalculation::canStartAllMonteCarloChanged
+    );
+    connect(
+        outputItemModel(),
+        &QAbstractItemModel::modelReset,
+        this,
+        &UncertaintyCalculation::canStartAllMonteCarloChanged
     );
 
     // Create connections to the undostack
@@ -1409,6 +1762,13 @@ void UncertaintyCalculation::createConnections() {
         &ApplicationSettings::truncateEffectiveDOFChanged,
         this,
         &UncertaintyCalculation::resetDisplay
+    );
+    // A higher maximum number of simultaneous simulations applies at once
+    connect(
+        mAppSettings,
+        &ApplicationSettings::monteCarloMaxSimulationsChanged,
+        this,
+        &UncertaintyCalculation::startQueuedMonteCarlo
     );
 
     // Project file monitor: the notifications of the project file and its
@@ -1494,8 +1854,10 @@ void UncertaintyCalculation::recompileExpressions(
     // not reference the InputParameter(s) are left untouched.
     // The passed DiffUtil will be used to take snapshots of the before state of
     // recompiled parameters.
+    // Locked parameters are skipped: they are valid and the changed
+    // InputParameter(s) don't affect them, else the change would be refused.
     for ( OutputParameter *outputParameter : OutputParameter::getAll() ) {
-        if ( outputParameter && (
+        if ( outputParameter && !outputParameter->getLocked() && (
             ( recompileInvalidExpressions && !outputParameter->getValid() ) ||
                 (
                     outputParameter->isInputParameterReferenced( inputParamAId ) &&
@@ -1648,8 +2010,12 @@ void UncertaintyCalculation::updateUnsavedChanges( bool autoSave ) {
     // changed or removed outside of Sigma, the clean state can no longer be
     // reached (see setProjectFileOutOfSync()): the project then has unsaved
     // changes until it's saved, loaded or new, and Auto Save is paused.
+    // Auto Save is postponed while a Monte Carlo simulation runs or is queued:
+    // its results aren't complete yet. onMonteCarloFinished() saves the
+    // changes.
     if (
         autoSave &&
+        !getMonteCarloRunning() &&
         !UndoStack::instance().isClean() &&
         Settings::getAutoSaveProject()
     ) {
@@ -1706,4 +2072,29 @@ void UncertaintyCalculation::watchProjectFile() {
     ) {
         mProjectFileWatcher.addPath( path );
     }
+}
+
+
+const OutputParameter * UncertaintyCalculation::getSampleExportUser(
+    const QString &path
+) const {
+    if ( path.isEmpty() ) return nullptr;
+
+    for (
+        auto it { mSampleExportPaths.cbegin() };
+        it != mSampleExportPaths.cend();
+        ++it
+    ) {
+        // Ignore case on all platforms: file names that differ only in case
+        // are usually the same file on Windows and macOS
+        if ( it.value().compare( path, Qt::CaseInsensitive ) == 0 ) {
+            const OutputParameter *parameter {
+                OutputParameter::getById( it.key() )
+            };
+            if ( parameter && parameter->getLocked() ) {
+                return parameter;
+            }
+        }
+    }
+    return nullptr;
 }

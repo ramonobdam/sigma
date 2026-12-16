@@ -33,6 +33,16 @@ typedef exprtk::parser<double> parser_t;
 // and uncertainty budget results (GUM JCGM:100) are calculated using the
 // compile() method. The class contains a MonteCarlo object to perform the
 // Monte Carlo simulation (GUM JCGM:101), started via startMonteCarlo().
+//
+// MonteCarlo::run() uses this object from other threads while the simulation
+// runs (see getRunning()). Don't change it while it's locked (see getLocked()),
+// and don't call functions that read the simulation results while it runs: the
+// histogram getters, histogramToCSVString() and toJson(). They are not
+// thread-safe and don't check this, the caller must do that. The status, valid
+// flag and convergence factor of the simulation can always be read. While the
+// simulation runs, getMonteCarloResults() omits the results and getMonteCarlo()
+// is empty, so the object can be copied (without results). While it's queued,
+// the results of the last simulation are available.
 class OutputParameter: public Parameter {
     Q_OBJECT
     QML_ELEMENT
@@ -42,6 +52,7 @@ class OutputParameter: public Parameter {
 public:
     OutputParameter( QObject *parent = nullptr );
     OutputParameter( const OutputParameter &op );
+    ~OutputParameter() override;
 
     OutputParameter& operator= ( const OutputParameter &op );
     bool operator== ( const OutputParameter &op ) const;
@@ -70,6 +81,12 @@ public:
     QVariant getResult( int column, bool csvMode = false ) const;
     QVariant headerData( int column ) const override;
     UncertaintyComponent *getComponent( int row ) const;
+    // The simulation runs or is queued. Only use it in the GUI thread.
+    bool getLocked() const override;
+    bool getQueued() const override;
+    // True from startMonteCarlo() until monteCarloFinished() is emitted. Only
+    // use it in the GUI thread.
+    bool getRunning() const;
     bool getMonteCarloSamplesExported() const;
     bool getMonteCarloValid() const;
     bool isInputParameterReferenced( const QUuid &id ) const;
@@ -100,8 +117,14 @@ public:
     void setLatentCorrelation( const Eigen::MatrixXd &rho );
     void setLocked( bool locked ) override;
     void setMonteCarlo( const MonteCarlo &monteCarlo );
+    // The simulation is queued until other simulations have finished: the
+    // object is locked and the status shows it. The results of the last
+    // simulation are kept. Reset by startMonteCarlo(). Only use it in the GUI
+    // thread.
+    void setQueued( bool queued );
     // Starts the Monte Carlo simulation in a separate thread. When
     // sampleExportUrl is not empty, the samples are exported to that CSV file.
+    // Does nothing when the simulation already runs.
     void startMonteCarlo( const QUrl &sampleExportUrl = {} );
     void stopMonteCarlo();
     void updateFromJson( const QJsonObject &json ) override;
@@ -170,7 +193,8 @@ public:
     static void onDisplayPrecisionChanged();
     static void recompileAllExpressions( bool resetMonteCarlo = false );
     static void setCollectVariables( bool collect );
-    static void setSelectionLocked( bool locked );
+    // Notify the model that the locked state of its objects can have changed
+    static void notifyLockedChanged();
 
     static constexpr QLatin1StringView defaultName { "Y" };
     inline static const QList<int> columnWidths { 120, 180, 55, 140 };
@@ -209,6 +233,9 @@ signals:
     void monteCarloStarted();
     void monteCarloStatusChanged();
 
+private slots:
+    void onMonteCarloFinished();
+
 private:
     OutputParameter *insertIntoModel( int row );
     QString getCombinedStdUncertaintyAsString( bool csvMode = false ) const;
@@ -232,6 +259,12 @@ private:
     QList<UncertaintyComponent> mComponents;
     QString mError;
     QString mFormula;
+    // Only used in the GUI thread and not copied. mLocked is set when the
+    // simulation thread is already running and reset before it has finished,
+    // this flag also locks the object in between.
+    bool mMonteCarloRunning;
+    // Only used in the GUI thread and not copied
+    bool mQueued;
     double mConfidence;
 
     static ModelControl<OutputParameter *> mOutputModel;
@@ -264,6 +297,9 @@ private:
         "Monte Carlo simulation:"
     };
     static constexpr QLatin1StringView sMonteCarloString { "monteCarlo" };
+    static constexpr QLatin1StringView sQueuedString {
+        "Waiting for another simulation to finish"
+    };
     static constexpr QLatin1StringView sOutputParametersHeaderString {
         "Output parameters:"
     };

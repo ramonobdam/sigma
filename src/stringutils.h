@@ -16,6 +16,9 @@ namespace StringUtils {
     QString contributionToPercentageString( double contri, int decimals = 1 );
     void setupLocale();
 
+    // Cleaned absolute path of a file URL, to compare files. Empty when the URL
+    // isn't a local file.
+    QString urlToAbsolutePath( const QUrl &url );
     // Path of a (file) URL for display, with the native separators of the
     // platform (e.g. C:\dir\project.sig on Windows)
     QString urlToLocalPath( const QUrl &url );

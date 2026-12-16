@@ -6,22 +6,27 @@ import QtQuick
 import QtQuick.Controls
 import Sigma
 
-// Context menu component for the table delegate
+// Context menu component for the table delegate. The object of a row that is
+// locked by a Monte Carlo simulation can't be edited or deleted.
 BaseContextMenu {
     id: control
 
     property string label: ""
-    property string parameter: ""
     property string extra: ""
+    property bool extraEnabled: true
+    property bool locked: false
     property bool addNewOnly: false
-    readonly property string space: parameter.length > 0 ? " " : ""
+    // Show the item to duplicate the object
+    property bool canDuplicate: false
+    // Show the items to start and stop the Monte Carlo simulation of the
+    // selected output parameter (for a table with output parameters)
+    property bool monteCarloItems: false
     readonly property bool labelAvailable: label.length > 0
 
     ContextMenuItem {
         id: addNewItem
         objectName: "addNewItem"
-        text: "Add new " + control.label + "..."
-        enabled: !Properties.outputLocked
+        text: "Add new " + control.label + "…"
         onTriggered: { control.openRequested( false ) }
         visible: control.labelAvailable
     }
@@ -34,19 +39,68 @@ BaseContextMenu {
     ContextMenuItem {
         id: editItem
         objectName: "editItem"
-        text: "Edit" + space + control.parameter + "..."
-        enabled: !Properties.outputLocked
+        text: "Edit…"
+        enabled: !control.locked
         onTriggered: { control.openRequested( true ) }
         visible: !control.addNewOnly && control.labelAvailable
     }
 
     ContextMenuItem {
+        // Also for a locked object, which isn't changed
+        objectName: "duplicateItem"
+        text: "Duplicate"
+        onTriggered: { control.duplicateRequested() }
+        visible: control.canDuplicate
+    }
+
+    ContextMenuItem {
         id: deleteItem
         objectName: "deleteItem"
-        text: "Delete" + space + control.parameter + "..."
-        enabled: !Properties.outputLocked
+        text: "Delete…"
+        enabled: !control.locked
         onTriggered: { control.deleteRequested() }
         visible: !control.addNewOnly && control.labelAvailable
+    }
+
+    ContextMenuRule {
+        objectName: "monteCarloRule"
+        visible: control.monteCarloItems
+    }
+
+    ContextMenuItem {
+        objectName: "startItem"
+        text: "Start Monte Carlo simulation"
+        enabled: MenuState.canStartMonteCarlo(
+            calculation.outputValid,
+            Properties.outputLocked,
+            Properties.windowOpen
+        )
+        onTriggered: { calculation.runMonteCarlo() }
+        visible: control.monteCarloItems
+    }
+
+    ContextMenuItem {
+        objectName: "startExportItem"
+        text: "Start and export samples…"
+        enabled: MenuState.canStartMonteCarlo(
+            calculation.outputValid,
+            Properties.outputLocked,
+            Properties.windowOpen
+        )
+        onTriggered: { samplesDialog.open() }
+        visible: control.monteCarloItems
+    }
+
+    ContextMenuItem {
+        objectName: "stopItem"
+        text: "Stop Monte Carlo simulation"
+        enabled: MenuState.canStopMonteCarlo(
+            calculation.outputValid,
+            Properties.outputLocked,
+            Properties.windowOpen
+        )
+        onTriggered: { calculation.stopMonteCarlo() }
+        visible: control.monteCarloItems
     }
 
     ContextMenuRule {
@@ -77,7 +131,7 @@ BaseContextMenu {
         id: extraItem
         objectName: "extraItem"
         text: control.extra
-        enabled: !Properties.outputLocked
+        enabled: control.extraEnabled
         onTriggered: { control.extraRequested() }
         visible: control.extra.length > 0
     }

@@ -62,6 +62,9 @@ public:
 
     Q_INVOKABLE QString getDistributionAsString() const;
     Q_INVOKABLE bool getDOFInfinite() const;
+    // True when a running or queued Monte Carlo simulation uses this input
+    // parameter, i.e. a locked output parameter references its id
+    Q_INVOKABLE bool getLocked() const override;
     Q_INVOKABLE double getStdUncertainty() const;
     Q_INVOKABLE int getDOF() const;
     Q_INVOKABLE void setDOF( int DOF, bool logErrors = true );
@@ -139,10 +142,11 @@ public:
         const QJsonArray &jsonArray,
         QObject *parent = nullptr
     );
-    static void setSelectionLocked( bool locked );
+    // Notify the model that the locked state of its objects can have changed
+    static void notifyLockedChanged();
 
     static constexpr QLatin1StringView defaultName { "X" };
-    inline static const QList<int> columnWidths { 90, 55, 105, 148, 92, 144 };
+    inline static const QList<int> columnWidths { 108, 55, 105, 148, 92, 144 };
     inline static const QStringList headerLabels {
         "Input name",
         "Unit",

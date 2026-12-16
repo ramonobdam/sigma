@@ -16,9 +16,9 @@ void DiffUtil::abortChanges() {
 }
 
 
-void DiffUtil::commitChanges( const QString &label ) {
+bool DiffUtil::commitChanges( const QString &label ) {
     // Analyze changes, produce a transaction and push to UndoStack
-    if ( mSnapshots.isEmpty() ) return;
+    if ( mSnapshots.isEmpty() ) return false;
 
     Transaction transaction {};
     transaction.setLabel( label );
@@ -53,9 +53,10 @@ void DiffUtil::commitChanges( const QString &label ) {
 
     mSnapshots.clear();
 
-    if ( transaction.isEmpty() ) return;
+    if ( transaction.isEmpty() ) return false;
 
     UndoStack::instance().pushTransaction( transaction );
+    return true;
 }
 
 

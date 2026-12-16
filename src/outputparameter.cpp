@@ -28,6 +28,8 @@ OutputParameter::OutputParameter( QObject *parent )
         mConfidence { sDefaultConfidence },
         mError {},
         mComponents {},
+        mMonteCarloRunning { false },
+        mQueued { false },
         mMonteCarlo { MonteCarlo( this ) },
         mLatentCorrelation {}
 {
@@ -42,11 +44,22 @@ OutputParameter::OutputParameter( const OutputParameter &op )
         mConfidence { op.getConfidence() },
         mError { op.getError() },
         mComponents { op.getComponents() },
+        mMonteCarloRunning { false },       // Not copied
+        mQueued { false },                  // Not copied
         mMonteCarlo { op.getMonteCarlo() },
         mLatentCorrelation { op.getLatentCorrelation() }
 {
     mMonteCarlo.setOutputParameter( this );
     createConnections();
+}
+
+
+OutputParameter::~OutputParameter() {
+    // Stop a running simulation and wait for its thread, which uses the members
+    // of this object. This can't be left to the destructor of mMonteCarlo: the
+    // members declared after it are already destroyed by then.
+    mMonteCarlo.stop();
+    mMonteCarlo.wait();
 }
 
 
@@ -91,6 +104,10 @@ Eigen::MatrixXd OutputParameter::getLatentCorrelation() const {
 
 
 MonteCarlo OutputParameter::getMonteCarlo() const {
+    if ( getRunning() ) {
+        // The simulation thread changes the results: they can't be copied
+        return MonteCarlo {};
+    }
     return mMonteCarlo;
 }
 
@@ -216,8 +233,8 @@ QStringList OutputParameter::getMonteCarloResults( bool csvMode ) const {
     if ( mValid ) {
         results[ 0 ] = getName( csvMode );
         results[ 1 ] = getUnit( csvMode );
-        results[ 2 ] = mMonteCarlo.getStatus( csvMode );
-        if ( !mLocked && mMonteCarlo.getValid() ) {
+        results[ 2 ] = getMonteCarloStatus( csvMode );
+        if ( !getRunning() && mMonteCarlo.getValid() ) {
             results[ 3 ] = mMonteCarlo.getNumericalToleranceAsString();
             results[ 4 ] = mMonteCarlo.getMeanAsString( csvMode );
             results[ 5 ] = mMonteCarlo.getStdDeviationAsString( csvMode );
@@ -306,6 +323,21 @@ UncertaintyComponent * OutputParameter::getComponent( int row ) const {
 }
 
 
+bool OutputParameter::getLocked() const {
+    return getRunning() || mQueued;
+}
+
+
+bool OutputParameter::getQueued() const {
+    return mQueued;
+}
+
+
+bool OutputParameter::getRunning() const {
+    return mLocked || mMonteCarloRunning;
+}
+
+
 bool OutputParameter::getMonteCarloSamplesExported() const {
     return mMonteCarlo.getSamplesExported();
 }
@@ -317,6 +349,10 @@ QString OutputParameter::getMonteCarloSampleExportMessage() const {
 
 
 QString OutputParameter::getMonteCarloStatus( bool csvMode ) const {
+    if ( mQueued ) {
+        return csvMode ? StringUtils::addQuotes( sQueuedString ) :
+                         QString( sQueuedString );
+    }
     return mMonteCarlo.getStatus( csvMode );
 }
 
@@ -586,7 +622,26 @@ void OutputParameter::setMonteCarlo( const MonteCarlo &monteCarlo ) {
 }
 
 
+void OutputParameter::setQueued( bool queued ) {
+    if ( mQueued == queued ) return;
+
+    mQueued = queued;
+    emit lockedChanged();
+    emit monteCarloStatusChanged();
+}
+
+
 void OutputParameter::startMonteCarlo( const QUrl &sampleExportUrl ) {
+    if ( mMonteCarloRunning ) return;
+
+    // Lock the object before the thread starts
+    mMonteCarloRunning = true;
+    mQueued = false;
+    emit lockedChanged();
+
+    // Ignore a stop request that was made after the previous simulation had
+    // handled its own
+    mMonteCarlo.setRequestStop( false );
     mMonteCarlo.setSampleExportUrl( sampleExportUrl );
     mMonteCarlo.start();
 }
@@ -1157,8 +1212,8 @@ void OutputParameter::setCollectVariables( bool collect ) {
 }
 
 
-void OutputParameter::setSelectionLocked( bool locked ) {
-    mOutputModel.setSelectionLocked( locked );
+void OutputParameter::notifyLockedChanged() {
+    mOutputModel.emitLockedChanged();
 }
 
 
@@ -1230,6 +1285,14 @@ QString OutputParameter::getVariables() const {
 }
 
 
+void OutputParameter::onMonteCarloFinished() {
+    // Release the lock before the results are used
+    mMonteCarloRunning = false;
+    emit lockedChanged();
+    emit monteCarloFinished();
+}
+
+
 void OutputParameter::createConnections() {
     // Connect to the Monte Carlo object. The UniqueConnection flag is used in
     // case the assignment operator is used and the connections already exist.
@@ -1244,7 +1307,7 @@ void OutputParameter::createConnections() {
         &mMonteCarlo,
         &MonteCarlo::finished,
         this,
-        &OutputParameter::monteCarloFinished,
+        &OutputParameter::onMonteCarloFinished,
         Qt::UniqueConnection
     );
     connect(

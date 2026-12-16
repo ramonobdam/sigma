@@ -33,7 +33,7 @@ import Sigma
 //   platform and the window manager (offscreen on Linux).
 // - store*ColumnWidths(): only called when Main is destroyed.
 // - The bar colors of the histogram (the 'outside' delegate property).
-// - Export results to CSV file... in the context menus: it opens the native
+// - Export results to CSV file… in the context menus: it opens the native
 //   file dialog (only its enabled state is checked).
 //
 // The context menus and tables themselves are covered by
@@ -77,7 +77,13 @@ TestCase {
     // shared by all test files)
     property var initialSettings: ({})
 
-    // The project file of the tests (overwritten by each run)
+    // The files of the tests (overwritten by each run)
+    readonly property url samplesFile:
+        StandardPaths.writableLocation( StandardPaths.TempLocation ) +
+        "/tst_main_samples.csv"
+    readonly property url otherSamplesFile:
+        StandardPaths.writableLocation( StandardPaths.TempLocation ) +
+        "/tst_main_samples_other.csv"
     readonly property url projectFile:
         StandardPaths.writableLocation( StandardPaths.TempLocation ) +
         "/tst_main." + Properties.fileExtension
@@ -110,7 +116,8 @@ TestCase {
             autoSaveProject: appSettings.autoSaveProject,
             monteCarloDigits: appSettings.monteCarloDigits,
             monteCarloBatchSize: appSettings.monteCarloBatchSize,
-            monteCarloMaxNumOfBatches: appSettings.monteCarloMaxNumOfBatches
+            monteCarloMaxNumOfBatches: appSettings.monteCarloMaxNumOfBatches,
+            monteCarloMaxSimulations: appSettings.monteCarloMaxSimulations
         }
         appSettings.setAutoSaveProject( false )
         calculation.newProject()
@@ -130,6 +137,8 @@ TestCase {
             testCase.initialSettings.monteCarloBatchSize )
         appSettings.setMonteCarloMaxNumOfBatches(
             testCase.initialSettings.monteCarloMaxNumOfBatches )
+        appSettings.setMonteCarloMaxSimulations(
+            testCase.initialSettings.monteCarloMaxSimulations )
         verify( calculation.newProject() )
         showMain()
         verify( !Properties.windowOpen )
@@ -146,6 +155,7 @@ TestCase {
         appSettings.setMonteCarloDigits( s.monteCarloDigits )
         appSettings.setMonteCarloBatchSize( s.monteCarloBatchSize )
         appSettings.setMonteCarloMaxNumOfBatches( s.monteCarloMaxNumOfBatches )
+        appSettings.setMonteCarloMaxSimulations( s.monteCarloMaxSimulations )
         // Without the project file path of the tests
         calculation.newProject()
     }
@@ -156,18 +166,20 @@ TestCase {
     }
 
     function stopSimulation() {
-        if ( Properties.outputLocked ) {
-            calculation.stopMonteCarlo()
-            tryVerify( () => !Properties.outputLocked, 30000 )
+        if ( Properties.monteCarloRunning ) {
+            calculation.stopAllMonteCarlo()
+            tryVerify( () => !Properties.monteCarloRunning, 30000 )
         }
     }
 
     function hideAll() {
         for ( let name of testCase.windowNames ) {
             const w = item( name )
-            if ( w.visible ) {
+            // Repeated: samplesResultDialog can show the next export result
+            while ( w.visible ) {
                 w.hide()
                 tryVerify( () => !w.visible, 5000, name )
+                wait( 0 )
             }
         }
         const dialog = item( "projectFileChanged" )
@@ -228,6 +240,39 @@ TestCase {
         const rows = model.rowCount()
         calculation.addCorrelation( correlationFixture )
         tryVerify( () => model.rowCount() === rows + 1 )
+    }
+
+    function setLongSimulation() {
+        // Settings for a long simulation, stopped before it converges
+        appSettings.setMonteCarloDigits( appSettings.maxMonteCarloDigits )
+        appSettings.setMonteCarloMaxNumOfBatches(
+            appSettings.maxMonteCarloMaxNumOfBatches )
+    }
+
+    function addTwoOutputs() {
+        // Y1 = X1 * 2 and Y2 = X2 * 2 (selected)
+        addInput( "X1" )
+        addInput( "X2" )
+        addOutput( "Y1", "X1 * 2" )
+        addOutput( "Y2", "X2 * 2" )
+    }
+
+    function selectRow( row ) {
+        // Select the input parameter (X1, X2) and output parameter (Y1, Y2)
+        focusTable( item( "inputTable" ), row )
+        focusTable( item( "outputTable" ), row )
+        compare( Properties.inputName, "X" + ( row + 1 ) )
+        compare( Properties.outputName, "Y" + ( row + 1 ) )
+    }
+
+    function selectOutput( row ) {
+        // Select the output parameter (Y1, Y2) without giving the table the
+        // focus: a dialog can already be open
+        calculation.outputSelectionModel().setCurrentIndex(
+            calculation.outputItemModel().index( row, 0 ),
+            ItemSelectionModel.ClearAndSelect | ItemSelectionModel.Rows
+        )
+        compare( Properties.outputName, "Y" + ( row + 1 ) )
     }
 
     function inputCount() {
@@ -526,10 +571,13 @@ TestCase {
                             "autoSaveMenuItem", "clearMenuItem",
                             "exportCSVMenuItem", "undoHistoryMenuItem",
                             "clearProjectMenuItem", "addInputMenuItem",
-                            "editInputMenuItem", "deleteInputMenuItem",
+                            "editInputMenuItem", "duplicateInputMenuItem",
+                            "deleteInputMenuItem",
                             "correlationsMenuItem", "addOutputMenuItem",
-                            "editOutputMenuItem", "deleteOutputMenuItem",
-                            "startMenuItem", "startExportMenuItem" ] ) {
+                            "editOutputMenuItem", "duplicateOutputMenuItem",
+                            "deleteOutputMenuItem",
+                            "startMenuItem", "startExportMenuItem",
+                            "startAllMenuItem" ] ) {
             compare( item( name ).enabled, !windowOpen, name )
         }
         compare( item( "runMonteCarloButton" ).enabled, !windowOpen )
@@ -559,7 +607,7 @@ TestCase {
         tryVerify( () => inputCount() === 1 )
     }
 
-    // The Settings... menu item (Ctrl+,) opens the settings window. Skipped
+    // The Settings… menu item (Ctrl+,) opens the settings window. Skipped
     // on macOS: Cmd+, is handled by the application menu, only when the test
     // application is the active application (not when CTest runs it from a
     // terminal).
@@ -571,15 +619,17 @@ TestCase {
         waitShown( "settingsWindow" )
     }
 
-    // The Clear... menu item (Ctrl+Delete) opens the clear dialog. The
-    // shortcut is also used by 'Clear project...' in the Edit menu.
+    // The Clear… menu item (Ctrl+Delete) opens the clear dialog. The
+    // shortcut is also used by 'Clear project…' in the Edit menu.
     function test_clearShortcut() {
         keyClick( Qt.Key_Delete, Qt.ControlModifier )
         waitShown( "clearDialog" )
     }
 
-    // The text of the Edit and Delete menu items: inputParamAvailable ? name
-    // : "" and outputParamAvailable ? name : ""
+    // The text of the Edit, Duplicate and Delete menu items:
+    // inputParamAvailable ? name : "" and outputParamAvailable ? name : "".
+    // Duplicate is enabled with a parameter: ...ParamAvailable && !windowOpen
+    // (see also test_menuItemsEnabled).
     function test_editDeleteText_data() {
         return [
             { tag: "noParameters", parameters: false },
@@ -594,12 +644,57 @@ TestCase {
         }
         const input = data.parameters ? " X1" : ""
         const output = data.parameters ? " Y1" : ""
-        compare( item( "editInputMenuItem" ).text, "Edit" + input + "..." )
+        compare( item( "editInputMenuItem" ).text, "Edit" + input + "…" )
         compare( item( "deleteInputMenuItem" ).text,
-                 "Delete" + input + "..." )
-        compare( item( "editOutputMenuItem" ).text, "Edit" + output + "..." )
+                 "Delete" + input + "…" )
+        compare( item( "editOutputMenuItem" ).text, "Edit" + output + "…" )
         compare( item( "deleteOutputMenuItem" ).text,
-                 "Delete" + output + "..." )
+                 "Delete" + output + "…" )
+        compare( item( "duplicateInputMenuItem" ).text, "Duplicate" + input )
+        compare( item( "duplicateOutputMenuItem" ).text, "Duplicate" + output )
+        compare( item( "duplicateInputMenuItem" ).enabled, data.parameters )
+        compare( item( "duplicateOutputMenuItem" ).enabled, data.parameters )
+    }
+
+    // Duplicate of the menus and of the context menus of the tables: the copy
+    // is added to the table without opening a window, and becomes the
+    // selected parameter. The context menu duplicates the clicked row.
+    function test_duplicate_data() {
+        return [
+            { tag: "inputMenu", menuItem: "duplicateInputMenuItem",
+              table: "inputTable", name: "X3" },
+            { tag: "outputMenu", menuItem: "duplicateOutputMenuItem",
+              table: "outputTable", name: "Y3" },
+            { tag: "inputContextMenu", table: "inputTable", name: "X3" },
+            { tag: "outputContextMenu", table: "outputTable", name: "Y3" }
+        ]
+    }
+
+    function test_duplicate( data ) {
+        addTwoOutputs()
+        const table = item( data.table )
+        if ( data.menuItem ) {
+            selectRow( 0 )
+            trigger( data.menuItem )
+        }
+        else {
+            focusTable( table, 1 )
+            rightClick( cell( table, 0, 0 ) )
+            clickContextMenuItem( testCase.main, "duplicateItem" )
+        }
+        tryCompare( table, "rows", 3 )
+        tryCompare( table.tableView, "currentRow", 2 )
+        verify( !Properties.windowOpen )
+        if ( data.table === "inputTable" ) {
+            compare( Properties.inputName, data.name )
+        }
+        else {
+            // The measurement function of Y1
+            compare( Properties.outputName, data.name )
+            verify( calculation.outputValid )
+            outputFixture.setToSelected()
+            compare( outputFixture.getFormula(), "X1 * 2" )
+        }
     }
 
     // The window title: Properties.macOS ? "" : Properties.windowTitle (one
@@ -806,10 +901,10 @@ TestCase {
     }
 
     // A running simulation (Properties.outputLocked true and false): the text
-    // and action of runMonteCarloButton (start or stop), the buttons that
-    // add parameters and show the correlations, the busy indicator and the
-    // progress bar. Settings for a long simulation, stopped before it
-    // converges.
+    // and action of runMonteCarloButton (start or stop), the busy indicator
+    // and the progress bar. The buttons that add parameters and show the
+    // correlations remain enabled. Settings for a long simulation, stopped
+    // before it converges.
     function test_monteCarloRunning() {
         appSettings.setMonteCarloDigits( appSettings.maxMonteCarloDigits )
         appSettings.setMonteCarloMaxNumOfBatches(
@@ -825,9 +920,9 @@ TestCase {
         tryVerify( () => Properties.outputLocked )
         compare( button.text, Properties.buttonTextStop )
         verify( button.enabled )
-        verify( !item( "addInputParamButton" ).enabled )
-        verify( !item( "correlationsButton" ).enabled )
-        verify( !item( "addOutputParamButton" ).enabled )
+        verify( item( "addInputParamButton" ).enabled )
+        verify( item( "correlationsButton" ).enabled )
+        verify( item( "addOutputParamButton" ).enabled )
         verify( item( "monteCarloBusyIndicator" ).visible )
         verify( item( "monteCarloProgressBar" ).visible )
         verify( !item( "histogram" ).visible )
@@ -835,25 +930,691 @@ TestCase {
         mouseClick( button )
         tryVerify( () => !Properties.outputLocked, 30000 )
         compare( button.text, Properties.buttonTextStart )
-        verify( item( "addInputParamButton" ).enabled )
-        verify( item( "correlationsButton" ).enabled )
-        verify( item( "addOutputParamButton" ).enabled )
         verify( !item( "monteCarloBusyIndicator" ).visible )
     }
 
-    // onClosing: Properties.outputLocked true, closing the window stops the
-    // running simulation (started with Ctrl+R). The unsaved changes keep the
-    // window open.
-    function test_closingStopsSimulation() {
+    // Two simultaneous simulations: the Monte Carlo panel, and Start and Stop
+    // (button and Ctrl+T) follow the selected output parameter
+    function test_simultaneousSimulations() {
+        setLongSimulation()
+        addTwoOutputs()
+        const button = item( "runMonteCarloButton" )
+        const busyIndicator = item( "monteCarloBusyIndicator" )
+        const progressBar = item( "monteCarloProgressBar" )
+        const checkPanel = ( running ) => {
+            compare( Properties.outputLocked, running )
+            compare( button.text, running ? Properties.buttonTextStop :
+                                            Properties.buttonTextStart )
+            verify( button.enabled )
+            compare( busyIndicator.visible, running )
+            compare( progressBar.visible, running )
+        }
+
+        // Y2 runs, Y1 doesn't
+        mouseClick( button )
+        tryVerify( () => Properties.outputLocked )
+        checkPanel( true )
+        selectRow( 0 )
+        checkPanel( false )
+
+        // Both run
+        mouseClick( button )
+        tryVerify( () => Properties.outputLocked )
+        checkPanel( true )
+        selectRow( 1 )
+        checkPanel( true )
+
+        // Stop Y2: Y1 still runs
+        keyClick( Qt.Key_T, Qt.ControlModifier )
+        tryVerify( () => !Properties.outputLocked, 30000 )
+        checkPanel( false )
+        verify( Properties.monteCarloRunning )
+        selectRow( 0 )
+        checkPanel( true )
+
+        // Stop Y1
+        mouseClick( button )
+        tryVerify( () => !Properties.monteCarloRunning, 30000 )
+        checkPanel( false )
+    }
+
+    // A queued simulation (a maximum of 1 simulation): the clock symbol in the
+    // output table, and the Monte Carlo panel shows Stop and the status, but no
+    // busy indicator (running: outputLocked && !outputQueued) and progress bar.
+    // The simulation starts when the other one has finished, and Stop removes a
+    // queued simulation.
+    function test_queuedSimulation() {
+        setLongSimulation()
+        appSettings.setMonteCarloMaxSimulations( 1 )
+        addTwoOutputs()
+        const button = item( "runMonteCarloButton" )
+        const busyIndicator = item( "monteCarloBusyIndicator" )
+        const progressBar = item( "monteCarloProgressBar" )
+        const icon = ( row ) => cell( item( "outputTable" ), row, 0 ).icon
+        const checkRuns = ( row ) => {
+            // The selected output parameter runs
+            verify( Properties.outputLocked )
+            verify( !Properties.outputQueued )
+            tryVerify( () => icon( row ) === Properties.lockIcon )
+            verify( busyIndicator.visible )
+            verify( progressBar.visible )
+        }
+        const checkQueued = ( row ) => {
+            // The selected output parameter is queued
+            verify( Properties.outputLocked )
+            verify( Properties.outputQueued )
+            tryVerify( () => icon( row ) === Properties.clockIcon )
+            compare( button.text, Properties.buttonTextStop )
+            verify( button.enabled )
+            verify( !busyIndicator.visible )
+            verify( !progressBar.visible )
+            verify( calculation.monteCarloResultsList[ 2 ]
+                    .startsWith( "Waiting" ) )
+        }
+
+        // Y2 runs, Y1 is queued. Its input parameter X1 shows the lock symbol.
+        mouseClick( button )
+        tryVerify( () => Properties.outputLocked )
+        checkRuns( 1 )
+        selectRow( 0 )
+        mouseClick( button )
+        checkQueued( 0 )
+        compare( cell( item( "inputTable" ), 0, 0 ).icon, Properties.lockIcon )
+
+        // Stop Y1 while it's queued: Y2 isn't affected
+        mouseClick( button )
+        verify( !Properties.outputLocked )
+        compare( button.text, Properties.buttonTextStart )
+        tryVerify( () => icon( 0 ) === Properties.validIcon )
+        verify( Properties.monteCarloRunning )
+
+        // Y1 starts when Y2 has finished
+        mouseClick( button )
+        checkQueued( 0 )
+        selectRow( 1 )
+        checkRuns( 1 )
+        mouseClick( button )
+        tryVerify( () => !Properties.outputLocked, 30000 )
+        selectRow( 0 )
+        tryVerify( () => !Properties.outputQueued )
+        checkRuns( 0 )
+        mouseClick( button )
+        tryVerify( () => !Properties.monteCarloRunning, 30000 )
+    }
+
+    // The histogram of the last simulation remains visible while the next
+    // simulation of the output parameter is queued, and is hidden when that
+    // simulation starts
+    function test_queuedSimulationKeepsHistogram() {
+        appSettings.setMonteCarloDigits( appSettings.minMonteCarloDigits )
+        appSettings.setMonteCarloMaxSimulations( 1 )
+        addTwoOutputs()
+        const button = item( "runMonteCarloButton" )
+        const histogram = item( "histogram" )
+        mouseClick( button )
+        tryVerify( () => calculation.histogramValid, 30000 )
+        tryVerify( () => histogram.visible )
+        const estimate = calculation.monteCarloResultsList[ 4 ]
+        verify( estimate !== "" )
+
+        // Y1 runs, Y2 is queued
+        setLongSimulation()
+        selectRow( 0 )
+        mouseClick( button )
+        tryVerify( () => Properties.outputLocked )
+        verify( !histogram.visible )
+        selectRow( 1 )
+        mouseClick( button )
+        verify( Properties.outputQueued )
+        tryVerify( () => histogram.visible )
+        compare( calculation.monteCarloResultsList[ 4 ], estimate )
+
+        // Y2 starts when Y1 is stopped
+        selectRow( 0 )
+        mouseClick( button )
+        tryVerify( () => !Properties.outputLocked, 30000 )
+        selectRow( 1 )
+        verify( Properties.outputLocked )
+        verify( !Properties.outputQueued )
+        tryVerify( () => !histogram.visible )
+        tryVerify( () => calculation.monteCarloResultsList[ 4 ] === "" )
+    }
+
+    // Start all (Ctrl+Shift+R) and Stop all (Ctrl+Shift+T): both simulations,
+    // and the selection doesn't change. Not while a window is open.
+    function test_startStopAllShortcuts() {
+        const modifiers = Qt.ControlModifier | Qt.ShiftModifier
+        setLongSimulation()
+        addTwoOutputs()
+        verify( item( "startAllMenuItem" ).enabled )
+        verify( !item( "stopAllMenuItem" ).enabled )
+        const settings = openWindow( "settingsWindow" )
+        keyClick( Qt.Key_R, modifiers )
+        wait( 100 )
+        verify( !Properties.monteCarloRunning )
+        settings.hide()
+        tryVerify( () => !Properties.windowOpen )
+        showMain()
+
+        keyClick( Qt.Key_R, modifiers )
+        tryVerify( () => Properties.monteCarloRunning )
+        compare( Properties.outputName, "Y2" )
+        for ( let row of [ 0, 1 ] ) {
+            selectOutput( row )
+            verify( Properties.outputLocked )
+        }
+        verify( !item( "startAllMenuItem" ).enabled )
+        verify( item( "stopAllMenuItem" ).enabled )
+
+        openWindow( "settingsWindow" )
+        verify( !item( "stopAllMenuItem" ).enabled )
+        keyClick( Qt.Key_T, modifiers )
+        wait( 100 )
+        for ( let row of [ 0, 1 ] ) {
+            selectOutput( row )
+            verify( Properties.outputLocked )
+        }
+        settings.hide()
+        tryVerify( () => !Properties.windowOpen )
+        showMain()
+
+        keyClick( Qt.Key_T, modifiers )
+        tryVerify( () => !Properties.monteCarloRunning, 30000 )
+        verify( item( "startAllMenuItem" ).enabled )
+        verify( !item( "stopAllMenuItem" ).enabled )
+    }
+
+    // The main menu and the context menu of the Monte Carlo card have the same
+    // items to start and stop simulations, in the same order. The context menu
+    // also contains an item without an objectName: the hidden TextEdit of
+    // BaseContextMenu. Start, Start and export and Stop contain the name of the
+    // selected output parameter (menuTextOutputName: outputParamAvailable ?
+    // name : "").
+    function test_monteCarloMenuTexts_data() {
+        return [
+            { tag: "noParameter", outputs: 0, row: 0, name: "" },
+            { tag: "first", outputs: 2, row: 0, name: "Y1" },
+            { tag: "second", outputs: 2, row: 1, name: "Y2" }
+        ]
+    }
+
+    function test_monteCarloMenuTexts( data ) {
+        if ( data.outputs > 0 ) {
+            addTwoOutputs()
+            focusTable( item( "outputTable" ), data.row )
+        }
+        compare( Properties.outputName, data.name )
+        const name = data.name === "" ? "" : " " + data.name
+        const texts = [ "Start" + name,
+                        "Start" + name + " and export samples…", "Start all",
+                        "Stop" + name, "Stop all" ]
+        const firstTexts = ( menu ) => {
+            const result = []
+            for ( let i = 0; i < menu.count; ++i ) {
+                if ( menu.itemAt( i ).objectName !== "" ) {
+                    result.push( menu.itemAt( i ).text )
+                }
+            }
+            return result.slice( 0, texts.length )
+        }
+        compare( firstTexts( item( "startMenuItem" ).menu ), texts )
+        rightClick( item( "monteCarloCard" ).header )
+        const startItem = contextMenuItem( testCase.main, "startItem" )
+        compare( firstTexts( startItem.menu ), texts )
+        closeContextMenu( startItem )
+    }
+
+    // The menu items and buttons while the simulation of Y1 = X1 * 2 runs,
+    // with the locked parameters (X1 and Y1) or the others (X2 and Y2)
+    // selected. The project actions, undo and redo aren't available while any
+    // simulation runs.
+    function test_enabledWhileRunning_data() {
+        return [
+            { tag: "lockedSelected", row: 0 },
+            { tag: "othersSelected", row: 1 }
+        ]
+    }
+
+    function test_enabledWhileRunning( data ) {
+        setLongSimulation()
+        addTwoOutputs()
+        saveProjectFile()
+        // Unsaved changes, a step to undo and a step to redo
+        addInput( "X3" )
+        addInput( "X4" )
+        calculation.undo()
+        tryVerify( () => inputCount() === 3 )
+        verify( Properties.unsavedChanges )
+        verify( Properties.canUndo )
+        verify( Properties.canRedo )
+        selectRow( 0 )
+        verify( calculation.runMonteCarlo() )
+        selectRow( data.row )
+        const locked = data.row === 0
+        const enabled = {
+            settingsMenuItem: true,
+            aboutMenuItem: true,
+            exitMenuItem: true,
+            newMenuItem: false,
+            openMenuItem: false,
+            saveMenuItem: false,
+            saveAsMenuItem: false,
+            autoSaveMenuItem: true,
+            clearMenuItem: false,
+            exportCSVMenuItem: false,
+            undoMenuItem: false,
+            redoMenuItem: false,
+            undoHistoryMenuItem: false,
+            clearProjectMenuItem: false,
+            addInputMenuItem: true,
+            editInputMenuItem: !locked,
+            duplicateInputMenuItem: true,
+            deleteInputMenuItem: !locked,
+            correlationsMenuItem: true,
+            addOutputMenuItem: true,
+            editOutputMenuItem: !locked,
+            duplicateOutputMenuItem: true,
+            deleteOutputMenuItem: !locked,
+            startMenuItem: !locked,
+            startExportMenuItem: !locked,
+            startAllMenuItem: true,
+            stopMenuItem: locked,
+            stopAllMenuItem: true,
+            addInputParamButton: true,
+            correlationsButton: true,
+            addOutputParamButton: true,
+            runMonteCarloButton: true
+        }
+        for ( let name in enabled ) {
+            compare( item( name ).enabled, enabled[ name ], name )
+        }
+    }
+
+    // Regression test: the keys that leave the input table on the left and the
+    // output table on the right move the focus to runMonteCarloButton, or skip
+    // it when it's disabled (runMonteCarloButton.enabled ? ...: with and
+    // without a valid output parameter)
+    function test_tableFocusTargets_data() {
+        return [
+            { tag: "enabled", output: true, left: "runMonteCarloButton",
+              right: "runMonteCarloButton" },
+            { tag: "disabled", output: false, left: "addOutputParamButton",
+              right: "addInputParamButton" }
+        ]
+    }
+
+    function test_tableFocusTargets( data ) {
+        const inputTable = item( "inputTable" )
+        const outputTable = item( "outputTable" )
+        if ( data.output ) {
+            addInput( "X1" )
+            addOutput( "Y1", "X1" )
+            focusTable( outputTable, 0 )
+            keyClick( Qt.Key_End )
+            focusTable( inputTable, 0 )
+        }
+        else {
+            tryCompare( inputTable, "rows", 0 )
+            tryCompare( outputTable, "rows", 0 )
+            inputTable.tableView.forceActiveFocus()
+        }
+        keyClick( Qt.Key_Left )
+        tryVerify( () => item( data.left ).activeFocus )
+        outputTable.tableView.forceActiveFocus()
+        keyClick( Qt.Key_Right )
+        tryVerify( () => item( data.right ).activeFocus )
+    }
+
+    // Regression test: the focus of runMonteCarloButton moves to
+    // addInputParamButton when undo disables the button, in the main window or
+    // while the undo history window is open (leaveWhenUnavailable()). It
+    // returns to the button after a window that only disables it while it's
+    // open. The focus of another item isn't moved.
+    function test_startButtonFocus_data() {
+        return [
+            { tag: "undo", window: "", undo: true,
+              focus: "runMonteCarloButton", target: "addInputParamButton" },
+            { tag: "undoInWindow", window: "undoHistoryWindow", undo: true,
+              focus: "runMonteCarloButton", target: "addInputParamButton" },
+            { tag: "windowOnly", window: "undoHistoryWindow", undo: false,
+              focus: "runMonteCarloButton", target: "runMonteCarloButton" },
+            { tag: "otherFocus", window: "", undo: true,
+              focus: "correlationsButton", target: "correlationsButton" }
+        ]
+    }
+
+    function test_startButtonFocus( data ) {
+        addInput( "X1" )
+        addOutput( "Y1", "X1" )
+        const button = item( "runMonteCarloButton" )
+        button.forceActiveFocus()
+        tryVerify( () => button.activeFocus )
+        item( data.focus ).forceActiveFocus()
+        tryVerify( () => item( data.focus ).activeFocus )
+        if ( data.window !== "" ) {
+            const w = openWindow( data.window )
+            tryVerify( () => w.active )
+            if ( data.undo ) {
+                calculation.undo()
+            }
+            w.hide()
+            helpers.reactivate( testCase.main )
+        }
+        else {
+            keyClick( Qt.Key_Z, Qt.ControlModifier )
+        }
+        tryCompare( button, "enabled", !data.undo )
+        wait( 50 )
+        tryVerify( () => item( data.target ).activeFocus )
+    }
+
+    // Regression test: a click on the results and budget tables or on a header
+    // doesn't take the focus from the input table
+    function test_clickKeepsFocus() {
+        addInput( "X1" )
+        addOutput( "Y1", "X1" )
+        const inputTable = item( "inputTable" )
+        for ( let name of [ "resultsTable", "budgetTable" ] ) {
+            focusTable( inputTable, 0 )
+            const table = item( name )
+            mouseClick( cell( table, 0, 0 ) )
+            wait( 50 )
+            verify( inputTable.tableView.activeFocus, name )
+            mouseClick( table, 20, 10 )
+            wait( 50 )
+            verify( inputTable.tableView.activeFocus, name + " header" )
+        }
+    }
+
+    // Regression test: the arrow keys work again after editing a parameter,
+    // opened with Return or a double-click, saved (Return) or cancelled
+    // (Escape). On Windows, the table ignored them because its editor wasn't
+    // closed.
+    function test_navigationAfterEdit_data() {
+        const rows = []
+        for ( let table of [ "input", "output" ] ) {
+            for ( let doubleClick of [ false, true ] ) {
+                for ( let save of [ false, true ] ) {
+                    rows.push( {
+                        tag: table + ( doubleClick ? "_doubleClick" :
+                                                     "_return" ) +
+                             ( save ? "_save" : "_cancel" ),
+                        table: table,
+                        doubleClick: doubleClick,
+                        save: save
+                    } )
+                }
+            }
+        }
+        return rows
+    }
+
+    function test_navigationAfterEdit( data ) {
+        addTwoOutputs()
+        const table = item( data.table + "Table" )
+        focusTable( table, 0 )
+        if ( data.doubleClick ) {
+            testInput.doubleClick( cell( table, 0, 0 ) )
+        }
+        else {
+            keyClick( Qt.Key_Return )
+        }
+        const w = waitShown( data.table + "ParamWindow" )
+        tryVerify( () => w.active )
+        keyClick( data.save ? Qt.Key_Return : Qt.Key_Escape )
+        tryVerify( () => !w.visible )
+        helpers.reactivate( testCase.main )
+        tryVerify( () => table.tableView.activeFocus )
+        compare( table.tableView.currentRow, 0 )
+        keyClick( Qt.Key_Down )
+        compare( table.tableView.currentRow, 1 )
+    }
+
+    // Return, a double-click and Delete in the tables while the simulation of
+    // Y1 = X1 * 2 runs: no window is opened for a locked parameter (the locked
+    // property of the tables, deleteInputParam() and deleteOutputParam())
+    function test_lockedParameter_data() {
+        const rows = []
+        for ( let table of [ "input", "output" ] ) {
+            for ( let action of [ "return", "doubleClick", "delete" ] ) {
+                for ( let row of [ 0, 1 ] ) {
+                    rows.push( {
+                        tag: table + "_" + action +
+                             ( row === 0 ? "_locked" : "_notLocked" ),
+                        table: table,
+                        action: action,
+                        row: row
+                    } )
+                }
+            }
+        }
+        return rows
+    }
+
+    function test_lockedParameter( data ) {
+        setLongSimulation()
+        addTwoOutputs()
+        selectRow( 0 )
+        verify( calculation.runMonteCarlo() )
+        const table = item( data.table + "Table" )
+        focusTable( table, data.row )
+        compare( table.locked, data.row === 0 )
+        if ( data.action === "return" ) {
+            keyClick( Qt.Key_Return )
+        }
+        else if ( data.action === "doubleClick" ) {
+            testInput.doubleClick( cell( table, data.row, 0 ) )
+        }
+        else {
+            keyClick( Qt.Key_Delete )
+        }
+        if ( data.row === 0 ) {
+            wait( 50 )
+            verify( !Properties.windowOpen )
+        }
+        else {
+            const input = data.table === "input"
+            if ( data.action === "delete" ) {
+                waitShown( input ? "deleteInputParamDialog" :
+                                   "deleteOutputParamDialog" )
+            }
+            else {
+                waitShown( input ? "inputParamWindow" : "outputParamWindow" )
+            }
+        }
+    }
+
+    // SamplesDialog: the results of two simulations with sample export are
+    // shown one after the other (pendingResults). Settings for short
+    // simulations.
+    function test_sampleExportResults() {
+        appSettings.setMonteCarloDigits( appSettings.minMonteCarloDigits )
+        appSettings.setMonteCarloBatchSize( appSettings.minMonteCarloBatchSize )
+        addTwoOutputs()
+        verify( calculation.runMonteCarlo( testCase.samplesFile ) )
+        selectOutput( 0 )
+        verify( calculation.runMonteCarlo( testCase.otherSamplesFile ) )
+        tryVerify( () => !Properties.monteCarloRunning, 30000 )
+
+        const dialog = waitShown( "samplesResultDialog" )
+        const first = dialog.subText
+        verify( first.length > 0 )
+        verify( Properties.windowOpen )
+        mouseClick( dialog.primaryButton )
+        tryVerify( () => dialog.visible && dialog.subText !== first )
+        verify( Properties.windowOpen )
+        const files = [ first, dialog.subText ].sort()
+        verify( files[ 0 ].includes( "tst_main_samples.csv" ) )
+        verify( files[ 1 ].includes( "tst_main_samples_other.csv" ) )
+        mouseClick( dialog.primaryButton )
+        tryVerify( () => !Properties.windowOpen )
+        verify( !dialog.visible )
+    }
+
+    // SamplesDialog: a result is postponed while another window or dialog is
+    // open (otherWindowOpen: masking MC/DC of the OR, each term true on its
+    // own) and shown when it's closed. A postponed result doesn't lock undo
+    // and redo itself. The signal of the calculation is emitted by the test.
+    function test_sampleExportPostponed_data() {
+        return [
+            { tag: "inputParamWindow", window: "inputParamWindow",
+              locked: true },
+            { tag: "correlationsWindow", window: "correlationsWindow",
+              locked: false },
+            { tag: "undoHistoryWindow", window: "undoHistoryWindow",
+              locked: false },
+            { tag: "projectFileChanged", window: "projectFileChanged",
+              locked: true }
+        ]
+    }
+
+    function test_sampleExportPostponed( data ) {
+        const w = openWindow( data.window )
+        calculation.sampleExportFinished( true, "exported" )
+        wait( 50 )
+        const dialog = item( "samplesResultDialog" )
+        verify( !dialog.visible )
+        verify( w.visible )
+        compare( Properties.undoRedoLocked, data.locked )
+
+        w.hide()
+        waitShown( "samplesResultDialog" )
+        compare( dialog.subText, "exported" )
+        verify( dialog.exported )
+        mouseClick( dialog.primaryButton )
+        tryVerify( () => !Properties.windowOpen )
+    }
+
+    // A postponed result isn't shown anymore when the main window is closed
+    // (parentWindow.visible false): the application would keep running
+    function test_sampleExportClosing() {
+        addInput( "X1" )
+        testCase.main.close()
+        const discard = waitShown( "discardUnsavedChanges" )
+        calculation.sampleExportFinished( false, "not exported" )
+        mouseClick( discard.secondaryButton )
+        tryVerify( () => !testCase.main.visible )
+        wait( 50 )
+        verify( !item( "samplesResultDialog" ).visible )
+        verify( !Properties.windowOpen )
+    }
+
+    // An export to the file of a running simulation is refused: the result
+    // dialog shows which output parameter uses the file
+    function test_sampleExportFileInUse() {
+        setLongSimulation()
+        addTwoOutputs()
+        verify( calculation.runMonteCarlo( testCase.samplesFile ) )
+        selectOutput( 0 )
+        testLog.ignoreCritical( "is used by the simulation" )
+        verify( !calculation.runMonteCarlo( testCase.samplesFile ) )
+        verify( !Properties.outputLocked )
+        const dialog = waitShown( "samplesResultDialog" )
+        verify( !dialog.exported )
+        verify( dialog.subText.includes( "'Y2'" ) )
+        mouseClick( dialog.primaryButton )
+        tryVerify( () => !Properties.windowOpen )
+
+        // Stopping Y2 gives its own result: the samples aren't exported
+        stopSimulation()
+        waitShown( "samplesResultDialog" )
+        verify( !dialog.exported )
+        verify( !dialog.subText.includes( "is used by" ) )
+    }
+
+    // The headers of the input and output table: the lock symbol and the info
+    // symbol, only in the first column (HeaderDelegate useIcon: useStatus ||
+    // useLocked, with each true and both false)
+    function test_headerIcons_data() {
+        return [
+            { tag: "input", table: "inputTable",
+              icon: Properties.lockIcon },
+            { tag: "output", table: "outputTable",
+              icon: Properties.infoIcon }
+        ]
+    }
+
+    function test_headerIcons( data ) {
+        addInput( "X1" )
+        addOutput( "Y1", "X1 * 2" )
+        const header = helpers.item( item( data.table ), "headerView" )
+        for ( let column of [ 0, 1 ] ) {
+            let c = null
+            tryVerify( () => ( c = header.itemAtCell( Qt.point( column, 0 ) ) )
+                             !== null )
+            const icon = helpers.item( c, "headerIcon" )
+            compare( icon.visible, column === 0 )
+            compare( helpers.item( c, "headerIconSeparator" ).visible,
+                     column === 0 )
+            if ( column === 0 ) {
+                compare( icon.text, data.icon )
+            }
+            else {
+                compare( icon.width, 0 )
+            }
+        }
+    }
+
+    // The lock symbols while the simulation of Y2 = X2 * 2 runs, also of a row
+    // that isn't selected (X2), and after it has finished
+    function test_lockSymbols() {
         appSettings.setMonteCarloDigits( appSettings.maxMonteCarloDigits )
         appSettings.setMonteCarloMaxNumOfBatches(
             appSettings.maxMonteCarloMaxNumOfBatches )
         addInput( "X1" )
+        addInput( "X2" )
         addOutput( "Y1", "X1 * 2" )
-        keyClick( Qt.Key_R, Qt.ControlModifier )
+        addOutput( "Y2", "X2 * 2" )
+        focusTable( item( "inputTable" ), 0 )
+        checkLockSymbols( [ false, false ] )
+
+        calculation.runMonteCarlo()
         tryVerify( () => Properties.outputLocked )
+        checkLockSymbols( [ false, true ] )
+
+        stopSimulation()
+        checkLockSymbols( [ false, false ] )
+    }
+
+    function checkLockSymbols( locked ) {
+        // Whether the rows of the input and output table are locked. Only the
+        // first column shows a symbol.
+        for ( let row = 0; row < locked.length; ++row ) {
+            const input = cell( item( "inputTable" ), row, 0 )
+            tryCompare( input, "locked", locked[ row ] )
+            compare( helpers.item( input, "validRectangle" ).visible,
+                     locked[ row ] )
+            if ( locked[ row ] ) {
+                compare( input.icon, Properties.lockIcon )
+            }
+            const unit = cell( item( "inputTable" ), row, 1 )
+            verify( !helpers.item( unit, "validRectangle" ).visible )
+
+            const output = cell( item( "outputTable" ), row, 0 )
+            tryCompare( output, "locked", locked[ row ] )
+            verify( helpers.item( output, "validRectangle" ).visible )
+            compare( output.icon, locked[ row ] ? Properties.lockIcon :
+                                                  Properties.validIcon )
+        }
+    }
+
+    // onClosing: Properties.monteCarloRunning true, closing the window stops
+    // all running simulations (started with Ctrl+R), also when the selected
+    // output parameter isn't running. The unsaved changes keep the window
+    // open.
+    function test_closingStopsSimulations() {
+        setLongSimulation()
+        addTwoOutputs()
+        addOutput( "Y3", "X1 + X2" )
+        for ( let row of [ 0, 1 ] ) {
+            selectRow( row )
+            keyClick( Qt.Key_R, Qt.ControlModifier )
+            tryVerify( () => Properties.outputLocked )
+        }
+        focusTable( item( "outputTable" ), 2 )
+        verify( !Properties.outputLocked )
         testCase.main.close()
-        tryVerify( () => !Properties.outputLocked, 30000 )
+        tryVerify( () => !Properties.monteCarloRunning, 30000 )
         waitShown( "discardUnsavedChanges" )
         verify( testCase.main.visible )
     }
@@ -903,11 +1664,11 @@ TestCase {
         rightClick( cell( table, 1, 0 ) )
         tryCompare( table.tableView, "currentRow", 1 )
         compare( contextMenuItem( testCase.main, "editItem" ).text,
-                 "Edit X2..." )
+                 "Edit…" )
         compare( contextMenuItem( testCase.main, "deleteItem" ).text,
-                 "Delete X2..." )
+                 "Delete…" )
         compare( contextMenuItem( testCase.main, "extraItem" ).text,
-                 "Correlations..." )
+                 "Correlations…" )
         clickContextMenuItem( testCase.main, data.item )
         const w = waitShown( data.window )
         if ( data.edit !== undefined ) {
@@ -948,9 +1709,9 @@ TestCase {
         focusTable( table, 0 )
         rightClick( cell( table, 0, 0 ) )
         compare( contextMenuItem( testCase.main, "editItem" ).text,
-                 "Edit Y1..." )
+                 "Edit…" )
         compare( contextMenuItem( testCase.main, "deleteItem" ).text,
-                 "Delete Y1..." )
+                 "Delete…" )
         clickContextMenuItem( testCase.main, data.item )
         const w = waitShown( data.window )
         if ( data.edit !== undefined ) {
@@ -959,7 +1720,7 @@ TestCase {
     }
 
     // The context menus of the input and output cards (without a table):
-    // Add new opens the window to add a parameter, Correlations... of the
+    // Add new opens the window to add a parameter, Correlations… of the
     // input card opens the CorrelationsWindow. Only Add new and the extra
     // item are shown (addNewOnly).
     function test_cardContextMenu_data() {
@@ -978,6 +1739,7 @@ TestCase {
         contextMenuItem( testCase.main, "addNewItem" )
         const root = rootItem( testCase.main )
         compare( visibleItem( root, "editItem" ), null )
+        compare( visibleItem( root, "duplicateItem" ), null )
         compare( visibleItem( root, "deleteItem" ), null )
         clickContextMenuItem( testCase.main, data.item )
         const w = waitShown( data.window )
@@ -998,11 +1760,12 @@ TestCase {
         verify( !w.edit )
     }
 
-    // Export results to CSV file... in the context menus of the results card,
-    // the results and budget tables and the Monte Carlo card: shown and
-    // enabled with a valid output parameter
+    // Export results to CSV file… in the context menus of the results card,
+    // the results and budget tables and the Monte Carlo card: shown, and
+    // enabled unless a simulation runs (also when another output parameter is
+    // selected)
     function test_exportEnabled_data() {
-        return [
+        const items = [
             { tag: "resultsCard", card: "resultsCard",
               item: "extraItem" },
             { tag: "resultsTable", table: "resultsTable",
@@ -1012,11 +1775,22 @@ TestCase {
             { tag: "monteCarloCard", card: "monteCarloCard",
               item: "exportItem" }
         ]
+        const rows = []
+        for ( let i of items ) {
+            rows.push( Object.assign( { running: false }, i ) )
+            rows.push( Object.assign( {}, i, { tag: i.tag + "_running",
+                                               running: true } ) )
+        }
+        return rows
     }
 
     function test_exportEnabled( data ) {
-        addInput( "X1" )
-        addOutput( "Y1", "X1 * 2" )
+        addTwoOutputs()
+        if ( data.running ) {
+            setLongSimulation()
+            verify( calculation.runMonteCarlo() )
+            selectRow( 0 )
+        }
         if ( data.card ) {
             rightClick( item( data.card ).header )
         }
@@ -1024,8 +1798,8 @@ TestCase {
             rightClick( cell( item( data.table ), 0, 0 ) )
         }
         const i = contextMenuItem( testCase.main, data.item )
-        compare( i.text, "Export results to CSV file..." )
-        verify( i.enabled )
+        compare( i.text, "Export results to CSV file…" )
+        compare( i.enabled, !data.running )
         closeContextMenu( i )
     }
 
@@ -1045,5 +1819,35 @@ TestCase {
         rightClick( card.header )
         clickContextMenuItem( testCase.main, "stopItem" )
         tryVerify( () => !Properties.outputLocked, 30000 )
+    }
+
+    // Start and Stop in the context menu of the output parameters table apply
+    // to the clicked row, which is selected (Y1, while Y2 was selected). The
+    // input parameters table doesn't have them.
+    function test_outputTableMonteCarloItems() {
+        setLongSimulation()
+        addTwoOutputs()
+        const root = rootItem( testCase.main )
+        rightClick( cell( item( "inputTable" ), 0, 0 ) )
+        const editItem = contextMenuItem( testCase.main, "editItem" )
+        compare( visibleItem( root, "startItem" ), null )
+        compare( visibleItem( root, "startExportItem" ), null )
+        compare( visibleItem( root, "stopItem" ), null )
+        closeContextMenu( editItem )
+
+        const table = item( "outputTable" )
+        compare( Properties.outputName, "Y2" )
+        rightClick( cell( table, 0, 0 ) )
+        clickContextMenuItem( testCase.main, "startItem" )
+        tryVerify( () => Properties.monteCarloRunning )
+        compare( Properties.outputName, "Y1" )
+        verify( Properties.outputLocked )
+        selectOutput( 1 )
+        verify( !Properties.outputLocked )
+
+        rightClick( cell( table, 0, 0 ) )
+        clickContextMenuItem( testCase.main, "stopItem" )
+        tryVerify( () => !Properties.monteCarloRunning, 30000 )
+        compare( Properties.outputName, "Y1" )
     }
 }

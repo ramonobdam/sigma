@@ -24,10 +24,10 @@ import Sigma
 // - BaseContextMenu, the interactive list (Window.window ? ... : false):
 //   the menu is only shown in a window, so the list never lacks one.
 //
-// Not covered: "Start and export samples..." of MonteCarloContextMenu (it
-// opens samplesDialog, an id of the main window that doesn't exist here) and
-// the purely visual bindings (colours, animations). Copy uses the real
-// clipboard of the system.
+// Not covered: "Start and export samples…" of TableContextMenu and
+// MonteCarloContextMenu (it opens samplesDialog, an id of the main window that
+// doesn't exist here) and the purely visual bindings (colours, animations).
+// Copy uses the real clipboard of the system.
 TestCase {
     id: testCase
 
@@ -162,9 +162,9 @@ TestCase {
     }
 
     function stopSimulation() {
-        if ( Properties.outputLocked ) {
-            calculation.stopMonteCarlo()
-            tryVerify( () => !Properties.outputLocked, 30000 )
+        if ( Properties.monteCarloRunning ) {
+            calculation.stopAllMonteCarlo()
+            tryVerify( () => !Properties.monteCarloRunning, 30000 )
         }
     }
 
@@ -267,9 +267,8 @@ TestCase {
         }
         const menu = tableMenu( { parent: w.contentItem,
                                   label: "input parameter",
-                                  parameter: "X1",
                                   value: "1.5",
-                                  extra: "Correlations..." } )
+                                  extra: "Correlations…" } )
         openMenu( menu )
         const list = menu.contentItem
         // The menu is limited to the window only when it's too low for it
@@ -375,27 +374,24 @@ TestCase {
 
     // ------------------------------------------------ TableContextMenu: texts
 
-    // space: parameter.length > 0 ? " " : "" (with and without a parameter)
-    function test_texts_data() {
-        return [
-            { tag: "parameter", parameter: "X1", edit: "Edit X1...",
-              delete: "Delete X1..." },
-            { tag: "noParameter", parameter: "", edit: "Edit...",
-              delete: "Delete..." }
-        ]
-    }
-
-    function test_texts( data ) {
+    // Without the name of the parameter: the menu belongs to the clicked row
+    function test_texts() {
         const menu = tableMenu( { label: "input parameter",
-                                  parameter: data.parameter,
                                   value: "1.5",
-                                  extra: "Correlations..." } )
+                                  extra: "Correlations…" } )
         compare( menuItem( menu, "addNewItem" ).text,
-                 "Add new input parameter..." )
-        compare( menuItem( menu, "editItem" ).text, data.edit )
-        compare( menuItem( menu, "deleteItem" ).text, data.delete )
+                 "Add new input parameter…" )
+        compare( menuItem( menu, "editItem" ).text, "Edit…" )
+        compare( menuItem( menu, "duplicateItem" ).text, "Duplicate" )
+        compare( menuItem( menu, "deleteItem" ).text, "Delete…" )
+        compare( menuItem( menu, "startItem" ).text,
+                 "Start Monte Carlo simulation" )
+        compare( menuItem( menu, "startExportItem" ).text,
+                 "Start and export samples…" )
+        compare( menuItem( menu, "stopItem" ).text,
+                 "Stop Monte Carlo simulation" )
         compare( menuItem( menu, "copyItem" ).text, "Copy value '1.5'" )
-        compare( menuItem( menu, "extraItem" ).text, "Correlations..." )
+        compare( menuItem( menu, "extraItem" ).text, "Correlations…" )
     }
 
     // ---------------------------------------------- TableContextMenu: actions
@@ -408,6 +404,7 @@ TestCase {
         const items = [
             { item: "addNewItem", signal: "openRequested", edit: false },
             { item: "editItem", signal: "openRequested", edit: true },
+            { item: "duplicateItem", signal: "duplicateRequested" },
             { item: "deleteItem", signal: "deleteRequested" },
             { item: "extraItem", signal: "extraRequested" }
         ]
@@ -424,16 +421,16 @@ TestCase {
     function test_signals( data ) {
         failOnWarning( /TypeError|ReferenceError/ )
         const menu = tableMenu( { label: "input parameter",
-                                  parameter: "X1",
-                                  extra: "Correlations..." } )
+                                  extra: "Correlations…",
+                                  canDuplicate: true } )
         if ( data.withTable ) {
             menu.tableView = tableView
         }
         const menuSpy = spy( menu, data.signal )
         const tableSpy = spy( tableView, data.signal )
         let otherSpies = []
-        for ( let s of [ "openRequested", "deleteRequested",
-                         "extraRequested" ] ) {
+        for ( let s of [ "openRequested", "duplicateRequested",
+                         "deleteRequested", "extraRequested" ] ) {
             if ( s !== data.signal ) {
                 otherSpies.push( spy( menu, s ), spy( tableView, s ) )
             }
@@ -460,6 +457,66 @@ TestCase {
         pasteTarget.text = "before"
         clickItem( menu, "copyItem" )
         compare( pasted(), "12.345" )
+    }
+
+    // ----------------------------------------- TableContextMenu: canDuplicate
+
+    // The visibility of Duplicate: canDuplicate (true, and false by default)
+    function test_duplicateVisible_data() {
+        return [
+            { tag: "default", properties: {}, visible: false },
+            { tag: "shown", properties: { canDuplicate: true }, visible: true }
+        ]
+    }
+
+    function test_duplicateVisible( data ) {
+        const menu = tableMenu( Object.assign( { label: "input parameter" },
+                                               data.properties ) )
+        openMenu( menu )
+        compare( menuItem( menu, "duplicateItem" ).visible, data.visible )
+    }
+
+    // -------------------------------------- TableContextMenu: monteCarloItems
+
+    // The visibility of the items to start and stop a simulation and of the
+    // rule above them: monteCarloItems (true, and false by default)
+    function test_monteCarloItemsVisible_data() {
+        return [
+            { tag: "default", properties: {}, visible: false },
+            { tag: "shown", properties: { monteCarloItems: true },
+              visible: true }
+        ]
+    }
+
+    function test_monteCarloItemsVisible( data ) {
+        const menu = tableMenu( Object.assign( { label: "output parameter",
+                                                 value: "1.5" },
+                                               data.properties ) )
+        openMenu( menu )
+        for ( let name of [ "monteCarloRule", "startItem", "startExportItem",
+                            "stopItem" ] ) {
+            compare( menuItem( menu, name ).visible, data.visible, name )
+        }
+    }
+
+    // The enabled bindings of the items (see test_monteCarloEnabled)
+    function test_monteCarloItemsEnabled_data() {
+        return test_monteCarloEnabled_data()
+    }
+
+    function test_monteCarloItemsEnabled( data ) {
+        if ( data.running ) {
+            startSimulation()
+        }
+        else if ( data.output ) {
+            addValidOutput()
+        }
+        const menu = tableMenu( { label: "output parameter",
+                                  monteCarloItems: true } )
+        openMenu( menu )
+        compare( menuItem( menu, "startItem" ).enabled, data.start )
+        compare( menuItem( menu, "startExportItem" ).enabled, data.start )
+        compare( menuItem( menu, "stopItem" ).enabled, data.stop )
     }
 
     // ------------------------------------------------- MonteCarloContextMenu
@@ -511,10 +568,10 @@ TestCase {
         compare( tableSpy.count, data.withTable ? 1 : 0 )
     }
 
-    // The enabled bindings of Start, Start and export and Stop (the arguments
-    // of MenuState.canStartMonteCarlo() and canStopMonteCarlo(), whose
-    // decisions are covered by tst_menustate.qml): no valid output, a valid
-    // output, a running simulation
+    // The enabled bindings of Start, Start and export, Start all, Stop and
+    // Stop all (the arguments of the functions of MenuState, whose decisions
+    // are covered by tst_menustate.qml): no valid output, a valid output, a
+    // running simulation
     function test_monteCarloEnabled_data() {
         return [
             { tag: "noValidOutput", output: false, running: false,
@@ -537,7 +594,9 @@ TestCase {
         openMenu( menu )
         compare( menuItem( menu, "startItem" ).enabled, data.start )
         compare( menuItem( menu, "startExportItem" ).enabled, data.start )
+        compare( menuItem( menu, "startAllItem" ).enabled, data.start )
         compare( menuItem( menu, "stopItem" ).enabled, data.stop )
+        compare( menuItem( menu, "stopAllItem" ).enabled, data.stop )
     }
 
     // Start starts a simulation, Stop stops it
@@ -550,31 +609,80 @@ TestCase {
         tryVerify( () => !Properties.outputLocked, 30000 )
     }
 
+    // Start all starts the simulations of both output parameters, Stop all
+    // stops them
+    function test_monteCarloStartStopAll() {
+        addValidOutput()
+        outputFixture.setName( "Y2" )
+        calculation.addOutputParameter( outputFixture )
+        tryCompare( Properties, "outputName", "Y2" )
+        const menu = monteCarloMenu( {} )
+        clickItem( menu, "startAllItem" )
+        tryVerify( () => Properties.outputLocked )
+        verify( !Properties.canStartAllMonteCarlo )
+        compare( Properties.outputName, "Y2" )
+        clickItem( menu, "stopAllItem" )
+        tryVerify( () => !Properties.monteCarloRunning, 30000 )
+    }
+
     // ------------------------------------------------- a running simulation
 
-    // enabled: !Properties.outputLocked of the items that change the project
-    // or open a window (true in the other tests): disabled while a simulation
-    // runs. Copy stays enabled.
-    function test_outputLocked() {
+    // editItem.enabled and deleteItem.enabled: !locked, extraItem.enabled:
+    // extraEnabled, while a simulation runs. Add new, Duplicate and Copy stay
+    // enabled.
+    function test_locked_data() {
+        return [
+            { tag: "locked", locked: true, extraEnabled: true },
+            { tag: "notLocked", locked: false, extraEnabled: true },
+            { tag: "extraDisabled", locked: false, extraEnabled: false }
+        ]
+    }
+
+    function test_locked( data ) {
         startSimulation()
         const menu = tableMenu( { label: "input parameter",
-                                  parameter: "X1",
                                   value: "1.5",
-                                  extra: "Correlations..." } )
+                                  extra: "Correlations…",
+                                  extraEnabled: data.extraEnabled,
+                                  canDuplicate: true,
+                                  locked: data.locked } )
         openMenu( menu )
-        for ( let name of [ "addNewItem", "editItem", "deleteItem",
-                            "extraItem" ] ) {
-            const i = menuItem( menu, name )
-            verify( i.visible, name )
-            verify( !i.enabled, name )
-        }
+        verify( menuItem( menu, "addNewItem" ).enabled )
+        verify( menuItem( menu, "duplicateItem" ).enabled )
+        compare( menuItem( menu, "editItem" ).enabled, !data.locked )
+        compare( menuItem( menu, "deleteItem" ).enabled, !data.locked )
         verify( menuItem( menu, "copyItem" ).enabled )
-        menu.close()
-        tryVerify( () => !menu.visible )
+        compare( menuItem( menu, "extraItem" ).enabled, data.extraEnabled )
+    }
 
-        const monteCarlo = monteCarloMenu( { value: "0.25" } )
-        openMenu( monteCarlo )
-        verify( !menuItem( monteCarlo, "exportItem" ).enabled )
-        verify( menuItem( monteCarlo, "copyItem" ).enabled )
+    // MonteCarloContextMenu while the simulation of Y1 runs: exporting the
+    // results isn't available (enabled: !Properties.monteCarloRunning), also
+    // when another output parameter is selected. Start and Stop apply to the
+    // selected output parameter, Start all and Stop all to all of them.
+    function test_monteCarloRunning_data() {
+        return [
+            { tag: "runningSelected", selectOther: false },
+            { tag: "otherSelected", selectOther: true }
+        ]
+    }
+
+    function test_monteCarloRunning( data ) {
+        startSimulation()
+        if ( data.selectOther ) {
+            // Selected after adding it
+            outputFixture.setName( "Y2" )
+            calculation.addOutputParameter( outputFixture )
+            tryCompare( Properties, "outputName", "Y2" )
+        }
+        const menu = monteCarloMenu( { value: "0.25" } )
+        openMenu( menu )
+        verify( !menuItem( menu, "exportItem" ).enabled )
+        verify( menuItem( menu, "copyItem" ).enabled )
+        compare( menuItem( menu, "startItem" ).enabled, data.selectOther )
+        compare( menuItem( menu, "startExportItem" ).enabled,
+                 data.selectOther )
+        compare( menuItem( menu, "startAllItem" ).enabled, data.selectOther )
+        compare( menuItem( menu, "stopItem" ).enabled, !data.selectOther )
+        verify( menuItem( menu, "stopAllItem" ).enabled )
     }
 }

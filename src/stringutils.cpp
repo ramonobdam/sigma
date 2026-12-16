@@ -50,6 +50,15 @@ namespace StringUtils {
     }
 
 
+    QString urlToAbsolutePath( const QUrl &url ) {
+        if ( !url.isLocalFile() ) return {};
+
+        return QDir::cleanPath(
+            QFileInfo( url.toLocalFile() ).absoluteFilePath()
+        );
+    }
+
+
     QString urlToLocalPath( const QUrl &url ) {
         // QUrl::toLocalFile() handles drive letters, network paths and encoded
         // characters. Other URLs are shown as they are.

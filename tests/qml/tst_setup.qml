@@ -39,6 +39,7 @@ TestCase {
 
     function test_singletons() {
         compare( Properties.outputLocked, false )
+        compare( Properties.monteCarloRunning, false )
         verify( Fonts )
         verify( MenuState.canSave( false, true, false ) )
     }

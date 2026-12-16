@@ -109,7 +109,7 @@ void tst_diffutil::updateObject_undoRestoresPreviousValue() {
     newState.setNominalValue( 99. );
     QVERIFY( InputParameter::update( id, &newState ) );
 
-    updateDiff.commitChanges( "Update X1" );
+    QVERIFY( updateDiff.commitChanges( "Update X1" ) );
 
     QCOMPARE( InputParameter::getById( id )->getNominalValue(), 99. );
     QCOMPARE( UndoStack::instance().getStackSize(), 2 );
@@ -166,7 +166,7 @@ void tst_diffutil::unchangedObject_producesNoTransaction() {
     DiffUtil diffUtil {};
     diffUtil.takeSnapshot( added );
     // No actual change is made
-    diffUtil.commitChanges( "No-op" );
+    QVERIFY( !diffUtil.commitChanges( "No-op" ) );
 
     QCOMPARE( UndoStack::instance().getStackSize(), 0 );
 }
@@ -181,7 +181,7 @@ void tst_diffutil::abortChanges_discardsSnapshots() {
     diffUtil.takeSnapshot( added );
     added->setNominalValue( 42. );
     diffUtil.abortChanges();
-    diffUtil.commitChanges( "Should not be pushed" );
+    QVERIFY( !diffUtil.commitChanges( "Should not be pushed" ) );
 
     QCOMPARE( UndoStack::instance().getStackSize(), 0 );
 }

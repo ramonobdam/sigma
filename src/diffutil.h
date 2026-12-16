@@ -36,7 +36,8 @@ public:
     DiffUtil();
 
     void abortChanges();
-    void commitChanges( const QString &label = "" );
+    // Returns true when a transaction was pushed, false when nothing changed
+    bool commitChanges( const QString &label = "" );
     void takeSnapshot( const Data *data );
     void takeSnapshotOfNewObject( const Data *data );
 

@@ -31,7 +31,10 @@ BaseWindow {
 
     function open( editMode = true ) {
         // Show the window and set editMode (i.e. edit an existing parameter or
-        // add a new one)
+        // add a new one). A locked parameter can't be edited.
+        if ( editMode && Properties.inputLocked ) {
+            return
+        }
         control.edit = editMode
         control.show()
     }

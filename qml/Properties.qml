@@ -177,6 +177,9 @@ QtObject {
     property int radioButtonCheckWidth: 10
     property int fieldWidth: 150
     property int contextMenuWidth: 215
+    // The context menu of the Monte Carlo card, with the name of the output
+    // parameter
+    property int contextMenuWidthMonteCarlo: 245
     property int contextMenuWidthTextField: 120
     property int minimumTitleBarHeight: 28
     property int defaultTableWidth: 100
@@ -215,6 +218,9 @@ QtObject {
     // FontAwesome icons (unicode)
     property string validIcon: "\uf00c"
     property string invalidIcon: "\uf00d"
+    property string lockIcon: "\uf023"
+    property string clockIcon: "\uf017"
+    property string infoIcon: "\uf129"
     property string warningIcon: "\u0021"
     property string triangleExclamationIcon: "\uf071"
     property string circleXmarkIcon: "\uf057"
@@ -255,6 +261,14 @@ QtObject {
     property string buttonTextDelete: "Delete"
     property string buttonTextStart: "Start"
     property string buttonTextStop: "Stop"
+    // The menu items for the Monte Carlo simulation of the selected output
+    // parameter, with its name when there is one
+    readonly property string menuTextOutputName:
+        outputParamAvailable ? ( " " + outputName ) : ""
+    readonly property string menuTextStart: "Start" + menuTextOutputName
+    readonly property string menuTextStartExport:
+        "Start" + menuTextOutputName + " and export samples…"
+    readonly property string menuTextStop: "Stop" + menuTextOutputName
     property string buttonTextCancel: "Cancel"
     property string buttonTextClose: "Close"
     property string buttonTextOK: "OK"
@@ -266,7 +280,6 @@ QtObject {
     property string tipEditOutputParameter: "Edit selected output parameter"
     property string tipDeleteInputParameter: "Delete selected input parameter"
     property string tipDeleteOutputParameter: "Delete selected output parameter"
-    property string tipMonteCarloRunning: "Monte Carlo simulation running"
     property string tipAddInputParamFirst: "Add a new input parameter first"
     property string tipAddOutputParamFirst: "Add a new output parameter first"
     property string tipStartMonteCarlo: "Start Monte Carlo simulation"
@@ -282,6 +295,8 @@ QtObject {
         "The input parameters must be different"
     property string errorCorrelationNotUnique:
         "The combination of input parameters already exists"
+    property string errorCorrelationLocked:
+        "Affects a running or waiting Monte Carlo simulation"
     property string warningCorrelationInconsistent:
         "Inconsistent with other correlations (invalid correlation matrix)"
     property string errorConstantParamCor: "No probability distribution defined"
@@ -296,9 +311,21 @@ QtObject {
 
     // C++ properties
     property bool autoSaveProject: appSettings.autoSaveProject
+    // The selected input parameter, correlation or output parameter is used by
+    // or affects a simulation that runs or is queued
+    property bool correlationLocked: calculation.correlationLocked
+    // The simulation of at least one valid output parameter isn't running or
+    // queued
+    property bool canStartAllMonteCarlo: calculation.canStartAllMonteCarlo
     property bool filePathNotEmpty: projectFileName.length > 0
+    property bool inputLocked: calculation.inputLocked
     property bool inputParamAvailable: inputName.length > 0
+    // The simulation of any output parameter runs or is queued
+    property bool monteCarloRunning: calculation.monteCarloRunning
+    // The simulation of the selected output parameter runs or is queued
     property bool outputLocked: calculation.outputLocked
+    // The simulation of the selected output parameter is queued
+    property bool outputQueued: calculation.outputQueued
     property bool outputParamAvailable: outputName.length > 0
     property bool restoreLastProject: appSettings.restoreLastProject
     property bool unsavedChanges: calculation.unsavedChanges
@@ -312,9 +339,9 @@ QtObject {
     // Undo/redo available. Not while undoRedoLocked: undo/redo would change
     // the models under the values of an open window (e.g. remove the input
     // parameter chosen in CorrelationEditWindow or the parameter to delete).
-    property bool canRedo: calculation.canRedo && !outputLocked &&
+    property bool canRedo: calculation.canRedo && !monteCarloRunning &&
                            !undoRedoLocked
-    property bool canUndo: calculation.canUndo && !outputLocked &&
+    property bool canUndo: calculation.canUndo && !monteCarloRunning &&
                            !undoRedoLocked
     // A window or dialog other than the main window, the undo history window
     // and the correlations window is open, set by the main window

@@ -30,8 +30,6 @@ add_library( SigmaCore STATIC
     ${SIGMA_SRC_DIR}/inputparameter.cpp
     ${SIGMA_SRC_DIR}/inputparameter.h
     ${SIGMA_SRC_DIR}/jsondiff.h
-    ${SIGMA_SRC_DIR}/lockableitemselectionmodel.cpp
-    ${SIGMA_SRC_DIR}/lockableitemselectionmodel.h
     ${SIGMA_SRC_DIR}/mathconstants.h
     ${SIGMA_SRC_DIR}/mixedcopulasampler.hpp
     ${SIGMA_SRC_DIR}/model.hpp
@@ -105,10 +103,12 @@ endfunction()
 sigma_add_test( tst_distribution )
 sigma_add_test( tst_statistics )
 sigma_add_test( tst_stringutils )
+sigma_add_test( tst_model )
 sigma_add_test( tst_inputparameter )
 sigma_add_test( tst_correlation )
 sigma_add_test( tst_uncertaintycomponent )
 sigma_add_test( tst_outputparameter )
+sigma_add_test( tst_outputmodel )
 sigma_add_test( tst_samplebatch )
 sigma_add_test( tst_samplewriter )
 sigma_add_test( tst_mixedcopulasampler )
@@ -138,6 +138,7 @@ add_executable( tst_qml
     qml/tst_properties.qml
     qml/tst_settingswindow.qml
     qml/tst_setup.qml
+    qml/tst_sigmatabbar.qml
     qml/tst_tables.qml
     qml/tst_undohistorywindow.qml
 )

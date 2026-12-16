@@ -27,7 +27,12 @@ BaseWindow {
     }
 
     function openDelete() {
-        if ( control.visible && control.correlationAvailable ) {
+        // A locked correlation can't be deleted
+        if (
+            control.visible &&
+            control.correlationAvailable &&
+            !Properties.correlationLocked
+        ) {
             deleteCorrelation.show()
         }
     }
@@ -168,18 +173,24 @@ BaseWindow {
             model: calculation.correlationItemModel()
             selectionModel: calculation.correlationSelectionModel()
             headerDelegate: HeaderDelegate {
+                // The first column shows the lock symbol
+                useLocked: column === 0
                 columnWidthProvider: control.getCorrelationColumnWidth
             }
             delegate: DefaultTableDelegate {
+                // The first column shows the lock symbol
+                useLocked: column === 0
                 backgroundColor: control.color
                 columnWidthProvider: control.getCorrelationColumnWidth
                 TableView.editDelegate: Component {
                     Item {
-                        Component.onCompleted: { openCorrelation( true ) }
+                        Component.onCompleted:
+                            correlationsTable.tableView.requestEdit()
                     }
                 }
             }
             label: "correlation"
+            locked: Properties.correlationLocked
             onDeleteRequested: { control.openDelete() }
             onOpenRequested: ( edit ) => control.openCorrelation( edit )
             upKeyFocusTarget: addCorrelationButton

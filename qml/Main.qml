@@ -20,7 +20,12 @@ ApplicationWindow {
     // A window or (file) dialog that locks undo/redo is open: any other
     // window or dialog, except the undo history window and the correlations
     // window itself (its windows to edit or delete a correlation do lock)
-    readonly property bool undoRedoLockingOpen:
+    readonly property bool undoRedoLockingOpen: lockingWindowOpen ||
+                                                samplesDialog.windowOpen
+
+    // The same without samplesDialog, which postpones its results while one
+    // of these is open
+    readonly property bool lockingWindowOpen:
         inputParamWindow.visible ||
         outputParamWindow.visible ||
         correlationsWindow.editOrDeleteOpen ||
@@ -32,8 +37,7 @@ ApplicationWindow {
         clearDialog.visible ||
         discardUnsavedChanges.visible ||
         projectFailed.visible ||
-        csvDialog.windowOpen ||
-        samplesDialog.windowOpen
+        csvDialog.windowOpen
 
     // Any other window or (file) dialog is open
     readonly property bool otherWindowOpen: undoRedoLockingOpen ||
@@ -182,11 +186,17 @@ ApplicationWindow {
     }
 
     function deleteInputParam() {
-        deleteInputParamDialog.show()
+        // A locked parameter can't be deleted
+        if ( !Properties.inputLocked ) {
+            deleteInputParamDialog.show()
+        }
     }
 
     function deleteOutputParam() {
-        deleteOutputParamDialog.show()
+        // A locked parameter can't be deleted
+        if ( !Properties.outputLocked ) {
+            deleteOutputParamDialog.show()
+        }
     }
 
     function openCorrelations() {
@@ -246,9 +256,9 @@ ApplicationWindow {
     onClosing: ( close ) => {
         // Before closing the main window:
 
-        // Stop Monte Carlo simulation in case it is running
-        if ( Properties.outputLocked ) {
-            calculation.stopMonteCarlo()
+        // Stop all running and queued Monte Carlo simulations
+        if ( Properties.monteCarloRunning ) {
+            calculation.stopAllMonteCarlo()
         }
 
         // Open 'discard unsaved changes?' dialog if needed
@@ -277,7 +287,7 @@ ApplicationWindow {
 
         dialog: projectFileChanged
         windowActive: window.active
-        outputLocked: Properties.outputLocked
+        monteCarloRunning: Properties.monteCarloRunning
         otherWindowOpen: window.otherWindowOpen
         outOfSync: calculation.projectFileOutOfSync
         projectFilePath: Properties.projectFilePath
@@ -392,7 +402,7 @@ ApplicationWindow {
                 SigmaMenuBarMenuItem {
                     objectName: "settingsMenuItem"
                     // Moved to Application Menu on Mac by the OS
-                    text: "Settings..."
+                    text: "Settings…"
                     // StandardKey.Preferences gives Cmd+, on macOS, but on
                     // Windows it's the (rare) dedicated Settings key
                     shortcut: Qt.platform.os === "osx" ? StandardKey.Preferences
@@ -406,7 +416,7 @@ ApplicationWindow {
                 SigmaMenuBarMenuItem {
                     objectName: "aboutMenuItem"
                     // Moved to Application Menu on Mac by the OS
-                    text: "About " + Application.name + "..."
+                    text: "About " + Application.name
                     enabled: !Properties.windowOpen
                     onTriggered: { openAbout() }
                 }
@@ -429,18 +439,18 @@ ApplicationWindow {
 
                 SigmaMenuBarMenuItem {
                     objectName: "newMenuItem"
-                    text: "New..."
+                    text: "New…"
                     shortcut: StandardKey.New
-                    enabled: MenuState.canOpen( Properties.outputLocked,
+                    enabled: MenuState.canOpen( Properties.monteCarloRunning,
                                                 Properties.windowOpen )
                     onTriggered: { newProject() }
                 }
 
                 SigmaMenuBarMenuItem {
                     objectName: "openMenuItem"
-                    text: "Open..."
+                    text: "Open…"
                     shortcut: StandardKey.Open
-                    enabled: MenuState.canOpen( Properties.outputLocked,
+                    enabled: MenuState.canOpen( Properties.monteCarloRunning,
                                                 Properties.windowOpen )
                     onTriggered: { openProject() }
                 }
@@ -452,7 +462,7 @@ ApplicationWindow {
                     text: "Save"
                     shortcut: StandardKey.Save
                     enabled: MenuState.canSave(
-                                 Properties.outputLocked,
+                                 Properties.monteCarloRunning,
                                  Properties.unsavedChanges,
                                  Properties.windowOpen
                              )
@@ -464,9 +474,9 @@ ApplicationWindow {
 
                 SigmaMenuBarMenuItem {
                     objectName: "saveAsMenuItem"
-                    text: "Save As..."
+                    text: "Save As…"
                     shortcut: StandardKey.SaveAs
-                    enabled: MenuState.canOpen( Properties.outputLocked,
+                    enabled: MenuState.canOpen( Properties.monteCarloRunning,
                                                 Properties.windowOpen )
                     onTriggered: { saveProjectAs() }
                 }
@@ -501,10 +511,10 @@ ApplicationWindow {
 
                 SigmaMenuBarMenuItem {
                     objectName: "clearMenuItem"
-                    text: "Clear..."
+                    text: "Clear…"
                     shortcut: "Ctrl+Delete"
                     onTriggered: { clearProject() }
-                    enabled: MenuState.canOpen( Properties.outputLocked,
+                    enabled: MenuState.canOpen( Properties.monteCarloRunning,
                                                 Properties.windowOpen )
                 }
 
@@ -512,10 +522,10 @@ ApplicationWindow {
 
                 SigmaMenuBarMenuItem {
                     objectName: "exportCSVMenuItem"
-                    text: "Export results to CSV file..."
+                    text: "Export results to CSV file…"
                     shortcut: "Ctrl+E"
                     onTriggered: { openCSV() }
-                    enabled: MenuState.canOpen( Properties.outputLocked,
+                    enabled: MenuState.canOpen( Properties.monteCarloRunning,
                                                 Properties.windowOpen )
                 }
             }
@@ -544,9 +554,9 @@ ApplicationWindow {
 
                 SigmaMenuBarMenuItem {
                     objectName: "undoHistoryMenuItem"
-                    text: "Undo history..."
+                    text: "Undo history…"
                     shortcut: "Ctrl+Shift+H"
-                    enabled: MenuState.canOpen( Properties.outputLocked,
+                    enabled: MenuState.canOpen( Properties.monteCarloRunning,
                                                 Properties.windowOpen )
                     onTriggered: { openUndoHistory() }
                 }
@@ -555,10 +565,10 @@ ApplicationWindow {
 
                 SigmaMenuBarMenuItem {
                     objectName: "clearProjectMenuItem"
-                    text: "Clear project..."
+                    text: "Clear project…"
                     shortcut: "Ctrl+Delete"
                     onTriggered: { clearProject() }
-                    enabled: MenuState.canOpen( Properties.outputLocked,
+                    enabled: MenuState.canOpen( Properties.monteCarloRunning,
                                                 Properties.windowOpen )
                 }
             }
@@ -569,10 +579,9 @@ ApplicationWindow {
 
                 SigmaMenuBarMenuItem {
                     objectName: "addInputMenuItem"
-                    text: "Add new..."
+                    text: "Add new…"
                     shortcut: "Ctrl+Shift+I"
-                    enabled: MenuState.canOpen( Properties.outputLocked,
-                                                Properties.windowOpen )
+                    enabled: !Properties.windowOpen
                     onTriggered: { openInputParam( false ) }
                 }
 
@@ -586,13 +595,26 @@ ApplicationWindow {
                                   ( " " + Properties.inputName ) :
                                    ""
                           )
-                          + "..."
+                          + "…"
                     enabled: MenuState.canEditParameter(
-                                 Properties.outputLocked,
+                                 Properties.inputLocked,
                                  Properties.inputParamAvailable,
                                  Properties.windowOpen
                              )
                     onTriggered:  { openInputParam( true ) }
+                }
+
+                SigmaMenuBarMenuItem {
+                    objectName: "duplicateInputMenuItem"
+                    text: "Duplicate" +
+                          (
+                              Properties.inputParamAvailable ?
+                                  ( " " + Properties.inputName ) :
+                                  ""
+                          )
+                    enabled: Properties.inputParamAvailable &&
+                             !Properties.windowOpen
+                    onTriggered: { calculation.duplicateInputParameter() }
                 }
 
                 SigmaMenuBarMenuItem {
@@ -603,9 +625,9 @@ ApplicationWindow {
                                   ( " " + Properties.inputName ) :
                                   ""
                           ) +
-                          "..."
+                          "…"
                     enabled: MenuState.canEditParameter(
-                                 Properties.outputLocked,
+                                 Properties.inputLocked,
                                  Properties.inputParamAvailable,
                                  Properties.windowOpen
                              )
@@ -616,10 +638,9 @@ ApplicationWindow {
 
                 SigmaMenuBarMenuItem {
                     objectName: "correlationsMenuItem"
-                    text: "Correlations..."
+                    text: "Correlations…"
                     shortcut: "Ctrl+Shift+C"
-                    enabled: MenuState.canOpen( Properties.outputLocked,
-                                                Properties.windowOpen )
+                    enabled: !Properties.windowOpen
                     onTriggered: { openCorrelations() }
                 }
             }
@@ -630,10 +651,9 @@ ApplicationWindow {
 
                 SigmaMenuBarMenuItem {
                     objectName: "addOutputMenuItem"
-                    text: "Add new..."
+                    text: "Add new…"
                     shortcut: "Ctrl+Shift+O"
-                    enabled: MenuState.canOpen( Properties.outputLocked,
-                                                Properties.windowOpen )
+                    enabled: !Properties.windowOpen
                     onTriggered: { openOutputParam( false ) }
                 }
 
@@ -647,13 +667,26 @@ ApplicationWindow {
                                   ( " " + Properties.outputName ) :
                                   ""
                           ) +
-                          "..."
+                          "…"
                     enabled: MenuState.canEditParameter(
                                  Properties.outputLocked,
                                  Properties.outputParamAvailable,
                                  Properties.windowOpen
                              )
                     onTriggered: { openOutputParam( true ) }
+                }
+
+                SigmaMenuBarMenuItem {
+                    objectName: "duplicateOutputMenuItem"
+                    text: "Duplicate" +
+                          (
+                              Properties.outputParamAvailable ?
+                                  ( " " + Properties.outputName ) :
+                                  ""
+                          )
+                    enabled: Properties.outputParamAvailable &&
+                             !Properties.windowOpen
+                    onTriggered: { calculation.duplicateOutputParameter() }
                 }
 
                 SigmaMenuBarMenuItem {
@@ -664,7 +697,7 @@ ApplicationWindow {
                                   ( " " + Properties.outputName ) :
                                   ""
                           )
-                          + "..."
+                          + "…"
                     enabled: MenuState.canEditParameter(
                                  Properties.outputLocked,
                                  Properties.outputParamAvailable,
@@ -676,11 +709,11 @@ ApplicationWindow {
 
             SigmaMenu {
                 title: "Monte Carlo simulation"
-                implicitWidth: 300
+                implicitWidth: 345
 
                 SigmaMenuBarMenuItem {
                     objectName: "startMenuItem"
-                    text: "Start"
+                    text: Properties.menuTextStart
                     shortcut: "Ctrl+R"
                     enabled: MenuState.canStartMonteCarlo(
                         calculation.outputValid,
@@ -692,7 +725,7 @@ ApplicationWindow {
 
                 SigmaMenuBarMenuItem {
                     objectName: "startExportMenuItem"
-                    text: "Start and export samples..."
+                    text: Properties.menuTextStartExport
                     enabled: MenuState.canStartMonteCarlo(
                         calculation.outputValid,
                         Properties.outputLocked,
@@ -702,8 +735,19 @@ ApplicationWindow {
                 }
 
                 SigmaMenuBarMenuItem {
+                    objectName: "startAllMenuItem"
+                    text: "Start all"
+                    shortcut: "Ctrl+Shift+R"
+                    enabled: MenuState.canStartAllMonteCarlo(
+                        Properties.canStartAllMonteCarlo,
+                        Properties.windowOpen
+                    )
+                    onTriggered: calculation.startAllMonteCarlo()
+                }
+
+                SigmaMenuBarMenuItem {
                     objectName: "stopMenuItem"
-                    text: "Stop"
+                    text: Properties.menuTextStop
                     shortcut: "Ctrl+T"
                     enabled: MenuState.canStopMonteCarlo(
                         calculation.outputValid,
@@ -711,6 +755,17 @@ ApplicationWindow {
                         Properties.windowOpen
                     )
                     onTriggered: calculation.stopMonteCarlo()
+                }
+
+                SigmaMenuBarMenuItem {
+                    objectName: "stopAllMenuItem"
+                    text: "Stop all"
+                    shortcut: "Ctrl+Shift+T"
+                    enabled: MenuState.canStopAllMonteCarlo(
+                        Properties.monteCarloRunning,
+                        Properties.windowOpen
+                    )
+                    onTriggered: calculation.stopAllMonteCarlo()
                 }
             }
 
@@ -799,7 +854,7 @@ ApplicationWindow {
                         title: "Input parameters"
                         ContextMenu.menu: TableContextMenu {
                             label: "input parameter"
-                            extra: "Correlations..."
+                            extra: "Correlations…"
                             addNewOnly: true
                             onOpenRequested: ( edit ) => openInputParam( edit )
                             onExtraRequested: { openCorrelations() }
@@ -823,9 +878,6 @@ ApplicationWindow {
                                 text: Properties.buttonTextNew
                                 backgroundColor: Properties.colorRaised
                                 toolTipText: Properties.tipNewInputParameter
-                                toolTipTextDisabled:
-                                    Properties.tipMonteCarloRunning
-                                enabled: !Properties.outputLocked
                                 anchors {
                                     right: correlationsButton.left
                                     rightMargin: Properties.spacingButtons
@@ -845,14 +897,9 @@ ApplicationWindow {
                                 text: "Correlations"
                                 backgroundColor: Properties.colorRaised
                                 toolTipText: Properties.tipShowCorrelations
-                                toolTipTextDisabled:
-                                    Properties.outputLocked ?
-                                        Properties.tipMonteCarloRunning :
-                                        Properties.tipAdd2InputParamFirst
                                 anchors {
                                     right: parent.right
                                 }
-                                enabled: !Properties.outputLocked
                                 onClicked: { openCorrelations() }
                                 KeyNavigation.backtab: addInputParamButton
                                 KeyNavigation.tab: addOutputParamButton
@@ -871,26 +918,37 @@ ApplicationWindow {
                             model: calculation.inputItemModel()
                             selectionModel: calculation.inputSelectionModel()
                             headerDelegate: HeaderDelegate {
+                                // The first column shows the lock symbol
+                                useLocked: column === 0
                                 columnWidthProvider: window.getInputColumnWidth
                             }
                             delegate: DefaultTableDelegate {
+                                // The first column shows the lock symbol
+                                useLocked: column === 0
                                 columnWidthProvider: window.getInputColumnWidth
                                 TableView.editDelegate: Component {
                                     Item {
                                         Component.onCompleted:
-                                            inputParamWindow.open( true )
+                                            inputTable.tableView.requestEdit()
                                     }
                                 }
                             }
                             label: "input parameter"
-                            parameter: Properties.inputName
-                            extra: "Correlations..."
+                            locked: Properties.inputLocked
+                            extra: "Correlations…"
+                            canDuplicate: true
+                            onDuplicateRequested: {
+                                calculation.duplicateInputParameter()
+                            }
                             onDeleteRequested: { deleteInputParam() }
                             onOpenRequested: ( edit ) => openInputParam( edit )
                             onExtraRequested: { openCorrelations() }
                             upKeyFocusTarget: addInputParamButton
                             rightKeyFocusTarget: outputTable
-                            leftKeyFocusTarget: runMonteCarloButton
+                            // A disabled button can't get the focus
+                            leftKeyFocusTarget: runMonteCarloButton.enabled ?
+                                                    runMonteCarloButton :
+                                                    addOutputParamButton
                             Component.onDestruction:
                                 storeInputColumnWidths( tableView )
                         }
@@ -932,9 +990,6 @@ ApplicationWindow {
                                 text: Properties.buttonTextNew
                                 backgroundColor: Properties.colorRaised
                                 toolTipText: Properties.tipNewOutputParameter
-                                toolTipTextDisabled:
-                                    Properties.tipMonteCarloRunning
-                                enabled: !Properties.outputLocked
                                 anchors {
                                     right: parent.right
                                 }
@@ -958,28 +1013,36 @@ ApplicationWindow {
                             headerDelegate: HeaderDelegate {
                                 // The first column header delegate shows the
                                 // (in)valid icon
-                                useValid: column === 0
+                                useStatus: column === 0
 
                                 columnWidthProvider: window.getOutputColumnWidth
                             }
                             delegate: DefaultTableDelegate {
                                 // The first column table delegate shows the
-                                // (in)valid icon
-                                useValid: column === 0
+                                // (in)valid icon or the lock symbol
+                                useStatus: column === 0
                                 columnWidthProvider: window.getOutputColumnWidth
                                 TableView.editDelegate: Component {
                                     Item {
                                         Component.onCompleted:
-                                            openOutputParam( true )
+                                            outputTable.tableView.requestEdit()
                                     }
                                 }
                             }
                             label: "output parameter"
-                            parameter: Properties.outputName
+                            locked: Properties.outputLocked
+                            monteCarloItems: true
+                            canDuplicate: true
+                            onDuplicateRequested: {
+                                calculation.duplicateOutputParameter()
+                            }
                             onDeleteRequested: { deleteOutputParam() }
                             onOpenRequested: ( edit ) => openOutputParam( edit )
                             upKeyFocusTarget: addOutputParamButton
-                            rightKeyFocusTarget: runMonteCarloButton
+                            // A disabled button can't get the focus
+                            rightKeyFocusTarget: runMonteCarloButton.enabled ?
+                                                     runMonteCarloButton :
+                                                     addInputParamButton
                             leftKeyFocusTarget: inputTable
                             Component.onDestruction:
                                 storeOutputColumnWidths( tableView )
@@ -1001,7 +1064,8 @@ ApplicationWindow {
 
                     title: Properties.titleCombinedUncertainty
                     ContextMenu.menu: TableContextMenu {
-                        extra: "Export results to CSV file..."
+                        extra: "Export results to CSV file…"
+                        extraEnabled: !Properties.monteCarloRunning
                         onExtraRequested: { openCSV() }
                     }
 
@@ -1027,7 +1091,8 @@ ApplicationWindow {
                         headerDelegate: HeaderDelegate {
                             columnWidthProvider: window.getResultsColumnWidth
                         }
-                        extra: "Export results to CSV file..."
+                        extra: "Export results to CSV file…"
+                        extraEnabled: !Properties.monteCarloRunning
                         onExtraRequested: { openCSV() }
                         Component.onDestruction:
                             storeResultsColumnWidths( tableView )
@@ -1069,7 +1134,8 @@ ApplicationWindow {
                             columnWidthProvider: window.getBudgetColumnWidth
 
                         }
-                        extra: "Export results to CSV file..."
+                        extra: "Export results to CSV file…"
+                        extraEnabled: !Properties.monteCarloRunning
                         onExtraRequested: { openCSV() }
                         Component.onDestruction:
                             storeBudgetColumnWidths( tableView )
@@ -1108,6 +1174,28 @@ ApplicationWindow {
                         id: runMonteCarloButton
                         objectName: "runMonteCarloButton"
 
+                        // Disabled, and not only while a window is open
+                        readonly property bool unavailable:
+                            !calculation.outputValid && !Properties.windowOpen
+
+                        function leaveWhenUnavailable() {
+                            // Move the focus to the next button: a disabled
+                            // button loses it. Also while another window has
+                            // the focus (e.g. undo in the undo history window):
+                            // activeFocusItem is null then.
+                            if (
+                                unavailable &&
+                                focus &&
+                                monteCarloCard.focus &&
+                                (
+                                    monteCarloCard.activeFocus ||
+                                    window.activeFocusItem === null
+                                )
+                            ) {
+                                addInputParamButton.forceActiveFocus()
+                            }
+                        }
+
                         anchors {
                             right: parent.right
                         }
@@ -1128,6 +1216,9 @@ ApplicationWindow {
                         onClicked: !Properties.outputLocked ?
                                        calculation.runMonteCarlo() :
                                        calculation.stopMonteCarlo()
+                        // Later: the output can be invalid during a change
+                        onUnavailableChanged:
+                            Qt.callLater( leaveWhenUnavailable )
                         KeyNavigation.backtab: addOutputParamButton
                         KeyNavigation.tab: addInputParamButton
                     }
@@ -1325,7 +1416,9 @@ ApplicationWindow {
 
                             anchors.centerIn: histogram
                             anchors.verticalCenterOffset: -Properties.spacingXL
-                            running: Properties.outputLocked
+                            // Not while the simulation is queued
+                            running: Properties.outputLocked &&
+                                     !Properties.outputQueued
                             visible: monteCarloBusyIndicator.running
                         }
 
@@ -1454,6 +1547,12 @@ ApplicationWindow {
     SamplesDialog {
         id: samplesDialog
         objectName: "samplesDialog"
+
+        parentWindow: window
+        otherWindowOpen: window.lockingWindowOpen ||
+                         correlationsWindow.windowOpen ||
+                         undoHistoryWindow.visible ||
+                         projectFileChanged.visible
     }
 
     ProjectFileChanged {
