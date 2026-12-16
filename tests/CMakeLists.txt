@@ -142,7 +142,9 @@ add_executable( tst_qml
     qml/tst_settingswindow.qml
     qml/tst_setup.qml
     qml/tst_sigmatabbar.qml
+    qml/tst_sigmatextarea.qml
     qml/tst_tables.qml
+    qml/tst_textcursor.qml
     qml/tst_undohistorywindow.qml
 )
 

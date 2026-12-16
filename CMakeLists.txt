@@ -133,6 +133,7 @@ qt_add_qml_module( SigmaLib
         qml/SigmaTabButton.qml
         qml/SigmaTableView.qml
         qml/SigmaText.qml
+        qml/SigmaTextArea.qml
         qml/SigmaTextField.qml
         qml/SigmaTitleBar.qml
         qml/SigmaToolTip.qml
@@ -146,6 +147,8 @@ qt_add_qml_module( SigmaLib
         qml/Table.qml
         qml/TableContextMenu.qml
         qml/TableDelegate.qml
+        qml/TextContextMenu.qml
+        qml/TextCursor.qml
         qml/TitleBarButton.qml
     SOURCES
         src/applicationsettings.cpp
