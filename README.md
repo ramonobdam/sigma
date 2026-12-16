@@ -466,6 +466,7 @@ Each file is a separate test program that is registered with CTest.
 | `tst_demoprojects.cpp` | Regression tests for all demo projects defined in `demo_projects.json`: runs each project via the CLI and compares the saved `.sig` and exported `.csv` with reference results |
 | `tst_diffutil.cpp` | Undo/redo transactions and the saved state of the undo stack |
 | `tst_distribution.cpp` | Inverse CDFs and sampling of the distributions, accuracy of the normal and Student's t functions |
+| `tst_inputcalculator.cpp` | Input values from readings, a half-width, limits or an expanded uncertainty, reading the numbers |
 | `tst_inputparameter.cpp` | Validation of input parameters, ExprTk symbol table, JSON round-trip |
 | `tst_mixedcopulasampler.cpp` | Portable random number generator, correlated sampling, correlation matrix factorization |
 | `tst_model.cpp` | Table model of the parameters and correlations: signals, removing rows, locked and queued state |

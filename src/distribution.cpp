@@ -104,6 +104,16 @@ namespace Distribution {
     }
 
 
+    double halfWidthFactor( Type distribution ) {
+        switch ( distribution ) {
+            case Type::uniform: return std::sqrt( 3. );
+            case Type::triangular: return std::sqrt( 6. );
+            case Type::arcsine: return std::sqrt( 2. );
+            default: return MathConstants::nan;
+        }
+    }
+
+
     InvCDF getInvCDF(
         Type distribution,
         double mean,
@@ -111,22 +121,22 @@ namespace Distribution {
         int dof,
         bool dofInfinite
     ) {
-        double halfWidth {};
+        // Only used for the distributions with limits
+        const double halfWidth {
+            std::abs( stdDev ) * halfWidthFactor( distribution )
+        };
 
         switch ( distribution ) {
             case Type::normal: {
                 return invCDFNormal( mean, stdDev );
             }
             case Type::uniform: {
-                halfWidth = std::abs( stdDev ) * std::sqrt( 3. );
-                return invCDFUniform( mean, halfWidth);
+                return invCDFUniform( mean, halfWidth );
             }
             case Type::triangular: {
-                halfWidth = std::abs( stdDev ) * std::sqrt( 6. ) ;
                 return invCDFTriangular( mean, halfWidth );
             }
             case Type::arcsine: {
-                halfWidth = std::abs( stdDev ) * std::sqrt( 2. ) ;
                 return invCDFArcsine( mean, halfWidth );
             }
             case Type::studentst: {

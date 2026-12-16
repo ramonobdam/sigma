@@ -164,6 +164,8 @@ qt_add_qml_module( SigmaLib
         src/distribution.cpp
         src/distribution.h
         src/exitcodes.h
+        src/inputcalculator.cpp
+        src/inputcalculator.h
         src/inputparameter.cpp
         src/inputparameter.h
         src/jsondiff.h

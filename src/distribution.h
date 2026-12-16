@@ -50,6 +50,9 @@ namespace Distribution {
     // Returns true when the distribution is the normal distribution (also for
     // a Student's t distribution with infinite DOF)
     bool isNormal( Type distribution, bool dofInfinite );
+    // Half-width of the distribution divided by its standard deviation. Returns
+    // NaN for a distribution without limits.
+    double halfWidthFactor( Type distribution );
     double invCDFStandardNormal( double p );
     double normalCDF( double z );
 

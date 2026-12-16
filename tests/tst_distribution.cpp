@@ -37,6 +37,9 @@ private slots:
     void invCDFConstant_alwaysReturnsMean();
     void invCDFStudentsT_medianEqualsMean();
 
+    void halfWidthFactor_distributionsWithLimits();
+    void halfWidthFactor_otherDistributionsYieldNaN();
+
     void getInvCDF_uniform_usesSqrt3HalfWidth();
     void getInvCDF_triangular_usesSqrt6HalfWidth();
     void getInvCDF_arcsine_usesSqrt2HalfWidth();
@@ -288,6 +291,35 @@ void tst_distribution::invCDFStudentsT_medianEqualsMean() {
     double lower { invCDF( 0.1 ) };
     double upper { invCDF( 0.9 ) };
     QVERIFY( qAbs( ( lower - 3. ) + ( upper - 3. ) ) < 1e-6 );
+}
+
+
+void tst_distribution::halfWidthFactor_distributionsWithLimits() {
+    QCOMPARE(
+        Distribution::halfWidthFactor( Distribution::Type::uniform ),
+        std::sqrt( 3. )
+    );
+    QCOMPARE(
+        Distribution::halfWidthFactor( Distribution::Type::triangular ),
+        std::sqrt( 6. )
+    );
+    QCOMPARE(
+        Distribution::halfWidthFactor( Distribution::Type::arcsine ),
+        std::sqrt( 2. )
+    );
+}
+
+
+void tst_distribution::halfWidthFactor_otherDistributionsYieldNaN() {
+    for (
+        Distribution::Type type : {
+            Distribution::Type::normal,
+            Distribution::Type::studentst,
+            Distribution::Type::none
+        }
+    ) {
+        QVERIFY( std::isnan( Distribution::halfWidthFactor( type ) ) );
+    }
 }
 
 

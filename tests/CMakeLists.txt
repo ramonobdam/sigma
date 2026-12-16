@@ -27,6 +27,8 @@ add_library( SigmaCore STATIC
     ${SIGMA_SRC_DIR}/diffutil.h
     ${SIGMA_SRC_DIR}/distribution.cpp
     ${SIGMA_SRC_DIR}/distribution.h
+    ${SIGMA_SRC_DIR}/inputcalculator.cpp
+    ${SIGMA_SRC_DIR}/inputcalculator.h
     ${SIGMA_SRC_DIR}/inputparameter.cpp
     ${SIGMA_SRC_DIR}/inputparameter.h
     ${SIGMA_SRC_DIR}/jsondiff.h
@@ -105,6 +107,7 @@ sigma_add_test( tst_statistics )
 sigma_add_test( tst_stringutils )
 sigma_add_test( tst_model )
 sigma_add_test( tst_inputparameter )
+sigma_add_test( tst_inputcalculator )
 sigma_add_test( tst_correlation )
 sigma_add_test( tst_uncertaintycomponent )
 sigma_add_test( tst_outputparameter )
