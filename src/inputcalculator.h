@@ -9,6 +9,8 @@
 #include <QLatin1StringView>
 #include <QObject>
 #include <QString>
+#include <QStringList>
+#include <QStringListModel>
 #include <QtQmlIntegration/qqmlintegration.h>
 #include <vector>
 
@@ -24,8 +26,13 @@ public:
     explicit InputCalculator( QObject *parent = nullptr );
 
     Distribution::Type getDistribution() const;
+    QString getDOFAsString() const;
     QString getDistributionAsString() const;
     QString getError() const;
+    // The numbers are rounded to the display precision
+    QString getEstimateAsString() const;
+    QString getStdUncertaintyAsString() const;
+    QStringListModel *getLimitDistributionsModel();
     bool getDOFInfinite() const;
     bool getFewReadings() const;
     bool getHasDistribution() const;
@@ -76,9 +83,31 @@ public:
         NOTIFY resultChanged
     )
     Q_PROPERTY(
+        QString dofString
+        READ getDOFAsString
+        NOTIFY resultChanged
+    )
+    Q_PROPERTY(
         QString error
         READ getError
         NOTIFY resultChanged
+    )
+    Q_PROPERTY(
+        QString estimateString
+        READ getEstimateAsString
+        NOTIFY resultChanged
+    )
+    Q_PROPERTY(
+        QString stdUncertaintyString
+        READ getStdUncertaintyAsString
+        NOTIFY resultChanged
+    )
+    // The distributions with limits, for calculateFromHalfWidth() and
+    // calculateFromLimits()
+    Q_PROPERTY(
+        QStringListModel *limitDistributionsModel
+        READ getLimitDistributionsModel
+        CONSTANT
     )
     Q_PROPERTY(
         bool dofInfinite
@@ -112,6 +141,11 @@ public:
         double estimate
         READ getEstimate
         NOTIFY resultChanged
+    )
+    Q_PROPERTY(
+        double maxConfidence
+        READ getMaxConfidence
+        CONSTANT
     )
     Q_PROPERTY(
         double stdUncertainty
@@ -158,6 +192,8 @@ private:
     // Sets the result, or only an error when a value is not finite
     void setResult( const Result &result );
 
+    static QStringList getLimitDistributionStrings();
+    static double getMaxConfidence();
     // Returns false and sets the error when the text contains something else
     // than readings
     static bool parseReadings(
@@ -166,6 +202,7 @@ private:
         QString &error
     );
 
+    QStringListModel mLimitDistributionsModel;
     Result mResult;
 
     static constexpr QLatin1StringView sCommaString {

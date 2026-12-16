@@ -4,20 +4,30 @@
 
 #include "inputcalculator.h"
 #include "mathconstants.h"
+#include "settings.h"
 #include "statistics.h"
+#include "stringutils.h"
 #include <QRegularExpression>
-#include <QStringList>
 #include <cmath>
 
 
 InputCalculator::InputCalculator( QObject *parent )
     :   QObject( parent ),
+        mLimitDistributionsModel( getLimitDistributionStrings() ),
         mResult {}
 {}
 
 
 Distribution::Type InputCalculator::getDistribution() const {
     return mResult.distribution;
+}
+
+
+QString InputCalculator::getDOFAsString() const {
+    if ( mResult.dofInfinite ) {
+        return StringUtils::infinite;
+    }
+    return QString::number( mResult.dof );
 }
 
 
@@ -28,6 +38,27 @@ QString InputCalculator::getDistributionAsString() const {
 
 QString InputCalculator::getError() const {
     return mResult.error;
+}
+
+
+QString InputCalculator::getEstimateAsString() const {
+    return StringUtils::doubleToString(
+        mResult.estimate,
+        Settings::getDisplayPrecision()
+    );
+}
+
+
+QString InputCalculator::getStdUncertaintyAsString() const {
+    return StringUtils::doubleToString(
+        mResult.stdUncertainty,
+        Settings::getDisplayPrecision()
+    );
+}
+
+
+QStringListModel * InputCalculator::getLimitDistributionsModel() {
+    return &mLimitDistributionsModel;
 }
 
 
@@ -248,6 +279,22 @@ void InputCalculator::setResult( const Result &result ) {
     }
     mResult = result;
     emit resultChanged();
+}
+
+
+QStringList InputCalculator::getLimitDistributionStrings() {
+    QStringList distributions {};
+    for ( Distribution::Type type : Distribution::getDistributions() ) {
+        if ( !std::isnan( Distribution::halfWidthFactor( type ) ) ) {
+            distributions.append( Distribution::distributionToString( type ) );
+        }
+    }
+    return distributions;
+}
+
+
+double InputCalculator::getMaxConfidence() {
+    return sMaxConfidence;
 }
 
 

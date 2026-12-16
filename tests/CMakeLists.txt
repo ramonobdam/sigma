@@ -132,6 +132,8 @@ add_executable( tst_qml
     qml/tst_contextmenus.qml
     qml/tst_correlationeditwindow.qml
     qml/tst_correlationswindow.qml
+    qml/tst_iconmessage.qml
+    qml/tst_inputcalculatorwindow.qml
     qml/tst_inputparamwindow.qml
     qml/tst_main.qml
     qml/tst_menustate.qml

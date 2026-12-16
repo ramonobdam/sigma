@@ -492,6 +492,8 @@ Each file is a separate test program that is registered with CTest.
 | `tst_contextmenus.qml` | The context menus: visible and enabled items, texts and actions |
 | `tst_correlationeditwindow.qml` | CorrelationEditWindow: opening, validating and saving a correlation |
 | `tst_correlationswindow.qml` | CorrelationsWindow: adding, editing and deleting correlations, keyboard navigation, locked correlations |
+| `tst_iconmessage.qml` | IconMessage: the icon, colour and wrapping of a warning or an error |
+| `tst_inputcalculatorwindow.qml` | InputCalculatorWindow: the tabs, calculating and applying the values of an input parameter, keyboard navigation |
 | `tst_inputparamwindow.qml` | InputParamWindow: opening, validating and saving an input parameter |
 | `tst_main.qml` | The main window: menus, shortcuts, context menus, opening and saving projects, starting and stopping simulations, sample export results |
 | `tst_menustate.qml` | The MenuState singleton: the enabled state of the menu items |
@@ -501,7 +503,7 @@ Each file is a separate test program that is registered with CTest.
 | `tst_properties.qml` | The Properties singleton: the availability of undo and redo |
 | `tst_settingswindow.qml` | SettingsWindow: the tabs, validating, saving, cancelling and resetting the settings |
 | `tst_sigmatabbar.qml` | SigmaTabBar and SigmaTabButton: choosing a tab, keyboard navigation, colours and separators |
-| `tst_sigmatextarea.qml` | SigmaTextArea: typing several lines, keyboard navigation, scrolling, selecting and colours |
+| `tst_sigmatextarea.qml` | SigmaTextArea: typing several lines, keyboard navigation, scrolling, selecting, error message and colours |
 | `tst_tables.qml` | The tables: keyboard navigation, selection, context menu, icons and colours of the cells, opening the edit window |
 | `tst_textcursor.qml` | TextCursor, the cursor of the text field and the text area: visibility and blinking |
 | `tst_undohistorywindow.qml` | UndoHistoryWindow: selecting and restoring a state, undo and redo, keyboard navigation |

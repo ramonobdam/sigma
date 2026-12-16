@@ -254,6 +254,25 @@ TestCase {
         tryBackground( data.color )
     }
 
+    // The message below the text area: valid ? "" : unacceptableInputMessage.
+    // messageHeight is the space for 2 lines.
+    function test_unacceptableInputMessage() {
+        const message = part( "unacceptableInputMessage" )
+        verify( !message.visible )
+        area.valid = false
+        verify( message.visible )
+        compare( message.text, Properties.unacceptableInputValueText )
+        area.unacceptableInputMessage = "The first line\nThe second line"
+        compare( message.text, "The first line\nThe second line" )
+        compare( message.lineCount, 2 )
+        verify( message.y > area.height )
+        verify( message.y + message.height <= area.height +
+                                              area.messageHeight )
+        area.valid = true
+        verify( !message.visible )
+        area.unacceptableInputMessage = Properties.unacceptableInputValueText
+    }
+
     // The color of the text: enabled ? colorTextStrong : colorStrokeWeak
     function test_textColor() {
         verify( Qt.colorEqual( area.textArea.color,

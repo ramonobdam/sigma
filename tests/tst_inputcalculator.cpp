@@ -4,6 +4,7 @@
 
 #include "distribution.h"
 #include "inputcalculator.h"
+#include "settings.h"
 #include "stringutils.h"
 #include <QSignalSpy>
 #include <QTest>
@@ -34,6 +35,8 @@ private slots:
     void readings_emptyTextHasNoError();
     void readings_tooLarge();
 
+    void limitDistributionsModel_hasDistributionsWithLimits();
+
     void halfWidth_distributions_data();
     void halfWidth_distributions();
     void halfWidth_invalid_data();
@@ -46,12 +49,15 @@ private slots:
 
     void confidence_levels_data();
     void confidence_levels();
+    void confidence_maximum();
     void confidence_invalid_data();
     void confidence_invalid();
 
     void expandedUncertainty_result();
     void expandedUncertainty_invalid_data();
     void expandedUncertainty_invalid();
+
+    void resultAsString();
 
     void newCalculation_replacesResult();
     void errorAndClear_removeResult();
@@ -288,6 +294,23 @@ void tst_inputcalculator::readings_tooLarge() {
 }
 
 
+// The model contains the distributions that are accepted, and no others
+void tst_inputcalculator::limitDistributionsModel_hasDistributionsWithLimits()
+{
+    InputCalculator calculator {};
+    const QStringList distributions {
+        calculator.getLimitDistributionsModel()->stringList()
+    };
+    const QStringList expected { "uniform", "triangular", "arcsine" };
+    QCOMPARE( distributions, expected );
+    for ( Distribution::Type type : Distribution::getDistributions() ) {
+        const QString name { Distribution::distributionToString( type ) };
+        calculator.calculateFromHalfWidth( 1., name );
+        QCOMPARE( calculator.getValid(), distributions.contains( name ) );
+    }
+}
+
+
 void tst_inputcalculator::halfWidth_distributions_data() {
     QTest::addColumn<QString>( "distribution" );
     QTest::addColumn<Distribution::Type>( "type" );
@@ -466,6 +489,17 @@ void tst_inputcalculator::confidence_levels() {
 }
 
 
+void tst_inputcalculator::confidence_maximum() {
+    InputCalculator calculator {};
+    const double maxConfidence {
+        calculator.property( "maxConfidence" ).toDouble()
+    };
+    QCOMPARE( maxConfidence, 0.999 );
+    calculator.calculateFromConfidence( 1., maxConfidence );
+    QVERIFY( calculator.getValid() );
+}
+
+
 void tst_inputcalculator::confidence_invalid_data() {
     QTest::addColumn<double>( "expandedUncertainty" );
     QTest::addColumn<double>( "confidence" );
@@ -550,6 +584,26 @@ void tst_inputcalculator::expandedUncertainty_invalid() {
     );
     QCOMPARE( calculator.getError(), error );
     verifyNoResult( calculator );
+}
+
+
+// The numbers have the display precision, the values aren't rounded
+void tst_inputcalculator::resultAsString() {
+    const int displayPrecision { Settings::getDisplayPrecision() };
+    InputCalculator calculator {};
+    calculator.calculateFromReadings( "10.1 10.2 10.2" );
+    QVERIFY( Settings::setDisplayPrecision( 4 ) );
+    const QString estimate { calculator.getEstimateAsString() };
+    const QString stdUncertainty { calculator.getStdUncertaintyAsString() };
+    Settings::setDisplayPrecision( displayPrecision );
+    QCOMPARE( estimate, QString( "10.17" ) );
+    QCOMPARE( stdUncertainty, QString( "0.03333" ) );
+    QVERIFY( qAbs( calculator.getEstimate() - 30.5 / 3. ) < 1e-12 );
+    QVERIFY( qAbs( calculator.getStdUncertainty() - 0.1 / 3. ) < 1e-12 );
+    QCOMPARE( calculator.getDOFAsString(), QString( "2" ) );
+
+    calculator.calculateFromHalfWidth( 1., "uniform" );
+    QCOMPARE( calculator.getDOFAsString(), QString( "infinite" ) );
 }
 
 

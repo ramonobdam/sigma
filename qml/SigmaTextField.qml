@@ -16,6 +16,10 @@ TextField {
     property string backgroundColor: Properties.colorElevated
     property bool valid: true
     property bool showUnacceptableInputMessage: true
+    // Is an empty field marked as invalid when its text isn't acceptable?
+    property bool errorWhenEmpty: true
+    readonly property bool showError: ( !acceptableInput || !valid ) &&
+                                      ( errorWhenEmpty || text.length > 0 )
     property bool useFieldButton: false
     property bool textSelected: selectedText.length > 0
     property bool showContextMenu: true
@@ -57,7 +61,7 @@ TextField {
                    backgroundColor
         border.color:
             control.enabled ?
-                ( ( !control.acceptableInput || !control.valid ) ?
+                ( control.showError ?
                         Properties.colorError500 :
                         (
                             control.activeFocus ?
@@ -90,9 +94,7 @@ TextField {
             width: Properties.borderWidth
 
             color: bg.color
-            visible: control.useFieldButton &&
-                     control.valid &&
-                     control.acceptableInput
+            visible: control.useFieldButton && !control.showError
         }
     }
 
@@ -107,6 +109,7 @@ TextField {
 
     Item {
         // Unacceptable input message
+        objectName: "unacceptableInputMessage"
         anchors {
             top: control.top
             topMargin: ( control.height - icon.height ) / 2
@@ -114,8 +117,8 @@ TextField {
             leftMargin: Properties.spacingM
         }
 
-        visible: control.showUnacceptableInputMessage &&
-                 ( !control.acceptableInput || !control.valid )
+        width: childrenRect.width
+        visible: control.showUnacceptableInputMessage && control.showError
 
         Rectangle {
             id: icon

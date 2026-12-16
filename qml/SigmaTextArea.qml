@@ -10,11 +10,18 @@ import Sigma
 // Styled TextArea component: a text input with several lines in the style of
 // SigmaTextField. Long lines are wrapped and a scroll bar is shown when the
 // text doesn't fit. Enter starts a new line, Tab moves the focus to the next
-// item (KeyNavigation.tab).
+// item (KeyNavigation.tab). The message for invalid input is shown below the
+// text area, outside its height.
 FocusScope {
     id: control
 
     property bool valid: true
+    property string unacceptableInputMessage:
+        Properties.unacceptableInputValueText
+    // The height of a message of 2 lines with the spacing above it, to keep
+    // free below the text area
+    readonly property int messageHeight: Properties.spacingS +
+                                         2 * message.lineHeight
     property alias text: textArea.text
     property alias textArea: textArea
 
@@ -117,6 +124,20 @@ FocusScope {
                 menu.popup( position )
             }
         }
+    }
+
+    IconMessage {
+        id: message
+        objectName: "unacceptableInputMessage"
+
+        anchors {
+            top: parent.bottom
+            topMargin: Properties.spacingS
+            left: parent.left
+            right: parent.right
+        }
+
+        text: control.valid ? "" : control.unacceptableInputMessage
     }
 
     Component {

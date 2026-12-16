@@ -100,6 +100,8 @@ qt_add_qml_module( SigmaLib
         qml/FormSubHeading.qml
         qml/HeaderDelegate.qml
         qml/Heading.qml
+        qml/IconMessage.qml
+        qml/InputCalculatorWindow.qml
         qml/InputParamWindow.qml
         qml/Main.qml
         qml/MenuState.qml
