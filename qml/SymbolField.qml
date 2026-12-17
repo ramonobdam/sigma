@@ -61,6 +61,7 @@ FocusScope {
         id: fieldButton
 
         focus: false
+        focusPolicy: Qt.NoFocus
         checked: popup.opened
 
         MouseArea {
