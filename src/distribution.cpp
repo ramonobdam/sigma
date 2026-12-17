@@ -693,6 +693,115 @@ namespace Distribution {
     }
 
 
+    PDF getPDF(
+        Type distribution,
+        double mean,
+        double stdDev,
+        int dof,
+        bool dofInfinite
+    ) {
+        // This is also true for NaN
+        if ( distribution == Type::none || !( stdDev > 0. ) ) {
+            return []( double ) { return MathConstants::nan; };
+        }
+
+        // Only used for the distributions with limits
+        const double halfWidth { stdDev * halfWidthFactor( distribution ) };
+
+        switch ( distribution ) {
+            case Type::normal: {
+                return pdfNormal( mean, stdDev );
+            }
+            case Type::uniform: {
+                return pdfUniform( mean, halfWidth );
+            }
+            case Type::triangular: {
+                return pdfTriangular( mean, halfWidth );
+            }
+            case Type::arcsine: {
+                return pdfArcsine( mean, halfWidth );
+            }
+            case Type::studentst: {
+                if ( dofInfinite ) {
+                    // For infinite DOF, the student's t distribution is equal
+                    // to the normal distribution
+                    return pdfNormal( mean, stdDev );
+                }
+                else {
+                    return pdfStudentsT( mean, stdDev, dof );
+                }
+            }
+            default: {
+                Q_ASSERT_X(
+                    false,
+                    "Distribution::getPDF()",
+                    "PDF not defined for Distribution::Type"
+                );
+                return []( double ) { return MathConstants::nan; };
+            }
+        }
+    }
+
+
+    PDF pdfArcsine( double mean, double halfWidth ) {
+        return [ = ]( double x ) {
+            const double distance { std::abs( x - mean ) };
+            if ( distance < halfWidth ) {
+                return 1. / (
+                    MathConstants::pi * std::sqrt(
+                        ( halfWidth - distance ) * ( halfWidth + distance )
+                    )
+                );
+            }
+            return distance == halfWidth ? MathConstants::maxInfinity : 0.;
+        };
+    }
+
+
+    PDF pdfNormal( double mean, double stdDev ) {
+        const double factor {
+            1. / ( stdDev * std::sqrt( 2. * MathConstants::pi ) )
+        };
+        return [ = ]( double x ) {
+            const double z { ( x - mean ) / stdDev };
+            return factor * std::exp( -0.5 * z * z );
+        };
+    }
+
+
+    PDF pdfStudentsT( double mean, double stdDev, double dof ) {
+        // Scaled with the standard uncertainty, like invCDFStudentsT(). The
+        // constants only depend on the degrees of freedom and are calculated
+        // once instead of for every value.
+        const StudentTConstants constants { studentTConstants( dof ) };
+        const double scale { stdDev * std::sqrt( dof ) };
+        return [ = ]( double x ) {
+            const double s { ( x - mean ) / scale };
+            return std::exp(
+                constants.lnPdfConstant -
+                ( constants.a + 0.5 ) * std::log1p( s * s )
+            ) / stdDev;
+        };
+    }
+
+
+    PDF pdfTriangular( double mean, double halfWidth ) {
+        return [ = ]( double x ) {
+            const double distance { std::abs( x - mean ) };
+            return distance < halfWidth ?
+                       ( halfWidth - distance ) / ( halfWidth * halfWidth ) :
+                       0.;
+        };
+    }
+
+
+    PDF pdfUniform( double mean, double halfWidth ) {
+        return [ = ]( double x ) {
+            return std::abs( x - mean ) <= halfWidth ? 0.5 / halfWidth : 0.;
+        };
+    }
+
+
     bool isNormal( Type distribution, bool dofInfinite ) {
         // A Student's t distribution with infinite DOF is equal to the normal
         // distribution

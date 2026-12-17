@@ -26,6 +26,7 @@ namespace Distribution {
     constexpr Type defaultType { Type::normal };
 
     using InvCDF = std::function<double( double )>;
+    using PDF = std::function<double( double )>;
 
     InvCDF getInvCDF(
         Type distribution,
@@ -40,6 +41,22 @@ namespace Distribution {
     InvCDF invCDFStudentsT( double mean, double stdDev, double dof );
     InvCDF invCDFTriangular( double mean, double halfWidth );
     InvCDF invCDFUniform( double mean, double halfWidth );
+    // Probability density function, with the same parameters as getInvCDF().
+    // Returns NaN for the distribution none and for a standard deviation that
+    // isn't positive (a constant has no density). The density of the arcsine
+    // distribution is infinite at its limits.
+    PDF getPDF(
+        Type distribution,
+        double mean,
+        double stdDev,
+        int dof,
+        bool dofInfinite
+    );
+    PDF pdfArcsine( double mean, double halfWidth );
+    PDF pdfNormal( double mean, double stdDev );
+    PDF pdfStudentsT( double mean, double stdDev, double dof );
+    PDF pdfTriangular( double mean, double halfWidth );
+    PDF pdfUniform( double mean, double halfWidth );
     QList<Type> getDistributions();
     QString distributionToString( Type distribution );
     Type stringToDistribution( const QString &distributionString );
