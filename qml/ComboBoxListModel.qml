@@ -18,7 +18,8 @@ ComboBox {
     property bool showUnacceptableInputMessage: true
     property bool useFieldButton: false
     property string backgroundColor: Properties.colorElevated
-    property string replacedEditText: ""
+    // The edit text while the text field has the focus
+    property string focusEditText: ""
     property string unacceptableInputMessage:
         Properties.unacceptableInputValueText
     property int maximumLength: 20
@@ -32,6 +33,19 @@ ComboBox {
         textField.insert( position, text )
     }
 
+    function keepFocusEditText() {
+        // On focus out, ComboBox selects the first item that matches the edit
+        // text case-insensitively (e.g. 'nm' for 'Nm') and replaces the text
+        // with it, just before the text field loses the focus. Keep the text
+        // of the field, with the item that matches it exactly (if any).
+        const text = control.focusEditText
+        if ( control.editText !== text &&
+             control.editText.toLowerCase() === text.toLowerCase() ) {
+            control.currentIndex = control.find( text, Qt.MatchExactly )
+            control.editText = text
+        }
+    }
+
     height: Properties.textFieldHeight
     leftPadding: Properties.spacingS
     rightPadding: Properties.spacingS
@@ -42,22 +56,11 @@ ComboBox {
     textRole: "display"
     valueRole: "display"
 
-    // ComboBox replaces the edit text with the text of the new current item
-    // after this signal: keep the replaced text for onActivated
-    onCurrentIndexChanged: { control.replacedEditText = control.editText }
-
-    // On focus out, ComboBox selects the first item that matches the edit
-    // text case-insensitively (e.g. 'nm' for 'Nm') and replaces the text with
-    // it. Keep the text, with the item that matches it exactly (if any). An
-    // item chosen in the popup is kept.
-    onActivated: ( index ) => {
-        const text = control.replacedEditText
-        if ( control.editable &&
-             !control.popup.visible &&
-             control.textAt( index ) !== text &&
-             control.textAt( index ).toLowerCase() === text.toLowerCase() ) {
-            control.currentIndex = control.find( text, Qt.MatchExactly )
-            control.editText = text
+    // Typing and choosing an item (in the popup or with the keyboard) while
+    // the text field has the focus
+    onEditTextChanged: {
+        if ( textField.activeFocus ) {
+            control.focusEditText = control.editText
         }
     }
 
@@ -200,6 +203,15 @@ ComboBox {
             enabled: !control.editable
             onClicked: { popup.open() }
             cursorShape: control.editable ? Qt.IBeamCursor : Qt.ArrowCursor
+        }
+
+        onActiveFocusChanged: {
+            if ( textField.activeFocus ) {
+                control.focusEditText = control.editText
+            }
+            else {
+                control.keepFocusEditText()
+            }
         }
 
         Keys.onReturnPressed: { control.accepted() }

@@ -59,9 +59,8 @@ TestCase {
 
     function selectItem( index ) {
         // Select the item and its text (also when it's the current item)
-        combo.currentIndex = -1
         combo.currentIndex = index
-        compare( combo.editText, combo.textAt( index ) )
+        combo.editText = combo.textAt( index )
     }
 
     function replaceText( text ) {
@@ -77,14 +76,12 @@ TestCase {
 
     // ---------------------------------------------------------------- tests
 
-    // Masking MC/DC of the decision of onActivated: editable &&
-    // !popup.visible && textAt( index ) !== text &&
-    // textAt( index ).toLowerCase() === text.toLowerCase(), with text the
-    // replaced edit text. On focus out, ComboBox selects the first item that
-    // matches the edit text case-insensitively ('Nm'): the text is kept, with
-    // the item that matches it exactly. When that item is the current item,
-    // ComboBox keeps the text and the current item (activated isn't
-    // emitted).
+    // Masking MC/DC of the decision of keepFocusEditText(), on focus out:
+    // editText !== focusEditText && editText.toLowerCase() ===
+    // focusEditText.toLowerCase(). ComboBox selects the first item that
+    // matches the edit text case-insensitively ('Nm'): the text of the field
+    // is kept, with the item that matches it exactly. Not covered: the lower
+    // case texts differ (on focus out ComboBox only changes the case).
     function test_keepCase_data() {
         return [
             // All conditions true: an item selected before ('nm') and typed
@@ -95,17 +92,19 @@ TestCase {
               expectedText: "nm", expectedIndex: 2 },
             { tag: "typedWithoutItem", index: 2, text: "NM", popupIndex: -1,
               expectedText: "NM", expectedIndex: -1 },
-            // Not activated: the first match is the current item
+            // editText !== focusEditText false: the first match is the current
+            // item, ComboBox keeps the text
             { tag: "typedCurrentItem", index: 0, text: "nM", popupIndex: -1,
               expectedText: "nM", expectedIndex: 0 },
-            // popup.visible true: 'Nm' chosen in the popup after typing 'NM'
+            // 'Nm' chosen in the popup after typing 'NM' (the text of the
+            // field)
             { tag: "chosenInPopup", index: 2, text: "NM", popupIndex: 0,
               expectedText: "Nm", expectedIndex: 0 },
-            // textAt( index ) !== text false: the exact match is found first
+            // editText !== focusEditText false: the exact match is found first
             { tag: "typedFirstItem", index: 2, text: "Nm", popupIndex: -1,
               expectedText: "Nm", expectedIndex: 0 },
-            // The lower case texts differ: the next item ('x') chosen with
-            // the Down key
+            // The next item ('x') chosen with the Down key (the text of the
+            // field)
             { tag: "downKey", index: 0, text: "", popupIndex: -1, down: true,
               expectedText: "x", expectedIndex: 1 }
         ]
@@ -137,6 +136,32 @@ TestCase {
         }
         keyClick( Qt.Key_Tab )
         tryVerify( () => nextItem.activeFocus )
+        compare( combo.editText, data.expectedText )
+        compare( combo.currentIndex, data.expectedIndex )
+    }
+
+    // An item or text set by code while the field doesn't have the focus is
+    // kept as ComboBox sets it (only the focus out keeps the text of the
+    // field)
+    function test_byCode_data() {
+        return [
+            { tag: "index", editText: "nm", newIndex: 0, expectedText: "Nm",
+              expectedIndex: 0 },
+            { tag: "editText", editText: "nm", newIndex: -2,
+              expectedText: "nm", expectedIndex: 1 }
+        ]
+    }
+
+    function test_byCode( data ) {
+        selectItem( 1 )
+        mouseClick( combo.contentItem )
+        tryVerify( () => combo.contentItem.activeFocus )
+        nextItem.forceActiveFocus()
+        tryVerify( () => nextItem.activeFocus )
+        combo.editText = data.editText
+        if ( data.newIndex > -2 ) {
+            combo.currentIndex = data.newIndex
+        }
         compare( combo.editText, data.expectedText )
         compare( combo.currentIndex, data.expectedIndex )
     }
