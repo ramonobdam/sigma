@@ -375,11 +375,12 @@ bool OutputParameter::isInputParameterReferenced( const QUuid &id ) const {
 
 
 double OutputParameter::getCombinedStdUncertainty() const {
+    // NaN when the sensitivity of a component that contributes is undefined
     double combinedUncertainty { 0. };
     for ( const UncertaintyComponent &component : mComponents ) {
-        // Constants (i.e. distribution is none) don't contribute to the
-        // combined uncertainty
-        if ( component.getDistribution() != Distribution::Type::none ) {
+        // Constants (the distribution none or a standard uncertainty of 0)
+        // don't contribute to the combined uncertainty
+        if ( component.getContributes() ) {
             combinedUncertainty += std::pow( component.getComponentValue(), 2 );
             combinedUncertainty += component.getCorrelationValue();
         }
@@ -442,6 +443,10 @@ double OutputParameter::getCoverageFactor() const {
     // 'confidence' of the distribution (JCGM 100:2008 G.4.1) [-]
     const double DOF { getEffectiveDOF() };
     const double confidence { getConfidence() };
+    if ( std::isnan( DOF ) ) {
+        // The combined uncertainty is undefined
+        return MathConstants::nan;
+    }
     if ( DOF > 0. && confidence >= 0. && confidence < 1. ) {
         return Distribution::coverageFactor( confidence, DOF );
     }
@@ -487,8 +492,13 @@ int OutputParameter::columnCount() const {
 double OutputParameter::getEffectiveDOF() const {
     // Calculate the effective degrees of freedom using the Welch-Satterthwaite
     // formula (JCGM 100:2008 G.4.1), extended for correlated input parameters
-    // by the 'Welch-Satterthwaite Relation for Correlated Errors' (H. Castrup)
-    double numerator { std::pow( getCombinedStdUncertainty(), 4 ) };
+    // by the 'Welch-Satterthwaite Relation for Correlated Errors' (H. Castrup).
+    // NaN when the combined uncertainty is undefined.
+    const double combinedUncertainty { getCombinedStdUncertainty() };
+    if ( std::isnan( combinedUncertainty ) ) {
+        return MathConstants::nan;
+    }
+    double numerator { std::pow( combinedUncertainty, 4 ) };
     double denominator { 0. };
 
     // Sum the denominator terms
@@ -799,6 +809,11 @@ void OutputParameter::compile( bool resetMonteCarlo ) {
                             stepSize,
                             outputValues
                         );
+                    }
+                    else {
+                        // The partial derivative is undefined at the input
+                        // estimate: the results that depend on it as well
+                        component.setSentitivity( MathConstants::nan );
                     }
                     // Set the symbol value back to its nominal value
                     component.resetSymbolValue();
@@ -1235,10 +1250,11 @@ QString OutputParameter::getCombinedStdUncertaintyAsString(
         csvMode ? Settings::getCSVPrecision() : Settings::getDisplayPrecision()
     };
 
-    return StringUtils::doubleToString(
-        getCombinedStdUncertainty(),
-        precision
-    );
+    const double uncertainty { getCombinedStdUncertainty() };
+    if ( !std::isfinite( uncertainty ) ) {
+        return StringUtils::noValue;
+    }
+    return StringUtils::doubleToString( uncertainty, precision );
 }
 
 
@@ -1247,12 +1263,19 @@ QString OutputParameter::getCoverageFactorAsString( bool csvMode ) const {
         csvMode ? Settings::getCSVPrecision() : Settings::getDisplayPrecision()
     };
 
-    return StringUtils::doubleToString( getCoverageFactor(), precision );
+    const double factor { getCoverageFactor() };
+    if ( !std::isfinite( factor ) ) {
+        return StringUtils::noValue;
+    }
+    return StringUtils::doubleToString( factor, precision );
 }
 
 
 QString OutputParameter::getEffectiveDOFAsString( bool csvMode ) const {
     const double DOF { getEffectiveDOF() };
+    if ( std::isnan( DOF ) ) {
+        return StringUtils::noValue;
+    }
     if ( std::isinf( DOF ) ) {
         return StringUtils::infinite;
     }
@@ -1271,8 +1294,12 @@ QString OutputParameter::getExpandedUncertaintyAsString( bool csvMode ) const {
         csvMode ? Settings::getCSVPrecision() : Settings::getDisplayPrecision()
     };
 
+    const double uncertainty { getExpandedUncertainty() };
+    if ( !std::isfinite( uncertainty ) ) {
+        return StringUtils::noValue;
+    }
     return QString( "±" ) +
-           StringUtils::doubleToString( getExpandedUncertainty(), precision );
+           StringUtils::doubleToString( uncertainty, precision );
 }
 
 

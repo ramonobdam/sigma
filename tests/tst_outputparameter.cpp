@@ -45,6 +45,9 @@ private slots:
     void compile_correlatedInputs_increaseCombinedUncertainty();
     void compile_negativeCorrelation_decreasesCombinedUncertainty();
     void compile_constantDistribution_doesNotContributeToUncertainty();
+    void compile_undefinedSensitivity_resultsHaveNoValue();
+    void compile_undefinedSensitivityOfConstant_isIgnored_data();
+    void compile_undefinedSensitivityOfConstant_isIgnored();
     void effectiveDOF_negativeCorrelation_truncation_data();
     void effectiveDOF_negativeCorrelation_truncation();
     void effectiveDOF_negativeDenominator_isLimitedToOne_data();
@@ -373,6 +376,85 @@ void tst_outputparameter::compile_constantDistribution_doesNotContributeToUncert
     // K is a constant ('none' distribution): its component value is zero, so
     // it must not contribute to the combined uncertainty
     QVERIFY( qAbs( output.getCombinedStdUncertainty() - 2. ) < 1e-6 );
+}
+
+
+// The partial derivative of sqrt(Z) doesn't exist at Z = 0 (the measurement
+// function is NaN below it): the sensitivity is undefined, the combined and
+// expanded uncertainty, effective DOF and coverage factor have no value. The
+// output parameter stays valid.
+void tst_outputparameter::compile_undefinedSensitivity_resultsHaveNoValue() {
+    addInput( "Z", 0., 0.1, Distribution::Type::normal, false, 5 );
+    addInput( "X1", 1., 1. );
+
+    OutputParameter output {};
+    output.setName( "Y" );
+    output.setFormula( "sqrt(Z) + X1" );
+    output.compile();
+
+    QVERIFY( output.getValid() );
+    QCOMPARE( output.getNominalValue(), 1. );
+    QVERIFY( !findComponent( output, "Z" ).getSensitivityDefined() );
+    QVERIFY( findComponent( output, "X1" ).getSensitivityDefined() );
+    QVERIFY( std::isnan( output.getCombinedStdUncertainty() ) );
+    QVERIFY( std::isnan( output.getEffectiveDOF() ) );
+    QVERIFY( std::isnan( output.getCoverageFactor() ) );
+    QVERIFY( std::isnan( output.getExpandedUncertainty() ) );
+
+    for ( const bool csvMode : { false, true } ) {
+        const QStringList results { output.getResults( csvMode ) };
+        QCOMPARE( results[ 2 ], QString( "1" ) );
+        for ( int column { 3 }; column <= 6; ++column ) {
+            QCOMPARE( results[ column ], QString( "-" ) );
+            QCOMPARE( output.getResult( column, csvMode ).toString(),
+                      QString( "-" ) );
+        }
+        QCOMPARE( results[ 7 ], output.getConfidenceAsString() );
+    }
+
+    // The contributions of all components have no value
+    const int columns {
+        static_cast<int>( UncertaintyComponent::headerLabels.size() )
+    };
+    for ( int row { 0 }; row < output.getNumberOfComponents(); ++row ) {
+        for ( int column { columns - 3 }; column < columns; ++column ) {
+            QCOMPARE( output.getContributionAsString( row, column ),
+                      QString( "-" ) );
+        }
+    }
+    QVERIFY( output.componentsToCSVString().contains(
+        "undefined at input estimate" ) );
+}
+
+
+// A constant (the distribution none or a standard uncertainty of 0) doesn't
+// contribute: its undefined sensitivity doesn't affect the results
+void tst_outputparameter::compile_undefinedSensitivityOfConstant_isIgnored_data(
+) {
+    QTest::addColumn<Distribution::Type>( "distribution" );
+    QTest::addColumn<double>( "stdUncertainty" );
+
+    QTest::newRow( "none" ) << Distribution::Type::none << 0.1;
+    QTest::newRow( "zeroUncertainty" ) << Distribution::Type::normal << 0.;
+}
+
+
+void tst_outputparameter::compile_undefinedSensitivityOfConstant_isIgnored() {
+    QFETCH( Distribution::Type, distribution );
+    QFETCH( double, stdUncertainty );
+
+    addInput( "Z", 0., stdUncertainty, distribution );
+    addInput( "X1", 1., 2. );
+
+    OutputParameter output {};
+    output.setFormula( "sqrt(Z) + X1" );
+    output.compile();
+
+    QVERIFY( output.getValid() );
+    QVERIFY( !findComponent( output, "Z" ).getSensitivityDefined() );
+    QVERIFY( qAbs( output.getCombinedStdUncertainty() - 2. ) < 1e-6 );
+    QVERIFY( std::isinf( output.getEffectiveDOF() ) );
+    QVERIFY( std::isfinite( output.getExpandedUncertainty() ) );
 }
 
 

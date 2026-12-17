@@ -9,6 +9,7 @@
 #include <QTest>
 #include <QtNumeric>
 #include <cmath>
+#include <limits>
 
 // Unit tests for UncertaintyComponent: the class that links an InputParameter
 // to an OutputParameter's measurement function and calculates the
@@ -29,15 +30,21 @@ private slots:
 
     void calculateSensitivity_matchesAnalyticDerivativeForCubic();
 
+    void getContributes_data();
+    void getContributes();
     void getComponentValue_isZeroForConstantDistribution();
     void getComponentValue_isAbsoluteSensitivityTimesUncertainty();
+    void undefinedSensitivity_data();
+    void undefinedSensitivity();
 
     void getCorrelationValue_usesRegisteredCorrelation();
     void getCorrelationValue_isZeroWithoutCorrelation();
+    void getCorrelationValue_skipsCorrelatedConstant();
 
     void getWelchSatterthwaiteTerms_finiteDofSimpleCase();
     void getWelchSatterthwaiteTerms_finiteDofCorrelatedCase();
     void getWelchSatterthwaiteTerms_isZeroForInfiniteDof();
+    void getWelchSatterthwaiteTerms_skipsCorrelatedConstant();
 
     void addCorrelatedComponent_doesNotAddDuplicates();
 };
@@ -139,6 +146,33 @@ void tst_uncertaintycomponent::calculateSensitivity_matchesAnalyticDerivativeFor
 }
 
 
+// Masking MC/DC of getContributes(): distribution != none && stdUncertainty
+// != 0
+void tst_uncertaintycomponent::getContributes_data() {
+    QTest::addColumn<Distribution::Type>( "distribution" );
+    QTest::addColumn<double>( "stdUncertainty" );
+    QTest::addColumn<bool>( "contributes" );
+
+    QTest::newRow( "contributes" ) << Distribution::Type::normal << 1. << true;
+    QTest::newRow( "none" ) << Distribution::Type::none << 1. << false;
+    QTest::newRow( "zeroUncertainty" )
+        << Distribution::Type::normal << 0. << false;
+}
+
+
+void tst_uncertaintycomponent::getContributes() {
+    QFETCH( Distribution::Type, distribution );
+    QFETCH( double, stdUncertainty );
+    QFETCH( bool, contributes );
+
+    InputParameter parameter {};
+    parameter.setDistribution( distribution );
+    parameter.setStdUncertainty( stdUncertainty );
+    UncertaintyComponent component { &parameter };
+    QCOMPARE( component.getContributes(), contributes );
+}
+
+
 void tst_uncertaintycomponent::getComponentValue_isZeroForConstantDistribution(
 ) {
     InputParameter parameter {};
@@ -160,6 +194,50 @@ void tst_uncertaintycomponent::getComponentValue_isAbsoluteSensitivityTimesUncer
     UncertaintyComponent component { &parameter };
     component.setSentitivity( -3. );
     QVERIFY( qAbs( component.getComponentValue() - 12. ) < 1e-12 );
+}
+
+
+// A sensitivity that isn't finite is undefined: the budget shows a text and
+// no component value, unless the component is a constant (no contribution)
+void tst_uncertaintycomponent::undefinedSensitivity_data() {
+    QTest::addColumn<double>( "sensitivity" );
+    QTest::addColumn<Distribution::Type>( "distribution" );
+    QTest::addColumn<bool>( "defined" );
+    QTest::addColumn<QString>( "sensitivityText" );
+    QTest::addColumn<QString>( "componentText" );
+
+    const double nan { std::numeric_limits<double>::quiet_NaN() };
+    const double inf { std::numeric_limits<double>::infinity() };
+    const QString undefined { "undefined at input estimate" };
+    QTest::newRow( "defined" )
+        << -3. << Distribution::Type::normal << true << "-3" << "6";
+    QTest::newRow( "nan" )
+        << nan << Distribution::Type::normal << false << undefined << "-";
+    QTest::newRow( "infinite" )
+        << inf << Distribution::Type::normal << false << undefined << "-";
+    QTest::newRow( "constant" )
+        << nan << Distribution::Type::none << false << undefined << "0";
+}
+
+
+void tst_uncertaintycomponent::undefinedSensitivity() {
+    QFETCH( double, sensitivity );
+    QFETCH( Distribution::Type, distribution );
+    QFETCH( bool, defined );
+    QFETCH( QString, sensitivityText );
+    QFETCH( QString, componentText );
+
+    InputParameter parameter {};
+    parameter.setDistribution( distribution );
+    parameter.setStdUncertainty( 2. );
+    UncertaintyComponent component { &parameter };
+    component.setSentitivity( sensitivity );
+    QCOMPARE( component.getSensitivityDefined(), defined );
+    // The columns Sensitivity and Component, also in CSV files
+    for ( const bool csvMode : { false, true } ) {
+        QCOMPARE( component.get( 6, csvMode ).toString(), sensitivityText );
+        QCOMPARE( component.get( 7, csvMode ).toString(), componentText );
+    }
 }
 
 
@@ -202,6 +280,36 @@ void tst_uncertaintycomponent::getCorrelationValue_isZeroWithoutCorrelation() {
     component.setSentitivity( 1. );
     // No correlated components have been added
     QCOMPARE( component.getCorrelationValue(), 0. );
+}
+
+
+// A correlated constant (standard uncertainty 0) adds nothing, also when its
+// sensitivity is undefined
+void tst_uncertaintycomponent::getCorrelationValue_skipsCorrelatedConstant() {
+    InputParameter a {};
+    a.setName( "A" );
+    a.setDistribution( Distribution::Type::normal );
+    a.setStdUncertainty( 2. );
+    InputParameter *paramA { a.appendToModel() };
+    QVERIFY( paramA );
+
+    InputParameter b {};
+    b.setName( "B" );
+    b.setDistribution( Distribution::Type::normal );
+    b.setStdUncertainty( 0. );
+    InputParameter *paramB { b.appendToModel() };
+    QVERIFY( paramB );
+
+    Correlation correlation { nullptr, paramA->getId(), paramB->getId(), 0.5 };
+    QVERIFY( correlation.appendToModel() );
+
+    UncertaintyComponent componentA { paramA };
+    componentA.setSentitivity( 1. );
+    UncertaintyComponent componentB { paramB };
+    componentB.setSentitivity( std::numeric_limits<double>::quiet_NaN() );
+    componentA.addCorrelatedComponent( &componentB );
+
+    QCOMPARE( componentA.getCorrelationValue(), 0. );
 }
 
 
@@ -285,6 +393,42 @@ void tst_uncertaintycomponent::getWelchSatterthwaiteTerms_isZeroForInfiniteDof(
     UncertaintyComponent component { &parameter };
     component.setSentitivity( 3. );
     QCOMPARE( component.getWelchSatterthwaiteTerms(), 0. );
+}
+
+
+// A correlated constant (standard uncertainty 0) adds no correlation terms,
+// also when its sensitivity is undefined
+void tst_uncertaintycomponent::getWelchSatterthwaiteTerms_skipsCorrelatedConstant(
+) {
+    InputParameter a {};
+    a.setName( "A" );
+    a.setDistribution( Distribution::Type::normal );
+    a.setStdUncertainty( 2. );
+    a.setDOFInfinite( false );
+    a.setDOF( 4 );
+    InputParameter *paramA { a.appendToModel() };
+    QVERIFY( paramA );
+
+    InputParameter b {};
+    b.setName( "B" );
+    b.setDistribution( Distribution::Type::normal );
+    b.setStdUncertainty( 0. );
+    b.setDOFInfinite( false );
+    b.setDOF( 4 );
+    InputParameter *paramB { b.appendToModel() };
+    QVERIFY( paramB );
+
+    Correlation correlation { nullptr, paramA->getId(), paramB->getId(), 0.5 };
+    QVERIFY( correlation.appendToModel() );
+
+    UncertaintyComponent componentA { paramA };
+    componentA.setSentitivity( 1. );
+    UncertaintyComponent componentB { paramB };
+    componentB.setSentitivity( std::numeric_limits<double>::quiet_NaN() );
+    componentA.addCorrelatedComponent( &componentB );
+
+    // Only the variance term (c * u)^4 / v = 2^4 / 4
+    QVERIFY( qAbs( componentA.getWelchSatterthwaiteTerms() - 4. ) < 1e-12 );
 }
 
 
