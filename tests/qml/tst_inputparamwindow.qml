@@ -763,34 +763,39 @@ TestCase {
         verify( !calculatorWindow.calculator.valid )
     }
 
-    // The Calculate button is between the input estimate and the standard
-    // uncertainty in the tab order. The standard uncertainty is skipped when
-    // it's disabled. Enter opens the calculation window.
+    // The Calculate properties button is between the degrees of freedom and
+    // the Save button in the tab order. The stepper is skipped when the
+    // degrees of freedom are infinite (it's hidden). Enter opens the
+    // calculation window.
     function test_calculateButtonKeys_data() {
         return [
-            { tag: "normal", distribution: "normal",
-              next: "stdUncertaintyField" },
-            { tag: "none", distribution: "none", next: "distributionCombo" }
+            { tag: "infinite", dofInfinite: true, previous: "dofCheckBox" },
+            { tag: "finite", dofInfinite: false, previous: "dofStepper" }
         ]
     }
 
     function test_calculateButtonKeys( data ) {
-        addParameter( "A1", "m", 2, 0.5, data.distribution )
-        select( 0, 2 )
+        addParameter( "A1", "m", 2, 0.5, "normal", data.dofInfinite, 5 )
+        select( 0, 5 )
         const w = createWindow()
         helpers.openWindow( w, true )
-        const nominalField = helpers.item( w, "nominalField" )
+        const checkBox = helpers.item( w, "dofCheckBox" )
+        const previous = helpers.item( w, data.previous )
         const button = helpers.item( w, "calculateButton" )
-        const next = helpers.item( w, data.next )
-        tryVerify( () => nominalField.activeFocus )
+        const saveButton = helpers.item( w, "saveButton" )
+        tryVerify( () => checkBox.activeFocus )
+        if ( !data.dofInfinite ) {
+            keyClick( Qt.Key_Tab )
+            verify( previous.activeFocus )
+        }
         keyClick( Qt.Key_Tab )
         verify( button.activeFocus )
         keyClick( Qt.Key_Tab )
-        verify( next.activeFocus )
+        verify( saveButton.activeFocus )
         keyClick( Qt.Key_Backtab )
         verify( button.activeFocus )
         keyClick( Qt.Key_Backtab )
-        verify( nominalField.activeFocus )
+        verify( previous.activeFocus )
         keyClick( Qt.Key_Tab )
         keyClick( Qt.Key_Return )
         const calculatorWindow = helpers.item( w, "inputCalculator" )
@@ -800,18 +805,86 @@ TestCase {
         verify( w.visible )
     }
 
-    // The message of the input estimate fits next to the Calculate button
-    function test_nominalMessageFits() {
+    // ---------------------------------------------------------------- layout
+
+    // The name and unit are in the left column, the other fields and the
+    // Calculate properties button in the right column, on both sides of the
+    // separator. The separator runs from the top of the columns to their
+    // bottom, above the horizontal rule and the Save button.
+    function test_columns_data() {
+        return [
+            { tag: "nameField", left: true },
+            { tag: "unitCombo", left: true },
+            { tag: "nominalField", left: false },
+            { tag: "stdUncertaintyField", left: false },
+            { tag: "distributionCombo", left: false },
+            { tag: "dofCheckBox", left: false },
+            { tag: "dofStepper", left: false },
+            { tag: "calculateButton", left: false }
+        ]
+    }
+
+    function test_columns( data ) {
+        addParameter( "A1", "m", 2, 0.5, "normal", false, 5 )
+        select( 0, 0 )
+        const w = createWindow()
+        helpers.openWindow( w, true )
+        const separator = helpers.item( w, "columnSeparator" )
+        const separatorLeft = separator.mapToItem( null, 0, 0 ).x
+        const separatorRight = separatorLeft + separator.width
+        const item = helpers.item( w, data.tag )
+        verify( item.visible )
+        const itemLeft = item.mapToItem( null, 0, 0 ).x
+        const itemRight = itemLeft + item.width
+        if ( data.left ) {
+            verify( itemLeft >= 0 )
+            verify( itemRight < separatorLeft )
+        }
+        else {
+            verify( itemLeft > separatorRight )
+            verify( itemRight <= w.width )
+        }
+
+        // The separator is as high as the columns, above the Save button
+        const leftColumn = helpers.item( w, "leftColumn" )
+        const rightColumn = helpers.item( w, "rightColumn" )
+        const top = separator.mapToItem( null, 0, 0 ).y
+        const bottom = top + separator.height
+        compare( top, leftColumn.mapToItem( null, 0, 0 ).y )
+        compare( top, rightColumn.mapToItem( null, 0, 0 ).y )
+        compare( bottom, top + rightColumn.height )
+        verify( item.mapToItem( null, 0, item.height ).y <= bottom )
+        const saveButton = helpers.item( w, "saveButton" )
+        verify( bottom < saveButton.mapToItem( null, 0, 0 ).y )
+    }
+
+    // The unacceptable input message of a field fits in its column: left of
+    // the separator or inside the window
+    function test_messageFits_data() {
+        return [
+            { tag: "nameField", text: "A1", left: true },
+            { tag: "nominalField", text: "1e", left: false },
+            { tag: "stdUncertaintyField", text: "1e", left: false }
+        ]
+    }
+
+    function test_messageFits( data ) {
+        addParameter( "A1" )
         const w = createWindow()
         helpers.openWindow( w, false )
-        const nominalField = helpers.item( w, "nominalField" )
-        helpers.replaceText( nominalField, "1e" )
-        const message = findChild( nominalField, "unacceptableInputMessage" )
+        const field = helpers.item( w, data.tag )
+        helpers.replaceText( field.textField ?? field, data.text )
+        const message = findChild( field, "unacceptableInputMessage" )
         verify( message.visible )
         verify( message.width > 0 )
         const right = message.mapToItem( null, message.width, 0 ).x
-        const button = helpers.item( w, "calculateButton" )
-        verify( right < button.mapToItem( null, 0, 0 ).x )
+        const separator = helpers.item( w, "columnSeparator" )
+        if ( data.left ) {
+            verify( right < separator.mapToItem( null, 0, 0 ).x )
+        }
+        else {
+            verify( right <= w.width )
+        }
     }
 
     // ----------------------------------------------------------------- units
