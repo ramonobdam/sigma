@@ -71,8 +71,7 @@ public:
     // Type A evaluation of repeated, independent readings (JCGM 100:2008 4.2).
     // The distribution is the scaled and shifted Student's t-distribution
     // (JCGM 101:2008 6.4.9). The readings are separated by whitespace,
-    // semicolons, or commas followed by whitespace. The result of an empty
-    // text is not valid, but has no error.
+    // semicolons, or commas followed by whitespace.
     Q_INVOKABLE void calculateFromReadings( const QString &text );
     // Remove the result
     Q_INVOKABLE void clear();

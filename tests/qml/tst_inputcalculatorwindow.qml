@@ -142,6 +142,33 @@ TestCase {
         }
     }
 
+    function compareDefaults( w ) {
+        // The fields are empty or have their defaults, without a result
+        comparePreview( w, {} )
+        for ( const name of [ "readingsArea", "halfWidthField",
+                              "lowerLimitField", "upperLimitField",
+                              "expandedField" ] ) {
+            compare( helpers.item( w, name ).text, "", name )
+        }
+        compare( helpers.item( w, "halfWidthCombo" ).currentText, "uniform" )
+        compare( helpers.item( w, "limitsCombo" ).currentText, "uniform" )
+        verify( helpers.item( w, "coverageFactorButton" ).checked )
+        compare( helpers.item( w, "coverageFactorField" ).text, "2" )
+        compare( helpers.item( w, "confidenceField" ).text, "95" )
+    }
+
+    function compareEmptyError( w, objectName, text ) {
+        // The field or text area shows the error, or no error when it's
+        // undefined
+        const message = findChild( helpers.item( w, objectName ),
+                                   "unacceptableInputMessage" )
+        compare( message.visible, text !== undefined, objectName )
+        if ( text !== undefined ) {
+            compare( helpers.item( w, objectName ).unacceptableInputMessage,
+                     text, objectName )
+        }
+    }
+
     function comparePreview( w, expected ) {
         // The visible rows of the preview with their values, and the message
         // below them
@@ -164,18 +191,19 @@ TestCase {
         const w = createTemporaryObject( defaultWindowComponent, testCase )
         compare( w.settingsKey, "inputCalculatorWindow" )
         verify( w.settingsObject !== null )
-        compare( w.windowTitle, "Calculate input values" )
+        compare( w.windowTitle, "Calculate input parameter properties" )
         verify( !w.visible )
     }
 
-    // onVisibleChanged, visible true: the fields are empty or have their
-    // defaults, also when the window is opened again. The last used tab is
-    // kept and its first field has the focus.
-    function test_open() {
+    // onVisibleChanged, visible true: the first field of the current tab has
+    // the focus. The tab, the entered data and the result are kept when the
+    // window is opened again. reset() empties the fields or sets them to their
+    // defaults, like in a new window, and keeps the tab.
+    function test_openAndReset() {
         const w = openWindow()
         verify( helpers.item( w, "readingsTab" ).checked )
         compare( focusName( w ), "readingsArea" )
-        comparePreview( w, {} )
+        compareDefaults( w )
 
         enterReadings( w, "1 2" )
         showTab( w, "halfWidthTab" )
@@ -190,22 +218,29 @@ TestCase {
         enter( w, "coverageFactorField", "7" )
         mouseClick( helpers.item( w, "confidenceButton" ) )
         enter( w, "confidenceField", "80" )
+        const stdUncertainty = w.calculator.stdUncertainty
+        verify( w.calculator.valid )
         helpers.closeWindow( w )
 
         helpers.openWindow( w )
         verify( helpers.item( w, "expandedTab" ).checked )
         compare( focusName( w ), "expandedField" )
-        comparePreview( w, {} )
-        for ( let name of [ "readingsArea", "halfWidthField",
-                            "lowerLimitField", "upperLimitField",
-                            "expandedField" ] ) {
-            compare( helpers.item( w, name ).text, "", name )
+        verify( w.calculator.valid )
+        compare( w.calculator.stdUncertainty, stdUncertainty )
+        const texts = { readingsArea: "1 2", halfWidthField: "3",
+                        lowerLimitField: "4", upperLimitField: "5",
+                        expandedField: "6", coverageFactorField: "7",
+                        confidenceField: "80" }
+        for ( const name in texts ) {
+            compare( helpers.item( w, name ).text, texts[ name ], name )
         }
-        compare( helpers.item( w, "halfWidthCombo" ).currentText, "uniform" )
-        compare( helpers.item( w, "limitsCombo" ).currentText, "uniform" )
-        verify( helpers.item( w, "coverageFactorButton" ).checked )
-        compare( helpers.item( w, "coverageFactorField" ).text, "2" )
-        compare( helpers.item( w, "confidenceField" ).text, "95" )
+        compare( helpers.item( w, "halfWidthCombo" ).currentText, "arcsine" )
+        compare( helpers.item( w, "limitsCombo" ).currentText, "triangular" )
+        verify( helpers.item( w, "confidenceButton" ).checked )
+
+        w.reset()
+        verify( helpers.item( w, "expandedTab" ).checked )
+        compareDefaults( w )
     }
 
     // ------------------------------------------------------------ calculation
@@ -338,7 +373,8 @@ TestCase {
         comparePreview( w, { stdUncertaintyRow: "3" } )
         enter( w, "coverageFactorField", "" )
         comparePreview( w, {} )
-        compareFieldError( w, "coverageFactorField", undefined )
+        compareFieldError( w, "coverageFactorField",
+                           Properties.unacceptableInputValueText )
         enter( w, "coverageFactorField", "0" )
         comparePreview( w, {} )
         compareFieldError( w, "coverageFactorField", "Must be above 0" )
@@ -354,10 +390,17 @@ TestCase {
             distributionRow: "normal",
             dofRow: "infinite"
         } )
+        // An empty level of confidence is an error, unless it isn't used
         enter( w, "confidenceField", "" )
         comparePreview( w, {} )
+        compareFieldError( w, "confidenceField",
+                           Properties.unacceptableInputValueText )
+        mouseClick( helpers.item( w, "coverageFactorButton" ) )
+        compareFieldError( w, "confidenceField", undefined )
+        mouseClick( helpers.item( w, "confidenceButton" ) )
         enter( w, "confidenceField", "50" )
         verify( w.calculator.valid )
+        compareFieldError( w, "confidenceField", undefined )
         enter( w, "expandedField", "" )
         comparePreview( w, {} )
     }
@@ -479,8 +522,64 @@ TestCase {
 
     // ------------------------------------------------------- apply and cancel
 
+    // The fields that start empty aren't marked as invalid (errorWhenEmpty)
+    // when the window is opened or after reset(), but they are when their text
+    // has been removed or when Apply is used, until a value is entered. Only
+    // the fields of the current tab are marked.
+    function test_emptyFields_data() {
+        const value = Properties.unacceptableInputValueText
+        const readings = "At least 2 readings are needed"
+        return [
+            { tag: "readings", tab: "readingsTab", error: readings,
+              fields: [ "readingsArea" ], other: "halfWidthField",
+              otherTab: "halfWidthTab", text: "1 2" },
+            { tag: "halfWidth", tab: "halfWidthTab", error: value,
+              fields: [ "halfWidthField" ], other: "expandedField",
+              otherTab: "expandedTab", text: "1" },
+            { tag: "limits", tab: "limitsTab", error: value,
+              fields: [ "lowerLimitField", "upperLimitField" ],
+              other: "readingsArea", otherTab: "readingsTab", text: "1" },
+            { tag: "expanded", tab: "expandedTab", error: value,
+              fields: [ "expandedField" ], other: "lowerLimitField",
+              otherTab: "limitsTab", text: "1" }
+        ]
+    }
+
+    function test_emptyFields( data ) {
+        const w = openWindow()
+        const compareErrors = error => {
+            for ( const name of data.fields ) {
+                compareEmptyError( w, name, error )
+            }
+        }
+        showTab( w, data.tab )
+        compareErrors( undefined )
+        mouseClick( helpers.item( w, "applyButton" ) )
+        verify( w.visible )
+        compareErrors( data.error )
+        showTab( w, data.otherTab )
+        compareEmptyError( w, data.other, undefined )
+        showTab( w, data.tab )
+        compareErrors( data.error )
+        w.reset()
+        compareErrors( undefined )
+
+        // Entering a value and removing it
+        for ( const name of data.fields ) {
+            enter( w, name, data.text )
+        }
+        compareErrors( undefined )
+        verify( w.calculator.valid )
+        for ( const name of data.fields ) {
+            enter( w, name, "" )
+        }
+        compareErrors( data.error )
+        w.reset()
+        compareErrors( undefined )
+    }
+
     // apply(): calculator.valid (true: the window is closed and applied() is
-    // emitted, false: nothing happens). The result is still available.
+    // emitted, false: the window stays open). The result is still available.
     function test_apply() {
         const w = openWindow()
         const spy = appliedSpy( w )
@@ -555,7 +654,7 @@ TestCase {
     function test_cancel_data() {
         return [
             { tag: "button", action: w => {
-                mouseClick( helpers.item( w, "cancelButton" ) )
+                mouseClick( helpers.item( w, "cancelCalculationButton" ) )
             } },
             { tag: "escape", action: w => { keyClick( Qt.Key_Escape ) } }
         ]
@@ -609,7 +708,7 @@ TestCase {
         }
         const order = testCase.fields[ data.tab ].filter(
             name => name !== data.disabled
-        ).concat( [ "applyButton", "cancelButton", "tabBar" ] )
+        ).concat( [ "applyButton", "cancelCalculationButton", "tabBar" ] )
         tabBar.forceActiveFocus()
         for ( let name of order ) {
             keyClick( Qt.Key_Tab )

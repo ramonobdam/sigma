@@ -200,10 +200,7 @@ void InputCalculator::calculateFromReadings( const QString &text ) {
     Result result {};
     result.numberOfReadings = static_cast<int>( readings.size() );
     if ( result.numberOfReadings < sMinReadings ) {
-        // No error when nothing has been entered yet
-        if ( result.numberOfReadings > 0 ) {
-            result.error = QString( sTooFewReadingsString ).arg( sMinReadings );
-        }
+        result.error = QString( sTooFewReadingsString ).arg( sMinReadings );
         setResult( result );
         return;
     }

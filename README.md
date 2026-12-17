@@ -18,6 +18,7 @@ Arbitrary measurement functions can be evaluated, and both independent and corre
   - [Core layer (C++)](#core-layer-c)
 - [Installation](#installation)
 - [Quick start guide](#quick-start-guide)
+- [Calculating input parameter properties](#calculating-input-parameter-properties)
 - [Project file changes outside of Sigma](#project-file-changes-outside-of-sigma)
 - [GUM uncertainty framework](#gum-uncertainty-framework)
 - [Monte Carlo simulation](#monte-carlo-simulation)
@@ -110,7 +111,7 @@ The executable is created in the `build` directory (`build/Sigma.exe` on Windows
 
 ## Quick start guide
 1. Open *Sigma*
-2. Define the input parameters by clicking 'New' in the Input parameters panel or choosing 'Input parameters > Add new…' (Ctrl+Shift+I) from the main menu. Enter the input name, unit, input estimate, standard uncertainty, probability distribution type and degrees of freedom, and click 'Save input parameter'. See the GUM for details on how to determine these values. Note that the names of the input parameters must be unique and are case-insensitive, so 'X1' equals 'x1' and 'Δ' equals 'δ'. A name must start with a letter, may only contain letters, digits, underscores and periods (not at the end), and cannot be a mathematical function, operator or constant (e.g. `sin`, `and`, `pi`).
+2. Define the input parameters by clicking 'New' in the Input parameters panel or choosing 'Input parameters > Add new…' (Ctrl+Shift+I) from the main menu. Enter the input name, unit, input estimate, standard uncertainty, probability distribution type and degrees of freedom, and click 'Save input parameter'. See the GUM for details on how to determine these values. They can also be calculated, e.g. from repeated readings, with 'Calculate…' (see [Calculating input parameter properties](#calculating-input-parameter-properties)). Note that the names of the input parameters must be unique and are case-insensitive, so 'X1' equals 'x1' and 'Δ' equals 'δ'. A name must start with a letter, may only contain letters, digits, underscores and periods (not at the end), and cannot be a mathematical function, operator or constant (e.g. `sin`, `and`, `pi`).
 3. Optionally, define the correlations between input parameters by clicking 'Correlations' in the Input parameters panel or choosing 'Input parameters > Correlations…' (Ctrl+Shift+C) from the main menu. Click 'New', select input parameters A and B, enter the correlation coefficient (-1 to 1), and click 'Save correlation'.
 4. Create at least one output parameter by clicking 'New' in the Output parameters panel or choosing 'Output parameters > Add new…' (Ctrl+Shift+O) from the main menu. Enter the output name, measurement function, unit and level of confidence, and click 'Save output parameter'. The measurement function of the output parameter defines the mathematical relation between the output value and the input parameters. The level of confidence specifies the required coverage probability of the expanded uncertainty interval. In other words, it gives the fraction of all possible output values that is contained in the expanded uncertainty interval. An input or output parameter can be duplicated with 'Duplicate' in the main menu or in the right-click context menu of its table. The copy gets a new name. The correlations of an input parameter and the Monte Carlo results of an output parameter are not copied.
 5. The combined uncertainty and the uncertainty components (uncertainty budget) of the selected output parameter are shown in the Combined uncertainty panel on the bottom of the interface.
@@ -119,6 +120,24 @@ The executable is created in the `build` directory (`build/Sigma.exe` on Windows
 8. To save a project, choose 'Project > Save' (Ctrl+S) or 'Project > Save As…' from the main menu, enter the filename and location, and click 'Save project'. The file extension of *Sigma* projects is 'sig'. When 'Project > Auto Save' is enabled, changes are saved automatically. Changes made while a Monte Carlo simulation runs are saved when all simulations have finished. When 'Project > Restore last project on startup' is enabled, the last project is opened when *Sigma* starts. Changes outside of *Sigma* to the currently open project file are detected (see [Project file changes outside of Sigma](#project-file-changes-outside-of-sigma)).
 9. The calculation results can be exported to CSV (Comma Separated Values) file by choosing 'Project > Export results to CSV file…' (Ctrl+E) from the main menu. Subsequently, enter the filename and location, and click 'Save CSV'. Individual table cell values can also be copied to the clipboard via the right-click context menu.
 10. Application settings (color scheme, project options, significant digits for the interface and CSV export, the truncation of the effective degrees of freedom, and the Monte Carlo convergence significant digits, batch size, maximum number of batches and maximum number of simultaneous simulations) can be accessed via 'Sigma > Settings…' (Ctrl+,). On macOS use 'Sigma > Preferences…' in the application menu. Ctrl+Tab and Ctrl+Shift+Tab switch between the tabs of the settings window.
+
+## Calculating input parameter properties
+Click 'Calculate…' next to the input estimate in the input parameter window to calculate the values of an input parameter. Choose the tab that matches the available information:
+
+| Tab | Enter | Calculated values |
+|---|---|---|
+| Readings | Two or more independent, repeated readings, separated by spaces, semicolons or new lines | The mean as input estimate, the standard deviation of the mean as standard uncertainty, and the Student's t-distribution with the number of readings minus 1 as degrees of freedom ([JCGM 100:2008](https://doi.org/10.59161/JCGM100-2008E) 4.2) |
+| Half-width | Half of the width of the distribution (`a` for `± a`) and the distribution type | The standard uncertainty, the chosen distribution type and infinite degrees of freedom ([JCGM 100:2008](https://doi.org/10.59161/JCGM100-2008E) 4.3.7 and 4.3.9) |
+| Limits | The lower and upper limit, and the distribution type | The midpoint of the limits as input estimate, the standard uncertainty, the chosen distribution type and infinite degrees of freedom ([JCGM 100:2008](https://doi.org/10.59161/JCGM100-2008E) 4.3.7 and 4.3.9) |
+| Expanded uncertainty | The expanded uncertainty, e.g. from a calibration certificate, with its coverage factor or level of confidence | The standard uncertainty. With the level of confidence, also the normal distribution with infinite degrees of freedom ([JCGM 100:2008](https://doi.org/10.59161/JCGM100-2008E) 4.3.3 and 4.3.4) |
+
+- The calculated values are shown under 'Values to fill in', rounded to the significant digits of the interface. 'Apply' fills them in with full precision and leaves the other fields unchanged. Nothing is saved until 'Save input parameter' is clicked.
+- When the distribution type is `none`, it's replaced by `normal` if the calculation doesn't give a distribution.
+- For the resolution of a digital display, use half of the resolution as half-width of a `uniform` distribution.
+- Use the coverage factor when it's known. The level of confidence assumes a normal distribution.
+- Readings use a point as decimal separator. A comma inside a number is refused, because its meaning isn't clear.
+- With fewer than 4 readings, a warning is shown: the standard deviation of the Student's t-distribution is infinite or undefined for 1 or 2 degrees of freedom, so a Monte Carlo simulation isn't reliable.
+- The entered data, such as the readings, is kept until the input parameter window is closed. It isn't stored in the project.
 
 ## Project file changes outside of Sigma
 - While a project file is open, *Sigma* monitors it. When the project data that *Sigma* loads (the input parameters, correlations and output parameters with their Monte Carlo results) differs from the data *Sigma* last read or wrote, the dialog 'Project file changed' is shown with the options 'Reload project' (the unsaved changes are lost) and 'Cancel'. Other changes are ignored: the Sigma version, the formatting, unknown fields, items that are skipped when loading, and values that are corrected to the same value when loading. A file that can no longer be loaded counts as changed.
@@ -494,7 +513,7 @@ Each file is a separate test program that is registered with CTest.
 | `tst_correlationswindow.qml` | CorrelationsWindow: adding, editing and deleting correlations, keyboard navigation, locked correlations |
 | `tst_iconmessage.qml` | IconMessage: the icon, colour and wrapping of a warning or an error |
 | `tst_inputcalculatorwindow.qml` | InputCalculatorWindow: the tabs, calculating and applying the values of an input parameter, keyboard navigation |
-| `tst_inputparamwindow.qml` | InputParamWindow: opening, validating and saving an input parameter |
+| `tst_inputparamwindow.qml` | InputParamWindow: opening, validating, calculating and saving an input parameter |
 | `tst_main.qml` | The main window: menus, shortcuts, context menus, opening and saving projects, starting and stopping simulations, sample export results |
 | `tst_menustate.qml` | The MenuState singleton: the enabled state of the menu items |
 | `tst_outputparamwindow.qml` | OutputParamWindow: opening, validating and saving an output parameter |

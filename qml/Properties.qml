@@ -278,6 +278,8 @@ QtObject {
     property string tipNewOutputParameter: "Add new output parameter"
     property string tipEditInputParameter: "Edit selected input parameter"
     property string tipEditOutputParameter: "Edit selected output parameter"
+    property string tipCalculateInputValues:
+        "Calculate from readings, limits or an uncertainty"
     property string tipDeleteInputParameter: "Delete selected input parameter"
     property string tipDeleteOutputParameter: "Delete selected output parameter"
     property string tipAddInputParamFirst: "Add a new input parameter first"

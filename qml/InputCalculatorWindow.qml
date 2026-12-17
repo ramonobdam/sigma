@@ -10,7 +10,10 @@ import Sigma
 // Window to calculate the values of an input parameter from readings, a
 // half-width, limits or an expanded uncertainty. Each method has its own tab,
 // the calculated values are shown below the tabs. Apply closes the window and
-// emits applied(): the values are available in 'calculator'.
+// emits applied(): the values are available in 'calculator'. The entered data
+// is kept when the window is opened again, until reset() is called. An empty
+// field isn't marked as invalid before its text has been removed or Apply is
+// used (errorWhenEmpty).
 BaseWindow {
     id: control
 
@@ -26,15 +29,16 @@ BaseWindow {
     signal applied()
 
     // Tab with the first and the last field of its page (for the keyboard
-    // navigation between the tab bar, the page and the buttons) and the
-    // function that calculates the result from the fields
+    // navigation between the tab bar, the page and the buttons), the fields
+    // that start empty and the function that calculates the result
     component CalculatorTab: SigmaTabButton {
         required property Item firstField
         required property Item lastField
+        required property list<Item> emptyFields
         required property var calculate
     }
 
-    // Field for a number. An empty field isn't marked as invalid.
+    // Field for a number
     component NumberField: SigmaTextField {
         // The message for a number that isn't valid together with the other
         // fields or for the calculation ('valid' is false)
@@ -60,7 +64,10 @@ BaseWindow {
             acceptableInput ? invalidMessage :
                               Properties.unacceptableInputValueText
 
-        onTextChanged: { numberChanged() }
+        onTextChanged: {
+            errorWhenEmpty = errorWhenEmpty || text.length > 0
+            numberChanged()
+        }
         onAcceptableInputChanged: { numberChanged() }
 
         KeyNavigation.up: KeyNavigation.backtab
@@ -182,14 +189,24 @@ BaseWindow {
         coverageFactorButton.checked = true
         coverageFactorField.text = "2"
         confidenceField.text = "95"
+        for ( const field of [ readingsArea, halfWidthField, lowerLimitField,
+                               upperLimitField, expandedField ] ) {
+            field.errorWhenEmpty = false
+        }
         control.calculate()
     }
 
     function apply() {
-        // Close the window and emit applied(), only when there is a result
+        // Close the window and emit applied() when there is a result.
+        // Otherwise, mark the empty fields of the current tab as invalid.
         if ( calculator.valid ) {
             control.close()
             control.applied()
+        }
+        else {
+            for ( const field of tabBar.currentItem.emptyFields ) {
+                field.errorWhenEmpty = true
+            }
         }
     }
 
@@ -197,15 +214,16 @@ BaseWindow {
     height: container.childrenRect.height +
             titleBar.height +
             container.anchors.margins * 2
-    windowTitle: "Calculate input values"
+    windowTitle: "Calculate input parameter properties"
     settingsKey: "inputCalculatorWindow"
     settingsObject: Settings {}
+
+    Component.onCompleted: { control.reset() }
 
     onVisibleChanged: {
         // In addition to the handler of BaseWindow (frameless window and
         // position)
         if ( control.visible ) {
-            control.reset()
             tabBar.currentItem.firstField.forceActiveFocus(
                 Qt.PopupFocusReason
             )
@@ -252,6 +270,7 @@ BaseWindow {
                 text: "Readings"
                 firstField: readingsArea
                 lastField: readingsArea
+                emptyFields: [ readingsArea ]
                 calculate: control.calculateReadings
             }
 
@@ -261,6 +280,7 @@ BaseWindow {
                 text: "Half-width"
                 firstField: halfWidthField
                 lastField: halfWidthCombo
+                emptyFields: [ halfWidthField ]
                 calculate: control.calculateHalfWidth
             }
 
@@ -270,6 +290,7 @@ BaseWindow {
                 text: "Limits"
                 firstField: lowerLimitField
                 lastField: limitsCombo
+                emptyFields: [ lowerLimitField, upperLimitField ]
                 calculate: control.calculateLimits
             }
 
@@ -279,6 +300,7 @@ BaseWindow {
                 text: "Expanded uncertainty"
                 firstField: expandedField
                 lastField: confidenceField
+                emptyFields: [ expandedField ]
                 calculate: control.calculateExpanded
             }
         }
@@ -327,9 +349,15 @@ BaseWindow {
                         bottomMargin: messageHeight
                     }
 
-                    valid: calculator.error.length === 0
+                    property bool errorWhenEmpty: false
+
+                    valid: calculator.error.length === 0 ||
+                           ( !errorWhenEmpty && text.length === 0 )
                     unacceptableInputMessage: calculator.error
-                    onTextChanged: { control.calculate() }
+                    onTextChanged: {
+                        errorWhenEmpty = errorWhenEmpty || text.length > 0
+                        control.calculate()
+                    }
 
                     KeyNavigation.backtab: tabBar
                     KeyNavigation.tab: applyButton
@@ -806,7 +834,7 @@ BaseWindow {
 
         SecondaryButton {
             id: cancelButton
-            objectName: "cancelButton"
+            objectName: "cancelCalculationButton"
 
             anchors {
                 top: applyButton.top

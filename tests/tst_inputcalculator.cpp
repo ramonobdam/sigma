@@ -31,8 +31,6 @@ private slots:
     void readings_separators();
     void readings_invalidText_data();
     void readings_invalidText();
-    void readings_emptyTextHasNoError_data();
-    void readings_emptyTextHasNoError();
     void readings_tooLarge();
 
     void limitDistributionsModel_hasDistributionsWithLimits();
@@ -155,6 +153,10 @@ void tst_inputcalculator::readings_fewReadings_data() {
     QTest::addColumn<bool>( "fewReadings" );
     QTest::addColumn<QString>( "error" );
 
+    QTest::newRow( "no text" )
+        << "" << 0 << false << false << "At least 2 readings are needed";
+    QTest::newRow( "only separators" )
+        << " ;\n," << 0 << false << false << "At least 2 readings are needed";
     QTest::newRow( "1 reading" )
         << "1" << 1 << false << false << "At least 2 readings are needed";
     QTest::newRow( "2 readings" ) << "1 2" << 2 << true << true << "";
@@ -255,26 +257,6 @@ void tst_inputcalculator::readings_invalidText() {
     InputCalculator calculator {};
     calculator.calculateFromReadings( text );
     QCOMPARE( calculator.getError(), error );
-    QCOMPARE( calculator.getNumberOfReadings(), 0 );
-    verifyNoResult( calculator );
-}
-
-
-void tst_inputcalculator::readings_emptyTextHasNoError_data() {
-    QTest::addColumn<QString>( "text" );
-
-    QTest::newRow( "empty" ) << "";
-    QTest::newRow( "whitespace" ) << " \n\t ";
-    QTest::newRow( "only separators" ) << " , ; ";
-}
-
-
-void tst_inputcalculator::readings_emptyTextHasNoError() {
-    QFETCH( QString, text );
-
-    InputCalculator calculator {};
-    calculator.calculateFromReadings( text );
-    QCOMPARE( calculator.getError(), QString() );
     QCOMPARE( calculator.getNumberOfReadings(), 0 );
     verifyNoResult( calculator );
 }

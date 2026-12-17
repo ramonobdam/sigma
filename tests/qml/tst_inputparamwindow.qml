@@ -170,6 +170,14 @@ TestCase {
         return probe
     }
 
+    function openCalculator( w ) {
+        // Open the calculation window with the Calculate button
+        mouseClick( helpers.item( w, "calculateButton" ) )
+        const calculatorWindow = helpers.item( w, "inputCalculator" )
+        tryVerify( () => calculatorWindow.visible && calculatorWindow.active )
+        return calculatorWindow
+    }
+
     // ---------------------------------------------------- defaults and title
 
     function test_defaults() {
@@ -626,6 +634,184 @@ TestCase {
         tryVerify( () => !w.visible )
         compare( inputTable.rows, 1 )
         compare( selectedParameter().getNominalValue(), 2 )
+    }
+
+    // ----------------------------------------------------------- calculation
+
+    // applyCalculation(): hasEstimate, fillsDistribution, hasDistribution and
+    // !dofInfinite (each true and false). Only the calculated values are
+    // filled in, with full precision, and saved. none: the distribution before
+    // the calculation is none. Other values keep the values of the parameter:
+    // an estimate of 2, student's t or none and 7 degrees of freedom.
+    function test_applyCalculation_data() {
+        return [
+            { tag: "readings", tab: "readingsTab", none: false,
+              fields: { readingsArea: "10.12 10.08 10.15" },
+              estimate: 30.35 / 3,
+              stdUncertainty: Math.sqrt( 0.0037 / 9 ),
+              distribution: "student's t", dofInfinite: false, dof: 2 },
+            { tag: "halfWidth", tab: "halfWidthTab", none: false,
+              fields: { halfWidthField: "0.5" },
+              estimate: 2, stdUncertainty: 0.5 / Math.sqrt( 3 ),
+              distribution: "uniform", dofInfinite: true },
+            { tag: "limits", tab: "limitsTab", none: true,
+              fields: { lowerLimitField: "18", upperLimitField: "22" },
+              estimate: 20, stdUncertainty: 2 / Math.sqrt( 3 ),
+              distribution: "uniform", dofInfinite: true },
+            { tag: "coverageFactor", tab: "expandedTab", none: false,
+              fields: { expandedField: "0.3" },
+              estimate: 2, stdUncertainty: 0.15,
+              distribution: "student's t", dofInfinite: false, dof: 7 },
+            { tag: "coverageFactorNone", tab: "expandedTab", none: true,
+              fields: { expandedField: "0.3" },
+              estimate: 2, stdUncertainty: 0.15,
+              distribution: "normal", dofInfinite: false, dof: 7 }
+        ]
+    }
+
+    function test_applyCalculation( data ) {
+        addParameter( "A1", "m", 2, 0.5, data.none ? "none" : "student's t",
+                      false, 7 )
+        select( 0, 0 )
+        const w = createWindow()
+        helpers.openWindow( w, true )
+        const calculatorWindow = openCalculator( w )
+        compare( calculatorWindow.unit, "m" )
+        compare( calculatorWindow.currentDistribution, w.distribution )
+        mouseClick( helpers.item( calculatorWindow, data.tab ) )
+        for ( const name in data.fields ) {
+            helpers.item( calculatorWindow, name ).text = data.fields[ name ]
+        }
+        mouseClick( helpers.item( calculatorWindow, "applyButton" ) )
+        tryVerify( () => !calculatorWindow.visible )
+        verify( w.visible )
+        helpers.reactivate( w )
+
+        fuzzyCompare( Number( w.nominal ), data.estimate, 1e-14 )
+        fuzzyCompare( Number( w.stdUncertainty ), data.stdUncertainty, 1e-14 )
+        compare( w.distribution, data.distribution )
+        compare( helpers.item( w, "distributionCombo" ).displayText,
+                 data.distribution )
+        compare( w.dofInfinite, data.dofInfinite )
+        verify( w.allAcceptableInputs )
+
+        // Nothing is saved before the Save button is clicked
+        compare( selectedParameter().getDOF(), 7 )
+        mouseClick( helpers.item( w, "saveButton" ) )
+        tryVerify( () => !w.visible )
+        const p = selectedParameter()
+        fuzzyCompare( p.getNominalValue(), data.estimate, 1e-14 )
+        fuzzyCompare( p.getStdUncertainty(), data.stdUncertainty, 1e-14 )
+        compare( p.getDistributionAsString(), data.distribution )
+        compare( p.getDOFInfinite(), data.dofInfinite )
+        if ( !data.dofInfinite ) {
+            compare( p.getDOF(), data.dof )
+        }
+    }
+
+    // Cancel of the calculation window doesn't change the fields, the focus
+    // returns to the Calculate button
+    function test_cancelCalculation() {
+        const w = createWindow()
+        helpers.openWindow( w, false )
+        helpers.replaceText( helpers.item( w, "nominalField" ), "3" )
+        const calculatorWindow = openCalculator( w )
+        helpers.item( calculatorWindow, "readingsArea" ).text = "1 2 3 4"
+        verify( calculatorWindow.calculator.valid )
+        mouseClick( helpers.item( calculatorWindow,
+                                  "cancelCalculationButton" ) )
+        tryVerify( () => !calculatorWindow.visible )
+        verify( w.visible )
+        helpers.reactivate( w )
+        compare( w.nominal, "3" )
+        verify( w.dofInfinite )
+        verify( helpers.item( w, "calculateButton" ).activeFocus )
+    }
+
+    // The entered data of the calculation is kept after Apply and Cancel while
+    // the window is open, and cleared when the window is opened again
+    function test_calculationDataKept() {
+        addParameter( "A1" )
+        select( 0, 0 )
+        const w = createWindow()
+        helpers.openWindow( w, true )
+        for ( const button of [ "applyButton", "cancelCalculationButton" ] ) {
+            const calculatorWindow = openCalculator( w )
+            const area = helpers.item( calculatorWindow, "readingsArea" )
+            if ( button === "applyButton" ) {
+                compare( area.text, "" )
+                area.text = "1 2 3 4"
+            }
+            else {
+                compare( area.text, "1 2 3 4" )
+                verify( calculatorWindow.calculator.valid )
+            }
+            mouseClick( helpers.item( calculatorWindow, button ) )
+            tryVerify( () => !calculatorWindow.visible )
+            helpers.reactivate( w )
+        }
+        const calculatorWindow = openCalculator( w )
+        const area = helpers.item( calculatorWindow, "readingsArea" )
+        compare( area.text, "1 2 3 4" )
+        helpers.closeWindow( calculatorWindow )
+        helpers.reactivate( w )
+        helpers.closeWindow( w )
+
+        helpers.openWindow( w, true )
+        openCalculator( w )
+        compare( area.text, "" )
+        verify( !calculatorWindow.calculator.valid )
+    }
+
+    // The Calculate button is between the input estimate and the standard
+    // uncertainty in the tab order. The standard uncertainty is skipped when
+    // it's disabled. Enter opens the calculation window.
+    function test_calculateButtonKeys_data() {
+        return [
+            { tag: "normal", distribution: "normal",
+              next: "stdUncertaintyField" },
+            { tag: "none", distribution: "none", next: "distributionCombo" }
+        ]
+    }
+
+    function test_calculateButtonKeys( data ) {
+        addParameter( "A1", "m", 2, 0.5, data.distribution )
+        select( 0, 2 )
+        const w = createWindow()
+        helpers.openWindow( w, true )
+        const nominalField = helpers.item( w, "nominalField" )
+        const button = helpers.item( w, "calculateButton" )
+        const next = helpers.item( w, data.next )
+        tryVerify( () => nominalField.activeFocus )
+        keyClick( Qt.Key_Tab )
+        verify( button.activeFocus )
+        keyClick( Qt.Key_Tab )
+        verify( next.activeFocus )
+        keyClick( Qt.Key_Backtab )
+        verify( button.activeFocus )
+        keyClick( Qt.Key_Backtab )
+        verify( nominalField.activeFocus )
+        keyClick( Qt.Key_Tab )
+        keyClick( Qt.Key_Return )
+        const calculatorWindow = helpers.item( w, "inputCalculator" )
+        tryVerify( () => calculatorWindow.visible && calculatorWindow.active )
+        keyClick( Qt.Key_Escape )
+        tryVerify( () => !calculatorWindow.visible )
+        verify( w.visible )
+    }
+
+    // The message of the input estimate fits next to the Calculate button
+    function test_nominalMessageFits() {
+        const w = createWindow()
+        helpers.openWindow( w, false )
+        const nominalField = helpers.item( w, "nominalField" )
+        helpers.replaceText( nominalField, "1e" )
+        const message = findChild( nominalField, "unacceptableInputMessage" )
+        verify( message.visible )
+        verify( message.width > 0 )
+        const right = message.mapToItem( null, message.width, 0 ).x
+        const button = helpers.item( w, "calculateButton" )
+        verify( right < button.mapToItem( null, 0, 0 ).x )
     }
 
     // ----------------------------------------------------------------- units

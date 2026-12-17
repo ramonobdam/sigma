@@ -101,6 +101,26 @@ BaseWindow {
                                          )
     }
 
+    function applyCalculation() {
+        // Set the input fields to the result of the calculation window, with
+        // full precision. Fields without a calculated value are not changed.
+        const calculator = inputCalculator.calculator
+        if ( calculator.hasEstimate ) {
+            control.nominal = calculator.estimate
+        }
+        control.stdUncertainty = calculator.stdUncertainty
+        if ( inputCalculator.fillsDistribution ) {
+            control.distribution = calculator.distribution
+            control.getCurrentIndexDistribution()
+        }
+        if ( calculator.hasDistribution ) {
+            control.dofInfinite = calculator.dofInfinite
+            if ( !calculator.dofInfinite ) {
+                control.dof = calculator.dof
+            }
+        }
+    }
+
     function saveAndReturn( currentColumn = 0 ) {
         // Save the parameter (when it is valid), close the popup and return
         // focus to TableView
@@ -175,7 +195,7 @@ BaseWindow {
                                       )
     }
 
-    width: 385
+    width: 450
     height: container.childrenRect.height +
             titleBar.height +
             container.anchors.margins * 2
@@ -187,6 +207,9 @@ BaseWindow {
         // position)
         if ( control.visible ) {
             control.getParam()
+            // The data of the calculation is only kept while this window is
+            // open: it belongs to one input parameter
+            inputCalculator.reset()
             if ( !control.edit ) {
                 control.name = calculation.getNewInputParameterName()
             }
@@ -198,6 +221,16 @@ BaseWindow {
     // Working copy of the input parameter to be defined or edited
     InputParameter {
         id: param
+    }
+
+    // Window to calculate the values of the fields
+    InputCalculatorWindow {
+        id: inputCalculator
+        objectName: "inputCalculator"
+
+        unit: control.unit
+        currentDistribution: control.distribution
+        onApplied: { control.applyCalculation() }
     }
 
     Item {
@@ -309,6 +342,31 @@ BaseWindow {
             onAccepted: { control.saveAndReturn( 2 ) }
 
             KeyNavigation.backtab: unitCombo
+            KeyNavigation.tab: calculateButton
+            KeyNavigation.up: KeyNavigation.backtab
+            KeyNavigation.down: KeyNavigation.tab
+        }
+
+        SecondaryButton {
+            id: calculateButton
+            objectName: "calculateButton"
+
+            anchors {
+                verticalCenter: nominalField.verticalCenter
+                right: parent.right
+            }
+
+            text: "Calculate…"
+            toolTipText: Properties.tipCalculateInputValues
+
+            onClicked: {
+                // Set the active focus to this button to make sure a pending
+                // input field is evaluated.
+                calculateButton.forceActiveFocus()
+                inputCalculator.show()
+            }
+
+            KeyNavigation.backtab: nominalField
             KeyNavigation.tab: stdUncertaintyField
             KeyNavigation.up: KeyNavigation.backtab
             KeyNavigation.down: KeyNavigation.tab
@@ -352,7 +410,7 @@ BaseWindow {
 
             onAccepted: { control.saveAndReturn( 3 ) }
 
-            KeyNavigation.backtab: nominalField
+            KeyNavigation.backtab: calculateButton
             KeyNavigation.tab: distributionCombo
             KeyNavigation.up: KeyNavigation.backtab
             KeyNavigation.down: KeyNavigation.tab
