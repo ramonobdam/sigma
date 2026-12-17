@@ -40,7 +40,7 @@ ValueAxis {
     readonly property int minDigits: 3
     readonly property int maxDigits: 15
     // The least space between two labels
-    readonly property int labelSpacing: Properties.spacingXS
+    readonly property int labelSpacing: Properties.spacingS
     // The font of the labels (of GraphTickLabel)
     readonly property FontMetrics labelMetrics: FontMetrics {
         font.family: Fonts.inter.font.family

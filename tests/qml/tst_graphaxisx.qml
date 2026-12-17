@@ -165,9 +165,9 @@ TestCase {
             // fewer intervals
             { tag: "fixedNotation", min: 50000533, max: 50000713,
               width: 360, intervals: 4, digits: 8 },
-            // fixedDigits > digits, not narrower: '1.2e+08'
+            // fixedDigits > digits, not narrower: '1.2e+08' (4 intervals)
             { tag: "exponent", min: 1e8, max: 1.6e8, width: 360,
-              intervals: 6, digits: 3 },
+              intervals: 4, digits: 3 },
             // fixedDigits > digits false (below 1)
             { tag: "belowOne", min: -0.09, max: 0.09, width: 360,
               intervals: 6, digits: 3 },
