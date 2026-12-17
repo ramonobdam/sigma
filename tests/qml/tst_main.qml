@@ -1636,19 +1636,13 @@ TestCase {
         tryVerify( () => histogram.visible )
         verify( !item( "monteCarloBusyIndicator" ).running )
 
-        // A tick in the middle and at the ends of the x-axis, labelled by
-        // GraphTickLabels
+        // The x-axis is a GraphAxisX of the histogram, with the range of the
+        // histogram
         const axisX = histogram.axisX
+        compare( axisX.graph, histogram )
         compare( axisX.min, calculation.histogramXMin )
         compare( axisX.max, calculation.histogramXMax )
-        compare( axisX.tickAnchor, ( axisX.min + axisX.max ) / 2 )
-        const interval = axisX.tickInterval
-        fuzzyCompare( interval, ( axisX.max - axisX.min ) /
-                      Properties.graphTickIntervals, 1e-9 )
-        const half = Properties.graphTickIntervals / 2
-        verify( axisX.tickAnchor - half * interval >= axisX.min )
-        verify( axisX.tickAnchor + half * interval <= axisX.max )
-        verify( axisX.labelDelegate )
+        verify( axisX.intervals >= 2 )
         // Room for half of the last label
         compare( histogram.marginRight, Properties.spacingXL )
     }

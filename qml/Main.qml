@@ -1312,9 +1312,7 @@ ApplicationWindow {
                             marginTop: Properties.spacingXS
                             marginBottom: 0
 
-                            axisX: ValueAxis {
-                                id: histogramAxisX
-
+                            axisX: GraphAxisX {
                                 property string title:
                                     Properties.outputName +
                                     " [" + Properties.outputUnit + "]"
@@ -1322,22 +1320,9 @@ ApplicationWindow {
                                                title :
                                                ""
                                 titleColor: Properties.colorTextWeak
+                                graph: histogram
                                 min: calculation.histogramXMin
                                 max: calculation.histogramXMax
-                                // A tick in the middle and at the ends (for
-                                // an even number of intervals). Slightly
-                                // shorter, so rounding doesn't put the outer
-                                // ticks past the ends.
-                                tickInterval: (max - min) /
-                                    Properties.graphTickIntervals *
-                                    ( 1 - 1e-12 )
-                                tickAnchor: (min + max) / 2
-                                gridVisible: false
-                                subGridVisible: false
-                                labelFormat: "%.3g"
-                                labelDelegate: GraphTickLabel {
-                                    tickInterval: histogramAxisX.tickInterval
-                                }
                                 titleFont.family: window.font.family
                                 titleFont.pixelSize: window.font.pixelSize
                             }

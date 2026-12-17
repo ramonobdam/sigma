@@ -123,28 +123,16 @@ Item {
         // the bottom of the graph (e.g. of the column separator)
         marginBottom: 6
 
-        axisX: ValueAxis {
-            id: axisX
+        // The x-axis of the graphs (GraphAxisX), with a tick at the estimate
+        // (the middle of the range)
+        axisX: GraphAxisX {
             objectName: "axisX"
 
+            graph: graph
             titleText: control.title
             titleColor: Properties.colorTextWeak
             min: curve.xMin
             max: curve.xMax
-            // The intervals of the histogram, from a tick at the estimate (the
-            // middle of the range, e.g. exactly 0) to ticks at the ends (for
-            // an even number of intervals). Slightly shorter, so rounding
-            // doesn't put the outer ticks past the ends.
-            tickInterval: (max - min) / Properties.graphTickIntervals *
-                          ( 1 - 1e-12 )
-            tickAnchor: curve.mean
-            gridVisible: false
-            subGridVisible: false
-            // The format of the histogram
-            labelFormat: "%.3g"
-            labelDelegate: GraphTickLabel {
-                tickInterval: axisX.tickInterval
-            }
             titleFont.family: Fonts.inter.font.family
             titleFont.pixelSize: Properties.fontSizeBody
         }

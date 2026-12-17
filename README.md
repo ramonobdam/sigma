@@ -514,7 +514,8 @@ Each file is a separate test program that is registered with CTest.
 | `tst_correlationeditwindow.qml` | CorrelationEditWindow: opening, validating and saving a correlation |
 | `tst_correlationswindow.qml` | CorrelationsWindow: adding, editing and deleting correlations, keyboard navigation, locked correlations |
 | `tst_densitygraph.qml` | DensityGraph: the graph or the message, the series and the axes |
-| `tst_graphticklabel.qml` | GraphTickLabel: the label of a tick, without rounding errors at 0 |
+| `tst_graphaxisx.qml` | GraphAxisX: the digits of the labels, the number of intervals and the shifts of the labels at the ends |
+| `tst_graphticklabel.qml` | GraphTickLabel: the label of a tick, without rounding errors at 0, and the shift of a label at an end |
 | `tst_iconmessage.qml` | IconMessage: the icon, colour and wrapping of a warning or an error |
 | `tst_inputcalculatorwindow.qml` | InputCalculatorWindow: the tabs, calculating and applying the values of an input parameter, keyboard navigation |
 | `tst_inputparamwindow.qml` | InputParamWindow: opening, validating, calculating and saving an input parameter, the columns and the density graph |

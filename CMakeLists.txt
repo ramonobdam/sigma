@@ -99,6 +99,7 @@ qt_add_qml_module( SigmaLib
         qml/FieldButton.qml
         qml/Fonts.qml
         qml/FormSubHeading.qml
+        qml/GraphAxisX.qml
         qml/GraphTickLabel.qml
         qml/HeaderDelegate.qml
         qml/Heading.qml

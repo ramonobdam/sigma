@@ -189,10 +189,9 @@ TestCase {
         compareEstimateLine( 30, densityGraph.curve.estimateDensity )
     }
 
-    // The x-axis has the range of the curve, the tick intervals and label
-    // format of the histogram with ticks at the estimate and the ends, and
-    // the title, the hidden y-axis starts 1 px below 0 (decision
-    // plotHeight > 1), with the area down to it
+    // The x-axis (a GraphAxisX of the graph) has the range of the curve, a
+    // tick at the estimate (the middle) and the title, the hidden y-axis
+    // starts 1 px below 0 (decision plotHeight > 1), with the area down to it
     function test_axes() {
         const curve = densityGraph.curve
         const axisX = part( "graph" ).axisX
@@ -205,17 +204,11 @@ TestCase {
                 "title bottom " + titleBottom )
         compare( axisX.min, curve.xMin )
         compare( axisX.max, curve.xMax )
-        const interval = axisX.tickInterval
-        fuzzyCompare( interval, ( curve.xMax - curve.xMin ) /
-                      Properties.graphTickIntervals, 1e-9 )
-        // The outer ticks aren't past the ends
-        const half = Properties.graphTickIntervals / 2
-        verify( axisX.tickAnchor - half * interval >= axisX.min )
-        verify( axisX.tickAnchor + half * interval <= axisX.max )
-        compare( axisX.tickAnchor, curve.mean )
+        compare( axisX.graph, part( "graph" ) )
+        fuzzyCompare( axisX.tickAnchor, curve.mean, 1e-12 )
+        // The labels of 19 to 21 fit with all intervals
+        compare( axisX.intervals, Properties.graphTickIntervals )
         compare( axisX.labelFormat, "%.3g" )
-        // The labels are GraphTickLabels
-        verify( axisX.labelDelegate )
 
         const graph = part( "graph" )
         // Room for half of the labels at the ends

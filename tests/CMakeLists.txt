@@ -137,6 +137,7 @@ add_executable( tst_qml
     qml/tst_correlationeditwindow.qml
     qml/tst_correlationswindow.qml
     qml/tst_densitygraph.qml
+    qml/tst_graphaxisx.qml
     qml/tst_graphticklabel.qml
     qml/tst_iconmessage.qml
     qml/tst_inputcalculatorwindow.qml
