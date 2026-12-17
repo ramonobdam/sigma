@@ -129,6 +129,7 @@ add_executable( tst_qml
     qml/ParentWindow.qml
     qml/TestHelpers.qml
     qml/tst_basewindow.qml
+    qml/tst_comboboxlistmodel.qml
     qml/tst_contextmenus.qml
     qml/tst_correlationeditwindow.qml
     qml/tst_correlationswindow.qml
