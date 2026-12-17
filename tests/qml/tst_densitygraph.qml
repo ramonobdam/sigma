@@ -96,6 +96,21 @@ TestCase {
                              densityGraph.curve.estimateDensity * growth )
     }
 
+    function findText( item, text ) {
+        // The (internal) text item of the graph with the text
+        for ( let i = 0; i < item.children.length; ++i ) {
+            const child = item.children[ i ]
+            if ( child instanceof Text && child.text === text ) {
+                return child
+            }
+            const found = findText( child, text )
+            if ( found ) {
+                return found
+            }
+        }
+        return null
+    }
+
     function comparePoints( series, points ) {
         compare( series.count, points.length )
         for ( let i = 0; i < points.length; ++i ) {
@@ -182,6 +197,12 @@ TestCase {
         const curve = densityGraph.curve
         const axisX = part( "graph" ).axisX
         compare( axisX.titleText, "X1 [mm]" )
+        // The title ends at the bottom of the graph
+        const title = findText( part( "graph" ), "X1 [mm]" )
+        verify( title )
+        const titleBottom = title.mapToItem( densityGraph, 0, title.height ).y
+        verify( Math.abs( titleBottom - densityGraph.height ) <= 1,
+                "title bottom " + titleBottom )
         compare( axisX.min, curve.xMin )
         compare( axisX.max, curve.xMax )
         const interval = axisX.tickInterval

@@ -119,7 +119,9 @@ Item {
         marginLeft: Properties.graphLabelMargin
         marginRight: Properties.graphLabelMargin
         marginTop: Properties.spacingXS
-        marginBottom: 0
+        // Qt draws the title of the x-axis 6 px below the graph: it ends at
+        // the bottom of the graph (e.g. of the column separator)
+        marginBottom: 6
 
         axisX: ValueAxis {
             id: axisX
