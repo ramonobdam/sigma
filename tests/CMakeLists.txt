@@ -23,6 +23,8 @@ add_library( SigmaCore STATIC
     ${SIGMA_SRC_DIR}/data.cpp
     ${SIGMA_SRC_DIR}/data.h
     ${SIGMA_SRC_DIR}/datatype.h
+    ${SIGMA_SRC_DIR}/densitycurve.cpp
+    ${SIGMA_SRC_DIR}/densitycurve.h
     ${SIGMA_SRC_DIR}/diffutil.cpp
     ${SIGMA_SRC_DIR}/diffutil.h
     ${SIGMA_SRC_DIR}/distribution.cpp
@@ -103,6 +105,7 @@ function( sigma_add_test test_name )
 endfunction()
 
 sigma_add_test( tst_distribution )
+sigma_add_test( tst_densitycurve )
 sigma_add_test( tst_statistics )
 sigma_add_test( tst_stringutils )
 sigma_add_test( tst_model )
@@ -133,6 +136,8 @@ add_executable( tst_qml
     qml/tst_contextmenus.qml
     qml/tst_correlationeditwindow.qml
     qml/tst_correlationswindow.qml
+    qml/tst_densitygraph.qml
+    qml/tst_graphticklabel.qml
     qml/tst_iconmessage.qml
     qml/tst_inputcalculatorwindow.qml
     qml/tst_inputparamwindow.qml

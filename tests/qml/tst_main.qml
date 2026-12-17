@@ -1635,6 +1635,22 @@ TestCase {
         // The bindings follow the notification of histogramValid
         tryVerify( () => histogram.visible )
         verify( !item( "monteCarloBusyIndicator" ).running )
+
+        // A tick in the middle and at the ends of the x-axis, labelled by
+        // GraphTickLabels
+        const axisX = histogram.axisX
+        compare( axisX.min, calculation.histogramXMin )
+        compare( axisX.max, calculation.histogramXMax )
+        compare( axisX.tickAnchor, ( axisX.min + axisX.max ) / 2 )
+        const interval = axisX.tickInterval
+        fuzzyCompare( interval, ( axisX.max - axisX.min ) /
+                      Properties.graphTickIntervals, 1e-9 )
+        const half = Properties.graphTickIntervals / 2
+        verify( axisX.tickAnchor - half * interval >= axisX.min )
+        verify( axisX.tickAnchor + half * interval <= axisX.max )
+        verify( axisX.labelDelegate )
+        // Room for half of the last label
+        compare( histogram.marginRight, Properties.spacingXL )
     }
 
     // ---------------------------------------------------------- context menus

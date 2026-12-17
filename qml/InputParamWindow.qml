@@ -188,6 +188,17 @@ BaseWindow {
         }
     }
 
+    function toNumber( text ) {
+        // The number of the text of an input field with the locale, or NaN
+        // when it isn't a number
+        try {
+            return Number.fromLocaleString( Qt.locale(), text )
+        }
+        catch ( error ) {
+            return NaN
+        }
+    }
+
     function showValidName() {
         nameField.valid = calculation.validInputName(
                                           control.name,
@@ -254,7 +265,8 @@ BaseWindow {
         focus: true
         Keys.onEscapePressed: { control.close() }
 
-        // Left column: the name and unit of the input parameter
+        // Left column: the name and unit of the input parameter, and the graph
+        // of its distribution
         Item {
             id: leftColumn
             objectName: "leftColumn"
@@ -330,6 +342,53 @@ BaseWindow {
 
                 KeyNavigation.backtab: nameField
                 KeyNavigation.tab: nominalField
+            }
+
+            FormSubHeading {
+                id: graphLabel
+
+                anchors {
+                    top: unitCombo.bottom
+                }
+
+                text: "Probability density function"
+                subText: "Based on the currently entered values"
+            }
+
+            // Follows the input fields while typing. The name isn't needed:
+            // an invalid name doesn't hide the graph.
+            DensityGraph {
+                id: densityGraph
+                objectName: "densityGraph"
+
+                anchors {
+                    top: graphLabel.bottom
+                    topMargin: Properties.spacingM
+                    left: parent.left
+                    right: parent.right
+                    bottom: parent.bottom
+                }
+
+                valid: nominalField.acceptableInput &&
+                       (
+                           control.noneDistribution ||
+                           stdUncertaintyField.acceptableInput
+                       ) &&
+                       ( control.dofInfinite || dofStepper.acceptableInput )
+                title: control.name + " [" + control.unit + "]"
+                distribution: control.distribution
+                mean: control.toNumber( control.nominal )
+                stdDev: control.noneDistribution ?
+                            0 :
+                            control.toNumber( control.stdUncertainty )
+                dofInfinite: control.dofInfinite
+                // The typed text, before the stepper takes it as its value
+                dof: dofStepper.acceptableInput ?
+                         dofStepper.valueFromText(
+                             dofStepper.text,
+                             dofStepper.locale
+                         ) :
+                         dofStepper.value
             }
         }
 

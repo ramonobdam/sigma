@@ -191,6 +191,17 @@ QtObject {
     property int menuItemMargins: 18
     property int menuItemShortcutWidth: 72
 
+    // Graph constants
+    property int graphCurveWidth: 1
+    // The dashes of a dashed line and the gaps between them (px)
+    property int graphDashLength: 6
+    property int graphDashGap: 4
+    property real graphAreaOpacity: 0.25
+    // The number of intervals between the ticks of the x-axis
+    property int graphTickIntervals: 6
+    // Room for half of a label at an end of the x-axis (e.g. '-1.23e+07')
+    property int graphLabelMargin: spacingL
+
     // Time constants
     property int animationDuration: 100
     property int toolTipDelay: 1000

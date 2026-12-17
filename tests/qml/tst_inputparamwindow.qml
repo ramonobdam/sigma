@@ -887,6 +887,99 @@ TestCase {
         }
     }
 
+    // --------------------------------------------------------- density graph
+
+    // Masking MC/DC of the valid binding of the graph:
+    // nominalField.acceptableInput && ( noneDistribution ||
+    // stdUncertaintyField.acceptableInput ) && ( dofInfinite ||
+    // dofStepper.acceptableInput ). Not covered: noneDistribution true with
+    // an unacceptable standard uncertainty (the field has no validator then,
+    // test_noneDistribution_disablesValidator).
+    function test_densityGraphValid_data() {
+        return [
+            { tag: "allAcceptable", field: "", text: "", infinite: false,
+              expected: true },
+            { tag: "nominalUnacceptable", field: "nominalField", text: "1e",
+              infinite: false, expected: false },
+            { tag: "stdUncertaintyUnacceptable", field: "stdUncertaintyField",
+              text: "1e", infinite: false, expected: false },
+            { tag: "dofUnacceptable", field: "dofStepper", text: "0",
+              infinite: false, expected: false },
+            { tag: "dofUnacceptableButInfinite", field: "dofStepper",
+              text: "0", infinite: true, expected: true }
+        ]
+    }
+
+    function test_densityGraphValid( data ) {
+        const w = createWindow()
+        helpers.openWindow( w, false )
+        const checkBox = helpers.item( w, "dofCheckBox" )
+        const graph = helpers.item( w, "densityGraph" )
+        mouseClick( checkBox )
+        verify( !w.dofInfinite )
+        if ( data.field !== "" ) {
+            helpers.replaceText( helpers.item( w, data.field ), data.text )
+        }
+        if ( data.infinite ) {
+            mouseClick( checkBox )
+            verify( w.dofInfinite )
+        }
+        compare( graph.valid, data.expected )
+        compare( graph.showGraph, data.expected )
+        compare( findChild( graph, "invalidMessage" ).visible,
+                 !data.expected )
+    }
+
+    // The graph follows the fields while typing (before Enter or leaving a
+    // field), with the name and unit as the title. An invalid name doesn't
+    // hide the graph.
+    function test_densityGraphFollowsFields() {
+        addParameter( "A1", "m", 2, 0.5, "uniform", false, 3 )
+        select( 0, 0 )
+        const w = createWindow()
+        helpers.openWindow( w, true )
+        const graph = helpers.item( w, "densityGraph" )
+        const curve = graph.curve
+        compare( curve.distribution, "uniform" )
+        compare( curve.mean, 2 )
+        compare( curve.stdDev, 0.5 )
+        verify( !curve.dofInfinite )
+        compare( curve.dof, 3 )
+        compare( graph.title, "A1 [m]" )
+
+        helpers.replaceText( helpers.item( w, "nominalField" ), "5" )
+        compare( curve.mean, 5 )
+        helpers.replaceText( helpers.item( w, "stdUncertaintyField" ), "2" )
+        compare( curve.stdDev, 2 )
+        const stepper = helpers.item( w, "dofStepper" )
+        helpers.replaceText( stepper, "7" )
+        compare( stepper.value, 3 )
+        compare( curve.dof, 7 )
+        helpers.replaceText( stepper, "1e2" )
+        compare( curve.dof, 100 )
+        const unitCombo = helpers.item( w, "unitCombo" )
+        helpers.replaceText( unitCombo.comboBox.contentItem, "mm" )
+        compare( graph.title, "A1 [mm]" )
+
+        helpers.replaceText( helpers.item( w, "nameField" ).textField, "1x" )
+        verify( !helpers.item( w, "nameField" ).valid )
+        compare( graph.title, "1x [mm]" )
+        verify( graph.showGraph )
+    }
+
+    // The distribution none is a constant: the standard uncertainty isn't
+    // used (0)
+    function test_densityGraphNone() {
+        addParameter( "A1", "m", 2, 0.5, "none" )
+        select( 0, 0 )
+        const w = createWindow()
+        helpers.openWindow( w, true )
+        const curve = helpers.item( w, "densityGraph" ).curve
+        compare( curve.stdDev, 0 )
+        verify( curve.valid )
+        verify( curve.constant )
+    }
+
     // ----------------------------------------------------------------- units
 
     // Adding or updating a parameter adds its unit to the units (if it isn't

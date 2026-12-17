@@ -93,11 +93,13 @@ qt_add_qml_module( SigmaLib
         qml/DeleteCorrelationDialog.qml
         qml/DeleteInputParameterDialog.qml
         qml/DeleteOutputParameterDialog.qml
+        qml/DensityGraph.qml
         qml/DiscardUnsavedChanges.qml
         qml/UndoHistoryWindow.qml
         qml/FieldButton.qml
         qml/Fonts.qml
         qml/FormSubHeading.qml
+        qml/GraphTickLabel.qml
         qml/HeaderDelegate.qml
         qml/Heading.qml
         qml/IconMessage.qml
@@ -164,6 +166,8 @@ qt_add_qml_module( SigmaLib
         src/data.cpp
         src/data.h
         src/datatype.h
+        src/densitycurve.cpp
+        src/densitycurve.h
         src/diffutil.cpp
         src/diffutil.h
         src/distribution.cpp

@@ -1303,12 +1303,18 @@ ApplicationWindow {
                                      calculation.histogramValid
                             width: parent.width
                             height: width * 0.8
+                            // The labels of the y-axis make room for the
+                            // first label of the x-axis. Room for half of the
+                            // last label (the Flickable clips it), e.g.
+                            // '-1.23e+07'.
                             marginLeft: 0
-                            marginRight: Properties.spacingM
+                            marginRight: Properties.spacingXL
                             marginTop: Properties.spacingXS
                             marginBottom: 0
 
                             axisX: ValueAxis {
+                                id: histogramAxisX
+
                                 property string title:
                                     Properties.outputName +
                                     " [" + Properties.outputUnit + "]"
@@ -1318,11 +1324,20 @@ ApplicationWindow {
                                 titleColor: Properties.colorTextWeak
                                 min: calculation.histogramXMin
                                 max: calculation.histogramXMax
-                                tickInterval: (max - min) / 6
-                                tickAnchor: (max - min) / 2
+                                // A tick in the middle and at the ends (for
+                                // an even number of intervals). Slightly
+                                // shorter, so rounding doesn't put the outer
+                                // ticks past the ends.
+                                tickInterval: (max - min) /
+                                    Properties.graphTickIntervals *
+                                    ( 1 - 1e-12 )
+                                tickAnchor: (min + max) / 2
                                 gridVisible: false
                                 subGridVisible: false
                                 labelFormat: "%.3g"
+                                labelDelegate: GraphTickLabel {
+                                    tickInterval: histogramAxisX.tickInterval
+                                }
                                 titleFont.family: window.font.family
                                 titleFont.pixelSize: window.font.pixelSize
                             }
