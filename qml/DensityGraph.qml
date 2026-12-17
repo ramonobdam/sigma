@@ -24,6 +24,35 @@ Item {
     // Title of the x-axis
     property string title: ""
     readonly property bool showGraph: control.valid && curve.valid
+    // The graph is shown in a visible window: it grows from the x-axis (like
+    // the histogram of the main window), also for another distribution type
+    readonly property bool shown:
+        control.showGraph && control.Window.visibility !== Window.Hidden
+    // The fraction of the densities that is drawn
+    property real growth: 0
+    // The distribution type of the last regrow() (the alias distribution
+    // notifies a change of any input of the curve)
+    property string grownDistribution: ""
+
+    function animateGrowth() {
+        // Grow when shown, shrink when hidden (from the current growth)
+        growthAnimation.stop()
+        growthAnimation.to = control.shown ? 1 : 0
+        growthAnimation.start()
+    }
+
+    function regrow() {
+        // Grow again from the x-axis for another distribution type
+        if ( control.distribution === control.grownDistribution ) {
+            return
+        }
+        control.grownDistribution = control.distribution
+        if ( control.shown ) {
+            growthAnimation.stop()
+            control.growth = 0
+            control.animateGrowth()
+        }
+    }
 
     function updateLowerSeries() {
         // The area runs down to the x-axis (1 px below 0), without a gap
@@ -42,12 +71,32 @@ Item {
     }
 
     function updateSeries() {
-        // Set the series to the points of the curve: the area between the
-        // curve and the x-axis and the curve itself
+        // Set the series to the points of the curve, at the growth: the area
+        // between the curve and the x-axis and the curve itself
         const points = curve.points
-        upperSeries.replace( points )
-        curveLine.replace( points )
+        const grownPoints = []
+        for ( let i = 0; i < points.length; ++i ) {
+            grownPoints.push(
+                Qt.point( points[ i ].x, points[ i ].y * control.growth )
+            )
+        }
+        upperSeries.replace( grownPoints )
+        curveLine.replace( grownPoints )
         control.updateLowerSeries()
+    }
+
+    onDistributionChanged: { control.regrow() }
+    onGrowthChanged: { control.updateSeries() }
+    onShownChanged: { control.animateGrowth() }
+    Component.onCompleted: { control.animateGrowth() }
+
+    NumberAnimation {
+        id: growthAnimation
+
+        target: control
+        property: "growth"
+        duration: Properties.animationDuration
+        easing.type: Easing.InOutQuad
     }
 
     DensityCurve {
@@ -169,7 +218,8 @@ Item {
             plotArea.x + ( curve.mean - graph.axisX.min ) /
             ( graph.axisX.max - graph.axisX.min ) * plotArea.width
         readonly property real bottomY: yAt( 0 )
-        readonly property real topY: yAt( curve.estimateDensity )
+        readonly property real topY:
+            yAt( curve.estimateDensity * control.growth )
 
         function yAt( density ) {
             const axisY = graph.axisY

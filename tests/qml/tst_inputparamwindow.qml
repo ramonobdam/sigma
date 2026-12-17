@@ -932,13 +932,14 @@ TestCase {
 
     // The graph follows the fields while typing (before Enter or leaving a
     // field), with the name and unit as the title. An invalid name doesn't
-    // hide the graph.
+    // hide the graph. The graph grows from the x-axis when the window opens.
     function test_densityGraphFollowsFields() {
         addParameter( "A1", "m", 2, 0.5, "uniform", false, 3 )
         select( 0, 0 )
         const w = createWindow()
         helpers.openWindow( w, true )
         const graph = helpers.item( w, "densityGraph" )
+        tryCompare( graph, "growth", 1 )
         const curve = graph.curve
         compare( curve.distribution, "uniform" )
         compare( curve.mean, 2 )

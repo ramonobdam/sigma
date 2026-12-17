@@ -44,6 +44,8 @@ TestCase {
         densityGraph.dof = 1
         densityGraph.dofInfinite = true
         verify( densityGraph.curve.valid )
+        // Fully grown
+        tryCompare( densityGraph, "growth", 1 )
     }
 
     function part( objectName ) {
@@ -77,6 +79,21 @@ TestCase {
         compare( path.startX, line.lineX )
         compare( path.startY, line.topY )
         compare( path.pathElements[ 0 ].y, line.bottomY )
+    }
+
+    // The series and the estimate line at the growth: the curve at a
+    // fraction of the densities
+    function compareGrowth() {
+        const growth = densityGraph.growth
+        const points = densityGraph.curve.points
+        const upperSeries = part( "curveArea" ).upperSeries
+        const curveLine = part( "curveLine" )
+        for ( const i of [ 0, 50, 100 ] ) {
+            fuzzyCompare( upperSeries.at( i ).y, points[ i ].y * growth, 1e-12 )
+            fuzzyCompare( curveLine.at( i ).y, points[ i ].y * growth, 1e-12 )
+        }
+        compareEstimateLine( 20,
+                             densityGraph.curve.estimateDensity * growth )
     }
 
     function comparePoints( series, points ) {
@@ -122,6 +139,8 @@ TestCase {
     function test_series( data ) {
         densityGraph.distribution = data.distribution
         densityGraph.stdDev = data.stdDev
+        // Another distribution type grows again (test_regrow)
+        tryCompare( densityGraph, "growth", 1 )
         const curve = densityGraph.curve
         const points = curve.points
         compare( curve.constant, data.distribution === "none" )
@@ -199,5 +218,85 @@ TestCase {
         densityGraph.height = 160
         tryVerify( () => graph.plotHeight > 1 )
         compare( lowerSeries.at( 0 ).y, axisY.min )
+    }
+
+    // The graph grows from the x-axis when it's shown and shrinks when it's
+    // hidden. Masking MC/DC of shown: showGraph &&
+    // Window.visibility !== Window.Hidden.
+    function test_growth_data() {
+        return [
+            // showGraph false
+            { tag: "invalid", hideWindow: false },
+            // Window.visibility !== Window.Hidden false
+            { tag: "windowHidden", hideWindow: true }
+        ]
+    }
+
+    function test_growth( data ) {
+        // Both conditions true (init): fully grown
+        verify( densityGraph.shown )
+        compareGrowth()
+
+        if ( data.hideWindow ) {
+            parentWindow.hide()
+        }
+        else {
+            densityGraph.valid = false
+        }
+        verify( !densityGraph.shown )
+        tryCompare( densityGraph, "growth", 0 )
+
+        if ( data.hideWindow ) {
+            parentWindow.show()
+            parentWindow.requestActivate()
+            tryVerify( () => parentWindow.active )
+        }
+        else {
+            densityGraph.valid = true
+        }
+        verify( densityGraph.shown )
+        // Growing: the series follow the growth
+        tryVerify( () => densityGraph.growth > 0 && densityGraph.growth < 1 )
+        compareGrowth()
+        tryCompare( densityGraph, "growth", 1 )
+        compareGrowth()
+    }
+
+    // Another distribution type grows again from the x-axis, when the graph
+    // is shown. The decisions of regrow(): distribution === grownDistribution
+    // (true: another value, false: another type) and shown (true and false).
+    function test_regrow_data() {
+        return [
+            { tag: "otherType", hideWindow: false, distribution: "uniform",
+              mean: 20, regrows: true },
+            { tag: "hidden", hideWindow: true, distribution: "uniform",
+              mean: 20, regrows: false },
+            { tag: "otherValue", hideWindow: false, distribution: "normal",
+              mean: 25, regrows: false }
+        ]
+    }
+
+    function test_regrow( data ) {
+        if ( data.hideWindow ) {
+            parentWindow.hide()
+            tryCompare( densityGraph, "growth", 0 )
+        }
+        densityGraph.distribution = data.distribution
+        densityGraph.mean = data.mean
+        if ( data.regrows ) {
+            verify( densityGraph.growth < 1 )
+            tryCompare( densityGraph, "growth", 1 )
+            compareGrowth()
+        }
+        else if ( data.hideWindow ) {
+            wait( Properties.animationDuration * 2 )
+            compare( densityGraph.growth, 0 )
+            parentWindow.show()
+            parentWindow.requestActivate()
+            tryVerify( () => parentWindow.active )
+        }
+        else {
+            compare( densityGraph.growth, 1 )
+        }
     }
 }
