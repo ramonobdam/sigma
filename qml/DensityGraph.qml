@@ -7,11 +7,64 @@ import QtQuick.Shapes
 import QtGraphs
 import Sigma
 
-// Graph of the probability density function of an input parameter, with a
-// mark at the estimate. A constant only shows the mark. Without valid values
-// a message replaces the graph.
+// Graph of the probability density function of an input parameter, with
+// marks at the estimate and at the estimate ± the standard uncertainty. The
+// tails outside the standard uncertainty have the color of the tails of the
+// histogram (colorGraphTail). A constant only shows the mark at the
+// estimate. Without valid values a message replaces the graph.
 Item {
     id: control
+
+    // An area between the curve and the x-axis, without a border (it would
+    // cover the x-axis)
+    component DensityArea: AreaSeries {
+        borderWidth: 0
+        borderColor: "transparent"
+        upperSeries: LineSeries {}
+        lowerSeries: LineSeries {}
+    }
+
+    // A mark: a dashed line from the curve down to the x-axis, so it starts
+    // with a full dash (a LineSeries can't be dashed). It's above the areas
+    // and below the curve.
+    component MarkLine: Shape {
+        id: markLine
+
+        // The value and the density of the mark
+        property real value: 0
+        property real density: 0
+        // At the same position as a tick of the x-axis at the value
+        readonly property real lineX: control.xAt( markLine.value )
+        readonly property real bottomY: control.yAt( 0 )
+        readonly property real topY:
+            control.yAt( markLine.density * control.growth )
+
+        anchors.fill: graph
+
+        visible: graph.visible
+
+        ShapePath {
+            strokeColor: Properties.colorStrokeStrong
+            strokeWidth: Properties.graphCurveWidth
+            strokeStyle: ShapePath.DashLine
+            // The dashes end at their ends (not half the stroke width beyond
+            // them): the top one doesn't stick out above the curve
+            capStyle: ShapePath.FlatCap
+            // In units of the stroke width
+            dashPattern: [
+                Properties.graphDashLength / strokeWidth,
+                Properties.graphDashGap / strokeWidth
+            ]
+            fillColor: "transparent"
+            startX: markLine.lineX
+            startY: markLine.topY
+
+            PathLine {
+                x: markLine.lineX
+                y: markLine.bottomY
+            }
+        }
+    }
 
     // The values of the input fields are acceptable
     property bool valid: true
@@ -34,6 +87,21 @@ Item {
     // notifies a change of any input of the curve)
     property string grownDistribution: ""
 
+    // The position in the graph of a value of the x-axis and of a density
+    function xAt( value ) {
+        const area = graph.plotArea
+        const axisX = graph.axisX
+        return area.x + ( value - axisX.min ) / ( axisX.max - axisX.min ) *
+               area.width
+    }
+
+    function yAt( density ) {
+        const area = graph.plotArea
+        const axisY = graph.axisY
+        return area.y + ( axisY.max - density ) / ( axisY.max - axisY.min ) *
+               area.height
+    }
+
     function animateGrowth() {
         // Grow when shown, shrink when hidden (from the current growth)
         growthAnimation.stop()
@@ -55,33 +123,53 @@ Item {
     }
 
     function updateLowerSeries() {
-        // The area runs down to the x-axis (1 px below 0), without a gap
+        // The areas run down to the x-axis (1 px below 0), without a gap
         // above it
-        const points = curve.points
-        if ( points.length > 0 ) {
-            const y = graph.axisY.min
-            lowerSeries.replace( [
-                Qt.point( points[ 0 ].x, y ),
-                Qt.point( points[ points.length - 1 ].x, y )
-            ] )
-        }
-        else {
-            lowerSeries.clear()
+        const y = graph.axisY.min
+        for ( const area of [ lowerTailArea, uncertaintyArea,
+                              upperTailArea ] ) {
+            const upperSeries = area.upperSeries
+            if ( upperSeries.count > 0 ) {
+                area.lowerSeries.replace( [
+                    Qt.point( upperSeries.at( 0 ).x, y ),
+                    Qt.point( upperSeries.at( upperSeries.count - 1 ).x, y )
+                ] )
+            }
+            else {
+                area.lowerSeries.clear()
+            }
         }
     }
 
     function updateSeries() {
-        // Set the series to the points of the curve, at the growth: the area
-        // between the curve and the x-axis and the curve itself
+        // Set the series to the points of the curve, at the growth: the areas
+        // of the tails and of the estimate ± the standard uncertainty (they
+        // share the points at their boundaries) and the curve itself
         const points = curve.points
+        const lower = curve.uncertaintyMin
+        const upper = curve.uncertaintyMax
         const grownPoints = []
+        const lowerTail = []
+        const uncertainty = []
+        const upperTail = []
         for ( let i = 0; i < points.length; ++i ) {
-            grownPoints.push(
-                Qt.point( points[ i ].x, points[ i ].y * control.growth )
-            )
+            const x = points[ i ].x
+            const point = Qt.point( x, points[ i ].y * control.growth )
+            grownPoints.push( point )
+            if ( x <= lower ) {
+                lowerTail.push( point )
+            }
+            if ( x >= lower && x <= upper ) {
+                uncertainty.push( point )
+            }
+            if ( x >= upper ) {
+                upperTail.push( point )
+            }
         }
-        upperSeries.replace( grownPoints )
-        curveLine.replace( grownPoints )
+        lowerTailArea.upperSeries.replace( lowerTail )
+        uncertaintyArea.upperSeries.replace( uncertainty )
+        upperTailArea.upperSeries.replace( upperTail )
+        curveLine.points = grownPoints
         control.updateLowerSeries()
     }
 
@@ -152,31 +240,36 @@ Item {
             subGridVisible: false
         }
 
-        // The area without a border (it would cover the x-axis), the curve as
-        // a separate line
-        AreaSeries {
-            objectName: "curveArea"
+        // The areas of the tails and of the estimate ± the standard
+        // uncertainty
+        DensityArea {
+            id: lowerTailArea
+            objectName: "lowerTailArea"
+
+            color: Qt.alpha(
+                       Properties.colorGraphTail,
+                       Properties.graphAreaOpacity
+                    )
+        }
+
+        DensityArea {
+            id: uncertaintyArea
+            objectName: "uncertaintyArea"
 
             color: Qt.alpha(
                        Properties.colorBrand,
                        Properties.graphAreaOpacity
                     )
-            borderWidth: 0
-            borderColor: "transparent"
-            upperSeries: LineSeries {
-                id: upperSeries
-            }
-            lowerSeries: LineSeries {
-                id: lowerSeries
-            }
         }
 
-        LineSeries {
-            id: curveLine
-            objectName: "curveLine"
+        DensityArea {
+            id: upperTailArea
+            objectName: "upperTailArea"
 
-            color: Properties.colorBrand
-            width: Properties.graphCurveWidth
+            color: Qt.alpha(
+                       Properties.colorGraphTail,
+                       Properties.graphAreaOpacity
+                    )
         }
 
         theme: GraphsTheme {
@@ -196,47 +289,65 @@ Item {
         }
     }
 
-    // The mark at the estimate: a dashed line from the curve down to the
-    // x-axis, so it starts with a full dash (a LineSeries can't be dashed)
-    Shape {
-        id: estimateLine
+    // The marks at the estimate and at the estimate ± the standard
+    // uncertainty (at the height 0 for a constant)
+    MarkLine {
         objectName: "estimateLine"
 
-        readonly property rect plotArea: graph.plotArea
-        // At the same position as the tick of the x-axis at the estimate
-        readonly property real lineX:
-            plotArea.x + ( curve.mean - graph.axisX.min ) /
-            ( graph.axisX.max - graph.axisX.min ) * plotArea.width
-        readonly property real bottomY: yAt( 0 )
-        readonly property real topY:
-            yAt( curve.estimateDensity * control.growth )
+        value: curve.mean
+        density: curve.estimateDensity
+    }
 
-        function yAt( density ) {
-            const axisY = graph.axisY
-            return plotArea.y + ( axisY.max - density ) /
-                   ( axisY.max - axisY.min ) * plotArea.height
+    MarkLine {
+        objectName: "uncertaintyMinLine"
+
+        value: curve.uncertaintyMin
+        density: curve.uncertaintyMinDensity
+    }
+
+    MarkLine {
+        objectName: "uncertaintyMaxLine"
+
+        value: curve.uncertaintyMax
+        density: curve.uncertaintyMaxDensity
+    }
+
+    // The curve over the marks (a LineSeries would be drawn below them)
+    Shape {
+        id: curveLine
+        objectName: "curveLine"
+
+        // The points of the curve at the growth, in values of the axes
+        property var points: []
+        readonly property int count: curveLine.points.length
+        // The points in the graph
+        readonly property var path: {
+            const path = []
+            for ( const point of curveLine.points ) {
+                path.push( Qt.point( control.xAt( point.x ),
+                                     control.yAt( point.y ) ) )
+            }
+            return path
+        }
+
+        function at( index ) {
+            return curveLine.points[ index ]
         }
 
         anchors.fill: graph
 
         visible: graph.visible
+        preferredRendererType: Shape.CurveRenderer
 
         ShapePath {
-            strokeColor: Properties.colorStrokeStrong
+            strokeColor: Properties.colorBrand
             strokeWidth: Properties.graphCurveWidth
-            strokeStyle: ShapePath.DashLine
-            // In units of the stroke width
-            dashPattern: [
-                Properties.graphDashLength / strokeWidth,
-                Properties.graphDashGap / strokeWidth
-            ]
             fillColor: "transparent"
-            startX: estimateLine.lineX
-            startY: estimateLine.topY
+            joinStyle: ShapePath.RoundJoin
+            capStyle: ShapePath.RoundCap
 
-            PathLine {
-                x: estimateLine.lineX
-                y: estimateLine.bottomY
+            PathPolyline {
+                path: curveLine.path
             }
         }
     }

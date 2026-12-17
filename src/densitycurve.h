@@ -17,6 +17,7 @@
 // of the input parameter (the properties distribution, mean, stdDev, dof and
 // dofInfinite). A constant (the distribution none or a standard uncertainty
 // of 0) has no density: the curve has no points and only marks the estimate.
+// The curve also marks the estimate ± the standard uncertainty.
 class DensityCurve : public QObject {
     Q_OBJECT
     QML_ELEMENT
@@ -32,6 +33,10 @@ public:
     double getEstimateDensity() const;
     double getMean() const;
     double getStdDev() const;
+    double getUncertaintyMax() const;
+    double getUncertaintyMaxDensity() const;
+    double getUncertaintyMin() const;
+    double getUncertaintyMinDensity() const;
     double getXMax() const;
     double getXMin() const;
     double getYMax() const;
@@ -44,8 +49,9 @@ public:
 
     // The points of the curve, from the lower to the upper end of the range
     // (normal and Student's t-distribution) or between the limits, with
-    // vertical sides at the limits (distributions with limits). The density
-    // is limited to yMax (the arcsine distribution is cut off at the top).
+    // vertical sides at the limits (distributions with limits), with points
+    // at uncertaintyMin and uncertaintyMax. The density is limited to yMax
+    // (the arcsine distribution is cut off at the top).
     Q_PROPERTY(
         QList<QPointF> points
         READ getPoints
@@ -95,6 +101,30 @@ public:
         WRITE setStdDev
         NOTIFY inputChanged
     )
+    // The estimate + the standard uncertainty (at most the end of the
+    // points) and the density there, or the estimate and 0 for a constant
+    Q_PROPERTY(
+        double uncertaintyMax
+        READ getUncertaintyMax
+        NOTIFY curveChanged
+    )
+    Q_PROPERTY(
+        double uncertaintyMaxDensity
+        READ getUncertaintyMaxDensity
+        NOTIFY curveChanged
+    )
+    // The estimate - the standard uncertainty (at least the start of the
+    // points) and the density there, or the estimate and 0 for a constant
+    Q_PROPERTY(
+        double uncertaintyMin
+        READ getUncertaintyMin
+        NOTIFY curveChanged
+    )
+    Q_PROPERTY(
+        double uncertaintyMinDensity
+        READ getUncertaintyMinDensity
+        NOTIFY curveChanged
+    )
     Q_PROPERTY(
         double xMax
         READ getXMax
@@ -127,10 +157,17 @@ private:
         bool constant { false };
         bool valid { false };
         double estimateDensity { 0. };
+        double uncertaintyMax { 0. };
+        double uncertaintyMaxDensity { 0. };
+        double uncertaintyMin { 0. };
+        double uncertaintyMinDensity { 0. };
         double xMax { 1. };
         double xMin { 0. };
         double yMax { 1. };
     };
+
+    // Inserts the point in the points (sorted by x), unless a point has its x
+    static void insertPoint( QList<QPointF> &points, const QPointF &point );
 
     // Sets the range and the mark of a constant
     void setConstantCurve( Curve &curve ) const;

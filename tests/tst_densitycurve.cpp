@@ -7,6 +7,7 @@
 #include "mathconstants.h"
 #include <QSignalSpy>
 #include <QTest>
+#include <algorithm>
 #include <cmath>
 #include <limits>
 
@@ -31,6 +32,9 @@ private slots:
     void points_limits_data();
     void points_limits();
     void points_arcsineCutOff();
+
+    void uncertainty_data();
+    void uncertainty();
 
     void signals_onlyOnChange();
 };
@@ -70,7 +74,8 @@ void tst_densitycurve::defaultConstructed_isStandardNormal() {
     const double quantile { Distribution::invCDFStandardNormal( 0.001 ) };
     QVERIFY( relativeClose( curve.getXMin(), quantile, 1e-12 ) );
     QVERIFY( relativeClose( curve.getXMax(), -quantile, 1e-12 ) );
-    QCOMPARE( curve.getPoints().size(), 201 );
+    // 201 points and the 2 at the estimate ± the standard uncertainty
+    QCOMPARE( curve.getPoints().size(), 203 );
 }
 
 
@@ -163,6 +168,11 @@ void tst_densitycurve::constant() {
     QCOMPARE( curve.getXMax(), xMax );
     QCOMPARE( curve.getYMax(), 1. );
     QCOMPARE( curve.getEstimateDensity(), 1. );
+    // No marks at the estimate ± the standard uncertainty
+    QCOMPARE( curve.getUncertaintyMin(), mean );
+    QCOMPARE( curve.getUncertaintyMax(), mean );
+    QCOMPARE( curve.getUncertaintyMinDensity(), 0. );
+    QCOMPARE( curve.getUncertaintyMaxDensity(), 0. );
 }
 
 
@@ -228,15 +238,16 @@ void tst_densitycurve::points_normal() {
     DensityCurve curve {};
     setValues( curve, "normal", 10., 2. );
     const QList<QPointF> points { curve.getPoints() };
-    QCOMPARE( points.size(), 201 );
+    QCOMPARE( points.size(), 203 );
     QCOMPARE( points.first().x(), curve.getXMin() );
     QCOMPARE( points.last().x(), curve.getXMax() );
     for ( qsizetype i { 1 }; i < points.size(); ++i ) {
         QVERIFY( points.at( i ).x() > points.at( i - 1 ).x() );
     }
     const double peak { 1. / ( 2. * std::sqrt( 2. * MathConstants::pi ) ) };
-    QVERIFY( relativeClose( points.at( 100 ).x(), 10., 1e-12 ) );
-    QVERIFY( relativeClose( points.at( 100 ).y(), peak, 1e-12 ) );
+    // The point in the middle of the 201 (after the point at 8)
+    QVERIFY( relativeClose( points.at( 101 ).x(), 10., 1e-12 ) );
+    QVERIFY( relativeClose( points.at( 101 ).y(), peak, 1e-12 ) );
     // The headroom of 5% above the peak
     QVERIFY( relativeClose( curve.getYMax(), peak * 1.05, 1e-12 ) );
     QVERIFY( relativeClose( curve.getEstimateDensity(), peak, 1e-12 ) );
@@ -266,7 +277,7 @@ void tst_densitycurve::points_limits() {
     DensityCurve curve {};
     setValues( curve, distribution, 10., 2. );
     const QList<QPointF> points { curve.getPoints() };
-    QCOMPARE( points.size(), 203 );
+    QCOMPARE( points.size(), 205 );
     const double lower { 10. - halfWidth };
     const double upper { 10. + halfWidth };
     QVERIFY( relativeClose( points.first().x(), lower, 1e-12 ) );
@@ -302,7 +313,7 @@ void tst_densitycurve::points_arcsineCutOff() {
         relativeClose( curve.getEstimateDensity(), estimateDensity, 1e-12 )
     );
     const QList<QPointF> points { curve.getPoints() };
-    QCOMPARE( points.size(), 203 );
+    QCOMPARE( points.size(), 205 );
     QCOMPARE( points.first().y(), 0. );
     QCOMPARE( points.at( 1 ).y(), curve.getYMax() );
     QCOMPARE( points.at( points.size() - 2 ).y(), curve.getYMax() );
@@ -310,6 +321,52 @@ void tst_densitycurve::points_arcsineCutOff() {
     for ( const QPointF &point : points ) {
         QVERIFY( std::isfinite( point.y() ) );
         QVERIFY( point.y() <= curve.getYMax() );
+    }
+}
+
+
+// The estimate ± the standard uncertainty and the densities there (limited
+// to yMax), with points of the curve at both. The points stay sorted.
+void tst_densitycurve::uncertainty_data() {
+    QTest::addColumn<QString>( "distribution" );
+    QTest::addColumn<bool>( "dofInfinite" );
+
+    QTest::newRow( "normal" ) << "normal" << true;
+    QTest::newRow( "studentsT" ) << "student's t" << false;
+    QTest::newRow( "uniform" ) << "uniform" << true;
+    QTest::newRow( "triangular" ) << "triangular" << true;
+    QTest::newRow( "arcsine" ) << "arcsine" << true;
+}
+
+
+void tst_densitycurve::uncertainty() {
+    QFETCH( QString, distribution );
+    QFETCH( bool, dofInfinite );
+
+    DensityCurve curve {};
+    setValues( curve, distribution, 10., 2., 5, dofInfinite );
+    QVERIFY( curve.getValid() );
+    QCOMPARE( curve.getUncertaintyMin(), 8. );
+    QCOMPARE( curve.getUncertaintyMax(), 12. );
+
+    Distribution::Type type {};
+    QVERIFY( Distribution::stringToDistribution( distribution, type ) );
+    const Distribution::PDF pdf {
+        Distribution::getPDF( type, 10., 2., 5, dofInfinite )
+    };
+    const double yMax { curve.getYMax() };
+    QVERIFY( relativeClose( curve.getUncertaintyMinDensity(),
+                            std::min( pdf( 8. ), yMax ), 1e-12 ) );
+    QVERIFY( relativeClose( curve.getUncertaintyMaxDensity(),
+                            std::min( pdf( 12. ), yMax ), 1e-12 ) );
+
+    const QList<QPointF> points { curve.getPoints() };
+    QVERIFY( points.contains(
+        QPointF( 8., curve.getUncertaintyMinDensity() ) ) );
+    QVERIFY( points.contains(
+        QPointF( 12., curve.getUncertaintyMaxDensity() ) ) );
+    for ( qsizetype i { 1 }; i < points.size(); ++i ) {
+        QVERIFY( points.at( i ).x() >= points.at( i - 1 ).x() );
     }
 }
 

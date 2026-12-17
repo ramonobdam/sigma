@@ -1357,7 +1357,7 @@ ApplicationWindow {
                                     Rectangle {
                                         color:
                                             outside ?
-                                                Properties.colorStrokeStrong :
+                                                Properties.colorGraphTail :
                                                 Properties.colorBrand
                                         anchors {
                                             fill: parent

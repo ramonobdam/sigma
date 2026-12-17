@@ -57,6 +57,26 @@ double DensityCurve::getStdDev() const {
 }
 
 
+double DensityCurve::getUncertaintyMax() const {
+    return mCurve.uncertaintyMax;
+}
+
+
+double DensityCurve::getUncertaintyMaxDensity() const {
+    return mCurve.uncertaintyMaxDensity;
+}
+
+
+double DensityCurve::getUncertaintyMin() const {
+    return mCurve.uncertaintyMin;
+}
+
+
+double DensityCurve::getUncertaintyMinDensity() const {
+    return mCurve.uncertaintyMinDensity;
+}
+
+
 double DensityCurve::getXMax() const {
     return mCurve.xMax;
 }
@@ -129,6 +149,21 @@ void DensityCurve::setStdDev( double stdDev ) {
 }
 
 
+void DensityCurve::insertPoint( QList<QPointF> &points, const QPointF &point ) {
+    const auto position {
+        std::lower_bound(
+            points.begin(),
+            points.end(),
+            point.x(),
+            []( const QPointF &p, double x ) { return p.x() < x; }
+        )
+    };
+    if ( position == points.end() || position->x() != point.x() ) {
+        points.insert( position, point );
+    }
+}
+
+
 void DensityCurve::setConstantCurve( Curve &curve ) const {
     const double margin {
         mMean == 0. ? 1. : std::abs( mMean ) * sConstantMargin
@@ -138,6 +173,8 @@ void DensityCurve::setConstantCurve( Curve &curve ) const {
     curve.xMax = mMean + margin;
     curve.yMax = 1.;
     curve.estimateDensity = curve.yMax;
+    curve.uncertaintyMin = mMean;
+    curve.uncertaintyMax = mMean;
 }
 
 
@@ -180,7 +217,7 @@ void DensityCurve::setDensityCurve(
     }
 
     QList<QPointF> points {};
-    points.reserve( sIntervals + 3 );
+    points.reserve( sIntervals + 5 );
     for ( int i { 0 }; i <= sIntervals; ++i ) {
         double x { lower + ( upper - lower ) * i / sIntervals };
         double xDensity { x };
@@ -208,6 +245,22 @@ void DensityCurve::setDensityCurve(
     for ( QPointF &point : points ) {
         point.setY( std::min( point.y(), curve.yMax ) );
     }
+
+    // The estimate ± the standard uncertainty, within the points
+    curve.uncertaintyMin = std::max( mMean - mStdDev, lower );
+    curve.uncertaintyMax = std::min( mMean + mStdDev, upper );
+    curve.uncertaintyMinDensity =
+        std::min( pdf( curve.uncertaintyMin ), curve.yMax );
+    curve.uncertaintyMaxDensity =
+        std::min( pdf( curve.uncertaintyMax ), curve.yMax );
+    insertPoint(
+        points,
+        QPointF( curve.uncertaintyMin, curve.uncertaintyMinDensity )
+    );
+    insertPoint(
+        points,
+        QPointF( curve.uncertaintyMax, curve.uncertaintyMaxDensity )
+    );
 
     // Vertical sides at the limits, down to the x-axis (of no height for the
     // triangular distribution)

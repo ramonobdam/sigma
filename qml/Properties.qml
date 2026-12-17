@@ -192,6 +192,9 @@ QtObject {
     property int menuItemShortcutWidth: 72
 
     // Graph constants
+    // The tails: the bars of the histogram outside the coverage interval and
+    // the areas of the density graph outside the standard uncertainty
+    property string colorGraphTail: colorStrokeStrong
     property int graphCurveWidth: 1
     // The dashes of a dashed line and the gaps between them (px)
     property int graphDashLength: 6

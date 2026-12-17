@@ -54,10 +54,10 @@ TestCase {
         return item
     }
 
-    // The dashed line at the estimate runs from the density down to the
-    // x-axis (a full dash at the top)
-    function compareEstimateLine( x, density ) {
-        const line = part( "estimateLine" )
+    // A dashed mark line runs from the density down to the x-axis (a full
+    // dash at the top, without a cap above the curve)
+    function compareMarkLine( name, x, density ) {
+        const line = part( name )
         const graph = part( "graph" )
         const area = graph.plotArea
         const axisX = graph.axisX
@@ -71,6 +71,8 @@ TestCase {
                       ( axisY.max - axisY.min ) * area.height, 1e-9 )
         const path = line.data[ 0 ]
         compare( path.strokeStyle, ShapePath.DashLine )
+        // The top dash ends at the curve
+        compare( path.capStyle, ShapePath.FlatCap )
         compare( path.dashPattern.length, 2 )
         compare( path.dashPattern[ 0 ] * path.strokeWidth,
                  Properties.graphDashLength )
@@ -81,19 +83,24 @@ TestCase {
         compare( path.pathElements[ 0 ].y, line.bottomY )
     }
 
-    // The series and the estimate line at the growth: the curve at a
-    // fraction of the densities
+    // The series and the mark lines at the growth: the curve at a fraction
+    // of the densities
     function compareGrowth() {
         const growth = densityGraph.growth
-        const points = densityGraph.curve.points
-        const upperSeries = part( "curveArea" ).upperSeries
+        const curve = densityGraph.curve
+        const points = curve.points
         const curveLine = part( "curveLine" )
         for ( const i of [ 0, 50, 100 ] ) {
-            fuzzyCompare( upperSeries.at( i ).y, points[ i ].y * growth, 1e-12 )
             fuzzyCompare( curveLine.at( i ).y, points[ i ].y * growth, 1e-12 )
         }
-        compareEstimateLine( 20,
-                             densityGraph.curve.estimateDensity * growth )
+        const uncertainty = part( "uncertaintyArea" ).upperSeries
+        fuzzyCompare( uncertainty.at( 0 ).y,
+                      curve.uncertaintyMinDensity * growth, 1e-12 )
+        compareMarkLine( "estimateLine", 20, curve.estimateDensity * growth )
+        compareMarkLine( "uncertaintyMinLine", curve.uncertaintyMin,
+                         curve.uncertaintyMinDensity * growth )
+        compareMarkLine( "uncertaintyMaxLine", curve.uncertaintyMax,
+                         curve.uncertaintyMaxDensity * growth )
     }
 
     function findText( item, text ) {
@@ -139,9 +146,13 @@ TestCase {
         compare( part( "invalidMessage" ).visible, !data.expected )
     }
 
-    // The area and the curve have the points of the curve, the area runs down
-    // to 0 over the same range. The mark at the estimate runs from 0 to the
-    // density at the estimate, the whole height for a constant (no curve).
+    // The curve has the points of the curve. The areas of the tails (x <=
+    // uncertaintyMin, x >= uncertaintyMax, in colorGraphTail like the tails
+    // of the histogram) and of the estimate ± the
+    // standard uncertainty share the points at the boundaries and run down
+    // to the x-axis. The marks run from 0 to the densities at the estimate
+    // and at the boundaries. A constant (no curve) has no areas, its mark at
+    // the estimate has the whole height and the other marks no height.
     function test_series_data() {
         return [
             { tag: "normal", distribution: "normal", stdDev: 0.5 },
@@ -159,25 +170,110 @@ TestCase {
         const curve = densityGraph.curve
         const points = curve.points
         compare( curve.constant, data.distribution === "none" )
-        const area = part( "curveArea" )
-        comparePoints( area.upperSeries, points )
         comparePoints( part( "curveLine" ), points )
-        if ( points.length > 0 ) {
-            // Down to the x-axis
-            const y = part( "graph" ).axisY.min
-            verify( y < 0 )
-            comparePoints( area.lowerSeries, [
-                Qt.point( points[ 0 ].x, y ),
-                Qt.point( points[ points.length - 1 ].x, y )
-            ] )
+
+        const lower = curve.uncertaintyMin
+        const upper = curve.uncertaintyMax
+        const parts = {
+            lowerTailArea: [],
+            uncertaintyArea: [],
+            upperTailArea: []
         }
-        else {
-            compare( area.lowerSeries.count, 0 )
+        for ( let i = 0; i < points.length; ++i ) {
+            const point = points[ i ]
+            if ( point.x <= lower ) {
+                parts.lowerTailArea.push( point )
+            }
+            if ( point.x >= lower && point.x <= upper ) {
+                parts.uncertaintyArea.push( point )
+            }
+            if ( point.x >= upper ) {
+                parts.upperTailArea.push( point )
+            }
         }
-        compareEstimateLine( 20, curve.estimateDensity )
+        // Down to the x-axis
+        const y = part( "graph" ).axisY.min
+        verify( y < 0 )
+        for ( const name in parts ) {
+            const area = part( name )
+            const areaPoints = parts[ name ]
+            compare( areaPoints.length > 0, !curve.constant, name )
+            comparePoints( area.upperSeries, areaPoints )
+            if ( areaPoints.length > 0 ) {
+                comparePoints( area.lowerSeries, [
+                    Qt.point( areaPoints[ 0 ].x, y ),
+                    Qt.point( areaPoints[ areaPoints.length - 1 ].x, y )
+                ] )
+            }
+            else {
+                compare( area.lowerSeries.count, 0 )
+            }
+            const color = name === "uncertaintyArea" ?
+                              Properties.colorBrand :
+                              Properties.colorGraphTail
+            verify( Qt.colorEqual(
+                        area.color,
+                        Qt.alpha( color, Properties.graphAreaOpacity ) ),
+                    name )
+        }
+        if ( !curve.constant ) {
+            // The boundaries at the estimate ± the standard uncertainty
+            compare( lower, 20 - data.stdDev )
+            compare( upper, 20 + data.stdDev )
+            const uncertainty = parts.uncertaintyArea
+            compare( uncertainty[ 0 ].x, lower )
+            compare( uncertainty[ uncertainty.length - 1 ].x, upper )
+            const lowerTail = parts.lowerTailArea
+            compare( lowerTail[ lowerTail.length - 1 ].x, lower )
+            compare( parts.upperTailArea[ 0 ].x, upper )
+        }
+
+        compareMarkLine( "estimateLine", 20, curve.estimateDensity )
+        compareMarkLine( "uncertaintyMinLine", lower,
+                         curve.uncertaintyMinDensity )
+        compareMarkLine( "uncertaintyMaxLine", upper,
+                         curve.uncertaintyMaxDensity )
         if ( curve.constant ) {
             compare( curve.estimateDensity, curve.yMax )
+            compare( curve.uncertaintyMinDensity, 0 )
+            compare( curve.uncertaintyMaxDensity, 0 )
         }
+    }
+
+    // The curve is drawn over the marks and the marks over the areas (of
+    // the graph): its path has the points at their positions in the graph
+    function test_curveLine() {
+        const curveLine = part( "curveLine" )
+        const graph = part( "graph" )
+        const items = densityGraph.children
+        const index = items.indexOf( curveLine )
+        verify( items.indexOf( graph ) <
+                items.indexOf( part( "estimateLine" ) ) )
+        for ( const name of [ "estimateLine", "uncertaintyMinLine",
+                              "uncertaintyMaxLine" ] ) {
+            const line = part( name )
+            compare( line.z, curveLine.z, name )
+            verify( items.indexOf( line ) < index, name )
+        }
+        compare( graph.z, curveLine.z )
+
+        const points = densityGraph.curve.points
+        const area = graph.plotArea
+        const axisX = graph.axisX
+        const axisY = graph.axisY
+        compare( curveLine.path.length, points.length )
+        for ( const i of [ 0, 100, points.length - 1 ] ) {
+            fuzzyCompare( curveLine.path[ i ].x, area.x +
+                          ( points[ i ].x - axisX.min ) /
+                          ( axisX.max - axisX.min ) * area.width, 1e-9 )
+            fuzzyCompare( curveLine.path[ i ].y, area.y +
+                          ( axisY.max - points[ i ].y ) /
+                          ( axisY.max - axisY.min ) * area.height, 1e-9 )
+        }
+        const path = curveLine.data[ 0 ]
+        verify( Qt.colorEqual( path.strokeColor, Properties.colorBrand ) )
+        compare( path.strokeWidth, Properties.graphCurveWidth )
+        compare( path.pathElements[ 0 ].path, curveLine.path )
     }
 
     // The series follow a changed value
@@ -186,7 +282,8 @@ TestCase {
         const first = curveLine.at( 0 ).x
         densityGraph.mean = 30
         compare( curveLine.at( 0 ).x, first + 10 )
-        compareEstimateLine( 30, densityGraph.curve.estimateDensity )
+        compareMarkLine( "estimateLine", 30,
+                         densityGraph.curve.estimateDensity )
     }
 
     // The x-axis (a GraphAxisX of the graph) has the range of the curve, a
@@ -222,9 +319,9 @@ TestCase {
                      graph.plotHeight
         fuzzyCompare( zero, 1, 1e-9 )
 
-        // Without a plot area (no height) the y-axis starts at 0. The area
-        // follows the start of the y-axis.
-        const lowerSeries = part( "curveArea" ).lowerSeries
+        // Without a plot area (no height) the y-axis starts at 0. The areas
+        // follow the start of the y-axis.
+        const lowerSeries = part( "uncertaintyArea" ).lowerSeries
         densityGraph.height = 0
         tryVerify( () => graph.plotHeight <= 1 )
         compare( axisY.min, 0 )
