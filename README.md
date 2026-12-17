@@ -493,7 +493,7 @@ Each file is a separate test program that is registered with CTest.
 | `tst_model.cpp` | Table model of the parameters and correlations: signals, removing rows, locked and queued state |
 | `tst_montecarlo.cpp` | Convergence, stopping, reproducibility, correlations, sample export, JSON round-trip |
 | `tst_outputmodel.cpp` | Results and uncertainty budget tables: following the selected output parameter and its changes |
-| `tst_outputparameter.cpp` | Compiling the measurement function, the GUM uncertainty budget (validated against [JCGM 100](https://doi.org/10.59161/JCGM100-2008E) Annex H.1), copying and locking during a simulation, waiting simulations |
+| `tst_outputparameter.cpp` | Compiling the measurement function, the GUM uncertainty budget (validated against [JCGM 100](https://doi.org/10.59161/JCGM100-2008E) Annex H.1), the results in JSON format, copying and locking during a simulation, waiting simulations |
 | `tst_projectfilemonitor.cpp` | Detecting changes and removal of the open project file, and their effect on unsaved changes and Auto Save |
 | `tst_qml.cpp` | Qt Quick tests of the QML components (see [Qt Quick tests](#qt-quick-tests)) |
 | `tst_samplebatch.cpp` | Generating sample batches: reproducibility, correlations, invalid output values |

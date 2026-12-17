@@ -42,7 +42,9 @@ public:
         ApplicationSettings *appSettings = new ApplicationSettings()
     );
 
-    QJsonObject projectToJson() const;
+    // withResults = true: each output parameter also contains its GUM results
+    // (see OutputParameter::resultsToJson()), which aren't loaded again
+    QJsonObject projectToJson( bool withResults = false ) const;
     // The models and selection models that QML uses. Their ownership has to
     // remain with C++ (QQmlEngine::CppOwnership).
     QList<QObject *> getQmlModels();

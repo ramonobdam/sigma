@@ -60,6 +60,7 @@ private slots:
     void updateOutputParameter_failure_changesNothing();
 
     void projectJson_roundTripInMemory();
+    void projectToJson_withResults_addsTheResults();
     void saveAndLoadProject_roundTripThroughFile();
     void loadProject_invalidUrl_fails();
     void parseProjectJson_checksTheStructure_data();
@@ -1048,6 +1049,44 @@ void tst_uncertaintycalculation::projectJson_roundTripInMemory() {
     // properly delete those objects — while 'calc' is still alive, instead
     // of leaving that to 'calc's destructor (whose child cleanup would race
     // with cleanup()'s own InputParameter::clearModel() etc. calls).
+    calc.newProject();
+}
+
+
+void tst_uncertaintycalculation::projectToJson_withResults_addsTheResults() {
+    UncertaintyCalculation calc {};
+
+    InputParameter x1 {};
+    x1.setName( "X1" );
+    x1.setNominalValue( 1. );
+    x1.setStdUncertainty( 0.1 );
+    calc.addInputParameter( &x1 );
+
+    OutputParameter y1 {};
+    y1.setName( "Y1" );
+    y1.setFormula( "2 * X1" );
+    calc.addOutputParameter( &y1 );
+
+    const QJsonObject json { calc.projectToJson() };
+    QJsonObject withResults { calc.projectToJson( true ) };
+
+    // Only the output parameters differ: they contain the results
+    const QJsonArray outputs { withResults[ "outputParameters" ].toArray() };
+    QCOMPARE( outputs.size(), 1 );
+    QJsonObject output { outputs.at( 0 ).toObject() };
+    QVERIFY( !json[ "outputParameters" ].toArray().at( 0 ).toObject().contains(
+        "results" ) );
+    QCOMPARE( output[ "results" ].toObject(),
+              OutputParameter::getByName( "Y1" )->resultsToJson() );
+    output.remove( "results" );
+    withResults[ "outputParameters" ] = QJsonArray( { output } );
+    QCOMPARE( withResults, json );
+
+    // The results are not loaded: they are calculated again
+    calc.projectFromJson( calc.projectToJson( true ) );
+    QCOMPARE( calc.projectToJson(), json );
+
+    // See projectJson_roundTripInMemory()
     calc.newProject();
 }
 

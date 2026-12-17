@@ -118,6 +118,46 @@ OutputParameter * OutputParameter::appendToModel() {
 }
 
 
+QJsonArray OutputParameter::componentsToJson() const {
+    QJsonArray componentsArray {};
+    for ( int row { 0 }; row < mComponents.size(); ++row ) {
+        const UncertaintyComponent &component { mComponents.at( row ) };
+        QJsonObject json {};
+        json[ sIdInputParameterString ] =
+            component.getInputParameterId().toString();
+        json[ sSensitivityString ] = numberToJson( component.getSensitivity() );
+        json[ sComponentString ] =
+            numberToJson( component.getComponentValue() );
+        json[ sVarianceContributionString ] =
+            numberToJson( getComponentContribution( row ) );
+        json[ sCorrelationContributionString ] =
+            numberToJson( getCorrelationContribution( row ) );
+        json[ sTotalContributionString ] =
+            numberToJson( getTotalContribution( row ) );
+        componentsArray.append( json );
+    }
+    return componentsArray;
+}
+
+
+QJsonObject OutputParameter::resultsToJson() const {
+    QJsonObject json {};
+    json[ sValidString ] = getValid();
+    json[ sErrorString ] = getError();
+    if ( getValid() ) {
+        json[ sEstimateString ] = numberToJson( getNominalValue() );
+        json[ sStandardUncertaintyString ] =
+            numberToJson( getCombinedStdUncertainty() );
+        json[ sEffectiveDOFString ] = numberToJson( getEffectiveDOF() );
+        json[ sCoverageFactorString ] = numberToJson( getCoverageFactor() );
+        json[ sExpandedUncertaintyString ] =
+            numberToJson( getExpandedUncertainty() );
+        json[ sComponentsString ] = componentsToJson();
+    }
+    return json;
+}
+
+
 QJsonObject OutputParameter::toJson() const {
     QJsonObject json {};
     json[ sIdString ] = getId().toString();
@@ -990,10 +1030,14 @@ OutputParameter * OutputParameter::getSelected() {
     return mOutputModel.getSelected();
 }
 
-QJsonArray OutputParameter::parametersToJson() {
+QJsonArray OutputParameter::parametersToJson( bool withResults ) {
     QJsonArray paramArray {};
     for ( const OutputParameter *parameter : getAll() ) {
-        paramArray.append( parameter->toJson() );
+        QJsonObject json { parameter->toJson() };
+        if ( withResults ) {
+            json[ sResultsString ] = parameter->resultsToJson();
+        }
+        paramArray.append( json );
     }
     return paramArray;
 }
@@ -1351,6 +1395,14 @@ void OutputParameter::createConnections() {
         &OutputParameter::monteCarloConvergenceFactorChanged,
         Qt::UniqueConnection
     );
+}
+
+
+QJsonValue OutputParameter::numberToJson( double value ) {
+    if ( std::isfinite( value ) ) {
+        return QJsonValue( value );
+    }
+    return QJsonValue( QJsonValue::Null );
 }
 
 
