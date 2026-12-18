@@ -227,6 +227,7 @@ The [demo projects](https://github.com/ramonobdam/sigma/tree/main/demo_projects)
 | `--export-samples <file>` | Exports the Monte Carlo samples of `--run` to CSV `<file>` |
 | `--export-samples-dir <dir>` | Exports the Monte Carlo samples of `--run-all` to CSV files in `<dir>`, one file `<par>.csv` per output parameter |
 | `--to-json` | Prints the project data to stdout in JSON format |
+| `--results-json` | Prints the project data including the GUM results to stdout in JSON format (see [GUM results](#gum-results)) |
 | `--from-json` | Loads the project data from stdin in JSON format |
 | `--csvdigits <digits>` | Sets the CSV export significant digits (1 to 20, default 10) |
 | `--truncatedof <bool>` | Sets the truncation of the effective degrees of freedom to the next lower integer (`true` or `false`, default `true`, see [GUM uncertainty framework](#gum-uncertainty-framework)) |
@@ -244,9 +245,9 @@ The options are always processed in the following order, regardless of the order
 6. `--run-all`, with `--export-samples-dir` when given
 7. `--save`
 8. `--export`
-9. `--to-json`
+9. `--to-json` or `--results-json`
 
-`--export-samples` and `--export-samples-dir` are checked before the first simulation starts: they require `--run` and `--run-all` respectively. Processing stops at the first error, and *Sigma* exits with the corresponding [exit code](#exit-codes).
+`--export-samples` and `--export-samples-dir` are checked before the first simulation starts: they require `--run` and `--run-all` respectively. `--to-json` and `--results-json` can't be combined, which is checked at the same time. Processing stops at the first error, and *Sigma* exits with the corresponding [exit code](#exit-codes).
 
 ### Notes
 - Without `--headless`, the GUI is started and the options are processed once the main window has been loaded. The GUI then remains open, unless an error occurred. If no project is loaded via `--open` or `--from-json` and 'Restore last project on startup' is enabled, the last project is opened.
@@ -262,7 +263,7 @@ The options are always processed in the following order, regardless of the order
 | Code | Description |
 |:-----|:------------|
 | `0` | Success |
-| `1` | Usage error: unknown option, invalid setting value, invalid project JSON input (`--from-json`, see [JSON format](#json-format)), or `--export-samples` / `--export-samples-dir` without `--run` / `--run-all` |
+| `1` | Usage error: unknown option, invalid setting value, invalid project JSON input (`--from-json`, see [JSON format](#json-format)), `--export-samples` / `--export-samples-dir` without `--run` / `--run-all`, or both `--to-json` and `--results-json` |
 | `2` | Project could not be loaded (`--open`) |
 | `3` | Project could not be saved (`--save`) |
 | `4` | Monte Carlo simulation failed or output parameter not available (`--run`, `--run-all`) |
@@ -281,13 +282,18 @@ Run the Monte Carlo simulation for output parameter `Y1` with 1 significant digi
 Sigma -H --open project.sig --mcdigits 1 --mcbatchsize 1e4 --run Y1 --to-json
 ```
 
+Open a project and print it with the GUM results in JSON format:
+```bash
+Sigma -H --open project.sig --results-json
+```
+
 Create a project from a JSON file and save it as a *Sigma* project:
 ```bash
 Sigma -H --from-json --save project.sig < project.json
 ```
 
 ## JSON Format
-*Sigma* projects (.sig) are loaded and saved in JSON format and can also be imported and exported using the `--from-json` and `--to-json` command-line options. The JSON format can be used to create projects programmatically or integrate *Sigma* with other tools.
+*Sigma* projects (.sig) are loaded and saved in JSON format and can also be imported and exported using the `--from-json` and `--to-json` command-line options. `--results-json` also exports the [GUM results](#gum-results). The JSON format can be used to create projects programmatically or integrate *Sigma* with other tools.
 
 ### Structure
 A *Sigma* project JSON object contains the *Sigma* version and three arrays:
@@ -405,8 +411,35 @@ Each output parameter defines a measurand expressed as a measurement function (f
 
 Output parameters with an empty or duplicate name are skipped. Output parameters with an empty or invalid formula are loaded, but no results are calculated.
 
+#### GUM results
+With `--results-json`, *Sigma* adds a `results` object with the results of the [GUM uncertainty framework](#gum-uncertainty-framework) to each output parameter. Projects are saved without this object: *Sigma* calculates the GUM results when it loads a project, so the object is ignored then.
+
+| Field                 | Type    | Description                                                     |
+|-----------------------|---------|-----------------------------------------------------------------|
+| `valid`               | boolean | `true` if the measurement function is valid                     |
+| `error`               | string  | The message about the measurement function, as shown below it in the GUI: the reason when it's invalid, otherwise the input parameters that were detected |
+| `estimate`            | number  | Output estimate                                                 |
+| `standardUncertainty` | number  | Combined standard uncertainty                                   |
+| `effectiveDOF`        | number  | Effective degrees of freedom                                    |
+| `coverageFactor`      | number  | Coverage factor                                                 |
+| `expandedUncertainty` | number  | Expanded uncertainty                                            |
+| `components`          | array   | Uncertainty budget: an object for each input parameter in the measurement function (see below) |
+
+| Component field           | Type   | Description                                                   |
+|---------------------------|--------|---------------------------------------------------------------|
+| `IdInputParameter`        | string | `Id` of the input parameter                                   |
+| `sensitivity`             | number | Sensitivity coefficient                                       |
+| `component`               | number | Uncertainty component                                         |
+| `varianceContribution`    | number | Contribution of its own variance, as a fraction of the combined variance (0.25 means 25%) |
+| `correlationContribution` | number | Contribution of its correlations, as a fraction of the combined variance (can be negative) |
+| `totalContribution`       | number | The sum of both contributions                                 |
+
+- When `valid` is `false`, only `valid` and `error` are given.
+- Numbers that aren't finite are `null`, as JSON has no NaN or infinity. `effectiveDOF` is `null` when the effective degrees of freedom are infinite, and the contributions are `null` when the combined standard uncertainty is 0.
+- When a sensitivity is undefined at the input estimate (see [GUM uncertainty framework](#gum-uncertainty-framework)), `sensitivity` and `component` of that input parameter are `null`, as are `standardUncertainty`, `effectiveDOF`, `coverageFactor`, `expandedUncertainty` and all contributions. An `effectiveDOF` of `null` therefore means infinite degrees of freedom when `standardUncertainty` is a number, and undefined ones when it's `null`.
+
 #### Monte Carlo results
-When saving a project or using `--to-json`, *Sigma* adds a `monteCarlo` object with the Monte Carlo simulation results to each output parameter. The results are restored when the project is loaded. This object is not needed when creating a project manually. The Monte Carlo samples themselves are not stored (see [Exporting Monte Carlo samples](#exporting-monte-carlo-samples)).
+When saving a project or using `--to-json` or `--results-json`, *Sigma* adds a `monteCarlo` object with the Monte Carlo simulation results to each output parameter. The results are restored when the project is loaded. This object is not needed when creating a project manually. The Monte Carlo samples themselves are not stored (see [Exporting Monte Carlo samples](#exporting-monte-carlo-samples)).
 
 | Field                  | Type    | Description                                                     |
 |------------------------|---------|-----------------------------------------------------------------|
@@ -425,6 +458,8 @@ When saving a project or using `--to-json`, *Sigma* adds a `monteCarlo` object w
 | `histogramHigherIndex` | integer | Histogram bin index of the upper bound of the coverage interval |
 
 ### Example
+A minimal project, as it can be created manually. It leaves out what *Sigma* adds when it writes a project: the `Sigma version`, the `Id` of the output parameter, and the `results` and `monteCarlo` objects.
+
 ```json
 {
     "inputParameters": [
@@ -461,6 +496,38 @@ When saving a project or using `--to-json`, *Sigma* adds a `monteCarlo` object w
             "unit":       "m",
             "formula":    "X1 + X2",
             "confidence": 0.95
+        }
+    ]
+}
+```
+
+With `--results-json`, *Sigma* adds this `results` object to output parameter `Y1`:
+
+```json
+"results": {
+    "valid":               true,
+    "error":               "Input parameters detected: X1, X2",
+    "estimate":            2,
+    "standardUncertainty": 3.605551275,
+    "effectiveDOF":        20,
+    "coverageFactor":      2.085963447,
+    "expandedUncertainty": 7.521048168,
+    "components": [
+        {
+            "IdInputParameter":        "{ac7a4821-a1a4-4d72-88f5-f29b00779d41}",
+            "sensitivity":             1,
+            "component":               1,
+            "varianceContribution":    0.07692307692,
+            "correlationContribution": 0.1153846154,
+            "totalContribution":       0.1923076923
+        },
+        {
+            "IdInputParameter":        "{856a592f-4562-41ce-bb79-f1c57dbfba21}",
+            "sensitivity":             1,
+            "component":               3,
+            "varianceContribution":    0.6923076923,
+            "correlationContribution": 0.1153846154,
+            "totalContribution":       0.8076923077
         }
     ]
 }

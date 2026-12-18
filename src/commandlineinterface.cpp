@@ -129,6 +129,14 @@ int CommandLineInterface::process() {
         qCritical().noquote() << "--export-samples-dir requires --run-all";
         return static_cast<int>( ExitCode::UsageError );
     }
+    // Only one JSON output can be printed
+    if (
+        mParser.isSet( sToJsonOption ) && mParser.isSet( sResultsJsonOption )
+    ) {
+        qCritical().noquote() <<
+            "--to-json and --results-json can't be combined";
+        return static_cast<int>( ExitCode::UsageError );
+    }
 
     if ( mParser.isSet( sRunOption ) ) {
         // Run Monte Carlo simulation for the specified output parameter
@@ -170,7 +178,7 @@ int CommandLineInterface::process() {
                 const QString &fileName { fileNames.at( i ) };
                 if ( fileName != name + ".csv" ) {
                     // Report the changed file name (on stderr, so stdout
-                    // remains available for --to-json)
+                    // remains available for --to-json and --results-json)
                     qInfo().noquote() << QString(
                         "Samples of output parameter '%1' are exported to "
                         "'%2'"
@@ -204,9 +212,11 @@ int CommandLineInterface::process() {
         }
     }
 
-    if ( mParser.isSet( sToJsonOption ) ) {
-        // Print the project data to stdout in JSON format
-        QJsonDocument doc { mCalculation->projectToJson() };
+    const bool withResults { mParser.isSet( sResultsJsonOption ) };
+    if ( mParser.isSet( sToJsonOption ) || withResults ) {
+        // Print the project data to stdout in JSON format, with the GUM
+        // results for --results-json
+        QJsonDocument doc { mCalculation->projectToJson( withResults ) };
         QTextStream out { stdout };
         out << doc.toJson( QJsonDocument::Indented );
     }
@@ -335,6 +345,7 @@ void CommandLineInterface::initializeParser() {
     mParser.addOption( sExportSamplesOption );
     mParser.addOption( sExportSamplesDirOption );
     mParser.addOption( sToJsonOption );
+    mParser.addOption( sResultsJsonOption );
     mParser.addOption( sFromJsonOption );
 
     // Add setting options

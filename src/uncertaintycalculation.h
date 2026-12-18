@@ -43,7 +43,8 @@ public:
     );
 
     // withResults = true: each output parameter also contains its GUM results
-    // (see OutputParameter::resultsToJson()), which aren't loaded again
+    // (see OutputParameter::resultsToJson()), which aren't loaded: they're
+    // calculated when a project is loaded
     QJsonObject projectToJson( bool withResults = false ) const;
     // The models and selection models that QML uses. Their ownership has to
     // remain with C++ (QQmlEngine::CppOwnership).

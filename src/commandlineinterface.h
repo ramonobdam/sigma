@@ -37,6 +37,8 @@
 //                       files in <dir>, one file <par>.csv per output
 //                       parameter.
 // --to-json             Prints the project data to stdout in JSON format.
+// --results-json        Prints the project data including the GUM results to
+//                       stdout in JSON format.
 // --from-json           Loads the project data from stdin in JSON format.
 // --csvdigits <digits>  Sets the CSV export significant digits (1 to 20).
 // --truncatedof <bool>  Sets the truncation of the effective degrees of freedom
@@ -261,6 +263,11 @@ private:
         "save",
         "Saves the project to <file>.",
         "file"
+    };
+    inline static QCommandLineOption sResultsJsonOption {
+        "results-json",
+        "Prints the project data including the GUM results to stdout in "
+        "JSON format."
     };
     inline static QCommandLineOption sToJsonOption {
         "to-json",
