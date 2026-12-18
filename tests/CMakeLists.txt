@@ -86,10 +86,6 @@ target_link_libraries( SigmaCore PUBLIC
     ThirdParty
 )
 
-if ( MSVC )
-    target_compile_options( SigmaCore PRIVATE /bigobj )
-endif()
-
 # Helper function that declares one Qt Test executable per tst_*.cpp file and
 # registers it with CTest.
 function( sigma_add_test test_name )

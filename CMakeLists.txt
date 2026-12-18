@@ -241,15 +241,18 @@ target_include_directories( ThirdParty INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/third_party/Eigen
 )
 
+# ExprTk and Eigen create many sections in an object file, more than MSVC
+# allows by default (especially with debug information). The option applies to
+# every target that uses them, e.g. the application, SigmaLib and the tests.
+if ( MSVC )
+    target_compile_options( ThirdParty INTERFACE /bigobj )
+endif()
+
 target_link_libraries( SigmaLib PUBLIC
     Qt6::Quick
     Qt6::Graphs
     ThirdParty
 )
-
-if ( MSVC )
-    target_compile_options( SigmaLib PRIVATE /bigobj )
-endif()
 
 # Compile the QML files to bytecode only, without the C++ code of the QML
 # script compiler. After a change of a C++ type used by QML, all QML files are
