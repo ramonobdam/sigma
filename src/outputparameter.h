@@ -97,6 +97,7 @@ public:
     // True from startMonteCarlo() until monteCarloFinished() is emitted. Only
     // use it in the GUI thread.
     bool getRunning() const;
+    bool getMonteCarloSampleExportError() const;
     bool getMonteCarloSamplesExported() const;
     bool getMonteCarloValid() const;
     bool isInputParameterReferenced( const QUuid &id ) const;

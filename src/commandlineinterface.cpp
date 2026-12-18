@@ -107,7 +107,8 @@ int CommandLineInterface::process() {
                 error
             )
         ) {
-            qCritical().noquote() << "Invalid project JSON:" << error;
+            qCritical().noquote() <<
+                "Project JSON could not be loaded:" << error;
             return static_cast<int>( ExitCode::UsageError );
         }
 
@@ -137,6 +138,23 @@ int CommandLineInterface::process() {
             "--to-json and --results-json can't be combined";
         return static_cast<int>( ExitCode::UsageError );
     }
+    // The output parameter of --run must exist (with the same case-insensitive
+    // lookup as runMonteCarlo(), which selects it again)
+    const QString runName { mParser.value( sRunOption ) };
+    if (
+        mParser.isSet( sRunOption ) &&
+        !mCalculation->selectOutputParameterByName( runName )
+    ) {
+        qCritical().noquote() <<
+            "Output parameter '" + runName + "' not available";
+        return static_cast<int>( ExitCode::UsageError );
+    }
+
+    // A failed simulation doesn't stop the processing: the other simulations
+    // and options are processed, so that all results are available. Sigma then
+    // exits with the exit code of the failed simulation. An error in the
+    // options or files stops the processing.
+    int simulationExitCode { static_cast<int>( ExitCode::Success ) };
 
     if ( mParser.isSet( sRunOption ) ) {
         // Run Monte Carlo simulation for the specified output parameter
@@ -149,8 +167,7 @@ int CommandLineInterface::process() {
         const int exitCode {
             runMonteCarlo( mParser.value( sRunOption ), sampleExportUrl )
         };
-        if ( exitCode != static_cast<int>( ExitCode::Success ) ) {
-            // An error occurred
+        if ( stopAfterSimulation( exitCode, simulationExitCode ) ) {
             return exitCode;
         }
     }
@@ -189,8 +206,7 @@ int CommandLineInterface::process() {
                 );
             }
             const int exitCode { runMonteCarlo( name, sampleExportUrl ) };
-            if ( exitCode != static_cast<int>( ExitCode::Success ) ) {
-                // An error occurred
+            if ( stopAfterSimulation( exitCode, simulationExitCode ) ) {
                 return exitCode;
             }
         }
@@ -221,7 +237,7 @@ int CommandLineInterface::process() {
         out << doc.toJson( QJsonDocument::Indented );
     }
 
-    return static_cast<int>( ExitCode::Success );
+    return simulationExitCode;
 }
 
 
@@ -287,6 +303,13 @@ int CommandLineInterface::runMonteCarlo(
         }
         loop.exec();  // wait for Monte Carlo to finish
 
+        // A sample file that can't be written is an error in the files, which
+        // stops the processing. It also makes the simulation fail, so it's
+        // checked first.
+        const bool exportSamples { !sampleExportUrl.isEmpty() };
+        if ( exportSamples && mCalculation->getSampleExportError() ) {
+            return sampleExportError( name );
+        }
         if ( !mCalculation->getHistogramValid() ) {
             qCritical().noquote() << QString(
                 "Monte Carlo simulation failed for output parameter '" +
@@ -296,16 +319,8 @@ int CommandLineInterface::runMonteCarlo(
             );
             return static_cast<int>( ExitCode::SimulationError );
         }
-        if (
-            !sampleExportUrl.isEmpty() && !mCalculation->getSamplesExported()
-        ) {
-            qCritical().noquote() << QString(
-                "Monte Carlo samples of output parameter '" +
-                name +
-                "' could not be exported: " +
-                mCalculation->getSampleExportMessage()
-            );
-            return static_cast<int>( ExitCode::ExportError );
+        if ( exportSamples && !mCalculation->getSamplesExported() ) {
+            return sampleExportError( name );
         }
         return static_cast<int>( ExitCode::Success );
     }
@@ -314,6 +329,16 @@ int CommandLineInterface::runMonteCarlo(
             "Output parameter '" + name + "' not available";
         return static_cast<int>( ExitCode::SimulationError );
     }
+}
+
+
+int CommandLineInterface::sampleExportError( const QString &name ) const {
+    // The message already says that the samples could not be exported
+    qCritical().noquote() << QString(
+        "Output parameter '" + name + "': " +
+        mCalculation->getSampleExportMessage()
+    );
+    return static_cast<int>( ExitCode::ExportError );
 }
 
 
@@ -364,4 +389,16 @@ void CommandLineInterface::setupSignalHandling() {
             std::exit( static_cast<int> ( ExitCode::Interrupted ) );
         }
     );
+}
+
+
+bool CommandLineInterface::stopAfterSimulation(
+    int exitCode,
+    int &simulationExitCode
+) {
+    if ( exitCode == static_cast<int>( ExitCode::SimulationError ) ) {
+        simulationExitCode = exitCode;
+        return false;
+    }
+    return exitCode != static_cast<int>( ExitCode::Success );
 }

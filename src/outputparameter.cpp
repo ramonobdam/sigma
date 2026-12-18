@@ -378,6 +378,11 @@ bool OutputParameter::getRunning() const {
 }
 
 
+bool OutputParameter::getMonteCarloSampleExportError() const {
+    return mMonteCarlo.getSampleExportError();
+}
+
+
 bool OutputParameter::getMonteCarloSamplesExported() const {
     return mMonteCarlo.getSamplesExported();
 }

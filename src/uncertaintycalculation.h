@@ -55,6 +55,9 @@ public:
     QStringList getOutputParameterNames() const;
     QStringList getUnits() const;
     bool getHistogramValid() const;
+    // The sample file of the last simulation of the selected output parameter
+    // couldn't be opened, written or committed
+    bool getSampleExportError() const;
     bool getSamplesExported() const;
     bool selectOutputParameterByName( const QString &name );
     void projectFromJson( const QJsonObject &json );

@@ -51,6 +51,9 @@ private slots:
     void toJson_hasNoGUMResults();
     void resultsJson_containsTheGUMResults();
     void resultsJson_undefinedSensitivity_isNull();
+    void failedSimulation_continues_data();
+    void failedSimulation_continues();
+    void sampleExportError_stops();
 
 private:
     struct RunResult {
@@ -74,6 +77,7 @@ private:
         const QJsonArray &inputs,
         const QJsonArray &outputs
     );
+    static QByteArray failingProject();
     static QByteArray sumProject();
     // The component of the input parameter with the name, found by its Id in
     // the project
@@ -189,7 +193,7 @@ void tst_commandlineinterface::usageError_data() {
         << "could not be set: 0";
     QTest::newRow( "invalidJson" )
         << QStringList { "--from-json" } << QByteArray { "{" }
-        << "Invalid project JSON";
+        << "Project JSON could not be loaded: invalid JSON";
     QTest::newRow( "exportSamplesWithoutRun" )
         << QStringList { "--from-json", "--export-samples", "samples.csv" }
         << sumProject()
@@ -202,6 +206,10 @@ void tst_commandlineinterface::usageError_data() {
         << QStringList { "--from-json", "--to-json", "--results-json" }
         << sumProject()
         << "--to-json and --results-json can't be combined";
+    QTest::newRow( "unknownOutputParameter" )
+        << QStringList { "--from-json", "--run", "Q", "--to-json" }
+        << sumProject()
+        << "Output parameter 'Q' not available";
 }
 
 
@@ -280,9 +288,6 @@ void tst_commandlineinterface::run_fails_isSimulationError_data() {
     QTest::addColumn<QByteArray>( "input" );
     QTest::addColumn<QString>( "message" );
 
-    QTest::newRow( "unknownOutputParameter" )
-        << QStringList { "--from-json", "--run", "Q" } << sumProject()
-        << "Output parameter 'Q' not available";
     QTest::newRow( "invalidFormula" )
         << QStringList { "--from-json", "--run", "Y" }
         << projectJson(
@@ -640,6 +645,109 @@ void tst_commandlineinterface::resultsJson_undefinedSensitivity_isNull() {
 }
 
 
+// A failed simulation doesn't stop the processing: the other simulations and
+// options are processed and the JSON is printed. The exit code is that of the
+// failed simulation.
+void tst_commandlineinterface::failedSimulation_continues_data() {
+    QTest::addColumn<QStringList>( "arguments" );
+    QTest::addColumn<bool>( "runAll" );
+    QTest::addColumn<bool>( "withResults" );
+
+    QTest::newRow( "run_toJson" )
+        << QStringList { "--run", "Y2", "--to-json" } << false << false;
+    QTest::newRow( "run_resultsJson" )
+        << QStringList { "--run", "Y2", "--results-json" } << false << true;
+    QTest::newRow( "runAll_toJson" )
+        << QStringList { "--run-all", "--to-json" } << true << false;
+    QTest::newRow( "runAll_resultsJson" )
+        << QStringList { "--run-all", "--results-json" } << true << true;
+}
+
+
+void tst_commandlineinterface::failedSimulation_continues() {
+    QFETCH( QStringList, arguments );
+    QFETCH( bool, runAll );
+    QFETCH( bool, withResults );
+
+    const QString projectFile {
+        workPath( QString( "failed_%1.sig" ).arg( QTest::currentDataTag() ) )
+    };
+
+    RunResult result {};
+    QString error {};
+    QVERIFY2(
+        runSigma(
+            QStringList { "--from-json", "--save", projectFile } + arguments +
+                sFastMonteCarlo,
+            result,
+            error,
+            failingProject()
+        ),
+        qPrintable( error )
+    );
+
+    QCOMPARE( result.exitCode, sSimulationError );
+    QVERIFY2(
+        result.err.contains(
+            "Monte Carlo simulation failed for output parameter 'Y2'"
+        ),
+        qPrintable( result.err )
+    );
+    // The options after the simulations are processed
+    QVERIFY( QFileInfo::exists( projectFile ) );
+
+    const QJsonObject json { parseJson( result.out, error ) };
+    QVERIFY2( error.isEmpty(), qPrintable( error ) );
+    const QJsonArray outputs { json[ "outputParameters" ].toArray() };
+    QCOMPARE( outputs.size(), 3 );
+
+    // The reason is in the status of the simulation
+    const QJsonObject y2 { outputs.at( 1 ).toObject() };
+    QCOMPARE( y2[ "name" ].toString(), QString( "Y2" ) );
+    const QJsonObject monteCarlo { y2[ "monteCarlo" ].toObject() };
+    QVERIFY( !monteCarlo[ "valid" ].toBool() );
+    QVERIFY2(
+        monteCarlo[ "status" ].toString().contains( "Invalid output value" ),
+        qPrintable( monteCarlo[ "status" ].toString() )
+    );
+    QCOMPARE( y2.contains( "results" ), withResults );
+
+    // With --run-all, the simulations of Y1 and Y3 have run as well
+    for ( const int i : { 0, 2 } ) {
+        const QJsonObject output { outputs.at( i ).toObject() };
+        QCOMPARE(
+            output[ "monteCarlo" ].toObject()[ "valid" ].toBool(),
+            runAll
+        );
+    }
+}
+
+
+// Other errors than a failed simulation stop the processing, e.g. samples
+// that can't be exported
+void tst_commandlineinterface::sampleExportError_stops() {
+    RunResult result {};
+    QString error {};
+    QVERIFY2(
+        runSigma(
+            QStringList {
+                "--from-json",
+                "--run", "Y1",
+                "--export-samples", workPath( "missing/samples.csv" ),
+                "--to-json"
+            } + sFastMonteCarlo,
+            result,
+            error,
+            sumProject()
+        ),
+        qPrintable( error )
+    );
+
+    QCOMPARE( result.exitCode, sExportError );
+    QVERIFY( result.out.isEmpty() );
+}
+
+
 bool tst_commandlineinterface::runSigma(
     const QStringList &arguments,
     RunResult &result,
@@ -692,6 +800,23 @@ QByteArray tst_commandlineinterface::projectJson(
     project[ "correlations" ] = QJsonArray {};
     project[ "outputParameters" ] = outputs;
     return QJsonDocument( project ).toJson();
+}
+
+
+// The simulation of Y2 fails: negative samples of Z give no real value
+QByteArray tst_commandlineinterface::failingProject() {
+    return projectJson(
+        {
+            input( "X1", 1., 0.3 ),
+            input( "X2", 2., 0.4 ),
+            input( "Z", 0., 0.1 )
+        },
+        {
+            output( "Y1", "X1 + X2" ),
+            output( "Y2", "sqrt(Z)" ),
+            output( "Y3", "X1 * X2" )
+        }
+    );
 }
 
 

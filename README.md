@@ -247,7 +247,7 @@ The options are always processed in the following order, regardless of the order
 8. `--export`
 9. `--to-json` or `--results-json`
 
-`--export-samples` and `--export-samples-dir` are checked before the first simulation starts: they require `--run` and `--run-all` respectively. `--to-json` and `--results-json` can't be combined, which is checked at the same time. Processing stops at the first error, and *Sigma* exits with the corresponding [exit code](#exit-codes).
+`--export-samples` and `--export-samples-dir` are checked before the first simulation starts: they require `--run` and `--run-all` respectively. `--to-json` and `--results-json` can't be combined, and the output parameter of `--run` must exist, which is checked at the same time. An error in the options or in reading or writing a file stops the processing, and *Sigma* exits with the corresponding [exit code](#exit-codes). A failed Monte Carlo simulation doesn't stop the processing: the other simulations and options are processed, and *Sigma* exits with exit code `4` at the end. The reason is reported on stderr, and is also in the `status` of the `monteCarlo` object, or in the `error` of the `results` object for an invalid measurement function.
 
 ### Notes
 - Without `--headless`, the GUI is started and the options are processed once the main window has been loaded. The GUI then remains open, unless an error occurred. If no project is loaded via `--open` or `--from-json` and 'Restore last project on startup' is enabled, the last project is opened.
@@ -255,7 +255,7 @@ The options are always processed in the following order, regardless of the order
 - The setting values may be given in scientific notation (e.g. `--mcbatchsize 1e4`). Non-integer values are rounded to the nearest integer.
 - Output parameter names given with `--run` are case-insensitive. Use quotes for names that contain spaces.
 - `--run-all` runs the Monte Carlo simulations of all output parameters one after the other, in the order in which they are defined in the project.
-- A Monte Carlo simulation fails when the output parameter is not available or invalid, or when the simulation does not converge within the maximum number of batches. A simulation runs at least 10 batches, see [Monte Carlo simulation](#monte-carlo-simulation).
+- A Monte Carlo simulation fails when the output parameter is invalid, or when the simulation does not converge within the maximum number of batches. A simulation runs at least 10 batches, see [Monte Carlo simulation](#monte-carlo-simulation).
 - `--from-json` adds the JSON project data to the current project. It can be combined with `--open` to add items to an existing project.
 - Error and warning messages (e.g. for invalid input parameters that are skipped while loading a project) are written to stderr.
 
@@ -263,10 +263,10 @@ The options are always processed in the following order, regardless of the order
 | Code | Description |
 |:-----|:------------|
 | `0` | Success |
-| `1` | Usage error: unknown option, invalid setting value, invalid project JSON input (`--from-json`, see [JSON format](#json-format)), `--export-samples` / `--export-samples-dir` without `--run` / `--run-all`, or both `--to-json` and `--results-json` |
+| `1` | Usage error: unknown option, invalid setting value, invalid project JSON input (`--from-json`, see [JSON format](#json-format)), `--export-samples` / `--export-samples-dir` without `--run` / `--run-all`, both `--to-json` and `--results-json`, or an unknown output parameter (`--run`) |
 | `2` | Project could not be loaded (`--open`) |
 | `3` | Project could not be saved (`--save`) |
-| `4` | Monte Carlo simulation failed or output parameter not available (`--run`, `--run-all`) |
+| `4` | Monte Carlo simulation failed (`--run`, `--run-all`), after all options have been processed |
 | `5` | CSV file could not be exported (`--export`), or Monte Carlo samples could not be exported (`--export-samples`, `--export-samples-dir`) |
 | `130` | Interrupted by the user (Ctrl+C) |
 | `255` | The GUI could not be loaded |

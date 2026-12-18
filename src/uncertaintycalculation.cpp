@@ -141,6 +141,15 @@ QString UncertaintyCalculation::getSampleExportMessage() const {
 }
 
 
+bool UncertaintyCalculation::getSampleExportError() const {
+    const OutputParameter *parameter { OutputParameter::getSelected() };
+    if ( parameter && !parameter->getLocked() ) {
+        return parameter->getMonteCarloSampleExportError();
+    }
+    return false;
+}
+
+
 bool UncertaintyCalculation::getSamplesExported() const {
     const OutputParameter *parameter { OutputParameter::getSelected() };
     if ( parameter && !parameter->getLocked() ) {
