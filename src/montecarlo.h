@@ -47,6 +47,9 @@ public:
     QString histogramToCSVString() const;
     Statistics getOutputStatistics() const;
     bool getRequestStop() const;
+    // The sample file of the last run couldn't be opened, written or
+    // committed (the simulation then also fails, except for the commit)
+    bool getSampleExportError() const;
     bool getSamplesExported() const;
     // The result of the sample export of the last run, empty when the last
     // run didn't export samples
@@ -139,6 +142,7 @@ private:
     // copied by the copy constructor and assignment operator
     QUrl mSampleExportUrl;
     QString mSampleExportMessage;
+    bool mSampleExportError;
     bool mSamplesExported;
 
     static constexpr QLatin1StringView sConvergedString {

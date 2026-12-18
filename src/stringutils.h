@@ -28,6 +28,8 @@ namespace StringUtils {
     constexpr QLatin1StringView csvSeparator { "," };
     constexpr QLatin1StringView endl { "\n" };
     constexpr QLatin1StringView infinite { "infinite" };
+    // A result that has no value (e.g. it isn't finite)
+    constexpr QLatin1StringView noValue { "-" };
     constexpr QLatin1StringView quote { "\"" };
 }
 

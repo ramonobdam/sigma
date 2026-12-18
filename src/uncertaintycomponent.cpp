@@ -131,13 +131,19 @@ QVariant UncertaintyComponent::get( int column, bool csvMode ) const {
         case 5:
             return QVariant( getDOFAsString() );
         case 6:
+            if ( !getSensitivityDefined() ) {
+                return QVariant( QString( sUndefinedSensitivityString ) );
+            }
             return QVariant(
                 StringUtils::doubleToString( getSensitivity(), precision )
             );
-        case 7:
-            return QVariant(
-                StringUtils::doubleToString( getComponentValue(), precision )
-            );
+        case 7: {
+            const double value { getComponentValue() };
+            if ( !std::isfinite( value ) ) {
+                return QVariant( QString( StringUtils::noValue ) );
+            }
+            return QVariant( StringUtils::doubleToString( value, precision ) );
+        }
         default:
             return QVariant();
     }
@@ -150,15 +156,26 @@ Distribution::InvCDF UncertaintyComponent::getInvCDF() const {
 }
 
 
+bool UncertaintyComponent::getContributes() const {
+    return getDistribution() != Distribution::Type::none &&
+           getStdUncertainty() != 0.;
+}
+
+
 bool UncertaintyComponent::getDOFInfinite() const {
     return mInputParameter ? mInputParameter->getDOFInfinite() : true;
 }
 
 
+bool UncertaintyComponent::getSensitivityDefined() const {
+    return std::isfinite( mSensitivity );
+}
+
+
 double UncertaintyComponent::getComponentValue() const {
-    // When the distribution is none, the component value is zero because it
-    // does not contribute to the combined uncertainty
-    if ( getDistribution() != Distribution::Type::none ) {
+    // A constant has a component value of zero because it does not contribute
+    // to the combined uncertainty (also when its sensitivity is undefined)
+    if ( getContributes() ) {
         return std::abs( mSensitivity * getStdUncertainty() );
     }
     return 0.;
@@ -170,10 +187,13 @@ double UncertaintyComponent::getCorrelationValue() const {
         mInputParameter &&
         mCorrelatedComponents.size() > 0 &&
         // Correlation to a constant has no meaning:
-        getDistribution() != Distribution::Type::none
+        getContributes()
     ) {
         double value {};
         for ( UncertaintyComponent *component : mCorrelatedComponents ) {
+            if ( !component->getContributes() ) {
+                continue;
+            }
             double stdUncertaintyCor { component->getStdUncertainty() };
             double sensitivityCor { component->getSensitivity() };
             Correlation *correlation {
@@ -223,7 +243,7 @@ double UncertaintyComponent::getWelchSatterthwaiteTerms() const {
     if (
         mInputParameter &&
         !getDOFInfinite() &&
-        getDistribution() != Distribution::Type::none
+        getContributes()
     ) {
         double u_i { getStdUncertainty() };
         double c_i { getSensitivity() };
@@ -234,8 +254,12 @@ double UncertaintyComponent::getWelchSatterthwaiteTerms() const {
 
         // Correlation terms
         for ( UncertaintyComponent *component : mCorrelatedComponents ) {
-            // The terms for components with infinite DOF are zero
-            if ( !component->getDOFInfinite() ) {
+            // The terms for components with infinite DOF and constants are
+            // zero
+            if (
+                !component->getDOFInfinite() &&
+                component->getContributes()
+            ) {
                 double u_j { component->getStdUncertainty() };
                 double c_j { component->getSensitivity() };
                 int v_j { component->getDOF() };

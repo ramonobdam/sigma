@@ -7,6 +7,7 @@
 
 #include "distribution.h"
 #include "inputparameter.h"
+#include <QLatin1StringView>
 #include <QList>
 #include <QString>
 #include <QStringList>
@@ -17,7 +18,10 @@
 // UncertaintyComponent objects are used to store the pointers to the
 // InputParameters detected in the measurement formula of an OutputParameter. It
 // also provides methods used to calculate the sensitivity of the
-// OutputParameter with respect to this component.
+// OutputParameter with respect to this component. The sensitivity is NaN when
+// it's undefined at the input estimate (the measurement function isn't finite
+// near it): the component value and the results that depend on it are then
+// also undefined (NaN).
 class UncertaintyComponent {
 
 public:
@@ -38,7 +42,12 @@ public:
     QUuid getInputParameterId() const;
     QVariant get( int column, bool csvMode = false ) const;
     Distribution::InvCDF getInvCDF() const;
+    // The component contributes to the combined uncertainty: it isn't a
+    // constant (the distribution none or a standard uncertainty of 0)
+    bool getContributes() const;
     bool getDOFInfinite() const;
+    // The sensitivity is finite
+    bool getSensitivityDefined() const;
     double getComponentValue() const;
     double getCorrelationValue() const;
     double getNominalValue() const;
@@ -92,6 +101,9 @@ private:
     QUuid mInputParameterId;
     double mSensitivity;
 
+    static constexpr QLatin1StringView sUndefinedSensitivityString {
+        "undefined at input estimate"
+    };
     static constexpr double sStepSize { 1e-6 };
 };
 

@@ -4,7 +4,7 @@
 
 cmake_minimum_required( VERSION 3.16 )
 
-project( Sigma VERSION 1.8.0 LANGUAGES CXX )
+project( Sigma VERSION 1.9.0 LANGUAGES CXX )
 
 set( CMAKE_CXX_STANDARD 17 )
 
@@ -93,13 +93,18 @@ qt_add_qml_module( SigmaLib
         qml/DeleteCorrelationDialog.qml
         qml/DeleteInputParameterDialog.qml
         qml/DeleteOutputParameterDialog.qml
+        qml/DensityGraph.qml
         qml/DiscardUnsavedChanges.qml
         qml/UndoHistoryWindow.qml
         qml/FieldButton.qml
         qml/Fonts.qml
         qml/FormSubHeading.qml
+        qml/GraphAxisX.qml
+        qml/GraphTickLabel.qml
         qml/HeaderDelegate.qml
         qml/Heading.qml
+        qml/IconMessage.qml
+        qml/InputCalculatorWindow.qml
         qml/InputParamWindow.qml
         qml/Main.qml
         qml/MenuState.qml
@@ -133,6 +138,7 @@ qt_add_qml_module( SigmaLib
         qml/SigmaTabButton.qml
         qml/SigmaTableView.qml
         qml/SigmaText.qml
+        qml/SigmaTextArea.qml
         qml/SigmaTextField.qml
         qml/SigmaTitleBar.qml
         qml/SigmaToolTip.qml
@@ -146,6 +152,8 @@ qt_add_qml_module( SigmaLib
         qml/Table.qml
         qml/TableContextMenu.qml
         qml/TableDelegate.qml
+        qml/TextContextMenu.qml
+        qml/TextCursor.qml
         qml/TitleBarButton.qml
     SOURCES
         src/applicationsettings.cpp
@@ -159,11 +167,15 @@ qt_add_qml_module( SigmaLib
         src/data.cpp
         src/data.h
         src/datatype.h
+        src/densitycurve.cpp
+        src/densitycurve.h
         src/diffutil.cpp
         src/diffutil.h
         src/distribution.cpp
         src/distribution.h
         src/exitcodes.h
+        src/inputcalculator.cpp
+        src/inputcalculator.h
         src/inputparameter.cpp
         src/inputparameter.h
         src/jsondiff.h
@@ -229,14 +241,30 @@ target_include_directories( ThirdParty INTERFACE
     ${CMAKE_CURRENT_SOURCE_DIR}/third_party/Eigen
 )
 
+# ExprTk and Eigen create many sections in an object file, more than MSVC
+# allows by default (especially with debug information). The option applies to
+# every target that uses them, e.g. the application, SigmaLib and the tests.
+if ( MSVC )
+    target_compile_options( ThirdParty INTERFACE /bigobj )
+endif()
+
 target_link_libraries( SigmaLib PUBLIC
     Qt6::Quick
     Qt6::Graphs
     ThirdParty
 )
 
-if ( MSVC )
-    target_compile_options( SigmaLib PRIVATE /bigobj )
+# Compile the QML files to bytecode only, without the C++ code of the QML
+# script compiler. After a change of a C++ type used by QML, all QML files are
+# still generated again, but they compile much faster, which speeds up
+# rebuilds during development. The bindings run a little slower and the QML
+# script compiler doesn't report bindings it can't compile, so keep it off for
+# release builds and the installer.
+option( SIGMA_QML_BYTECODE_ONLY "Compile the QML files to bytecode only" OFF )
+if ( SIGMA_QML_BYTECODE_ONLY )
+    set_target_properties( SigmaLib PROPERTIES
+        QT_QMLCACHEGEN_ARGUMENTS "--only-bytecode"
+    )
 endif()
 
 # The application uses the static QML module through its plugin (imported in

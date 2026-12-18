@@ -1635,6 +1635,16 @@ TestCase {
         // The bindings follow the notification of histogramValid
         tryVerify( () => histogram.visible )
         verify( !item( "monteCarloBusyIndicator" ).running )
+
+        // The x-axis is a GraphAxisX of the histogram, with the range of the
+        // histogram
+        const axisX = histogram.axisX
+        compare( axisX.graph, histogram )
+        compare( axisX.min, calculation.histogramXMin )
+        compare( axisX.max, calculation.histogramXMax )
+        verify( axisX.intervals >= 2 )
+        // Room for half of the last label
+        compare( histogram.marginRight, Properties.spacingXL )
     }
 
     // ---------------------------------------------------------- context menus

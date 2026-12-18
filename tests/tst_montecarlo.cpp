@@ -465,6 +465,7 @@ void tst_montecarlo::run_exportSamples_writesAllSamplesToCsv() {
 
     QVERIFY( mc.getValid() );
     QVERIFY( mc.getSamplesExported() );
+    QVERIFY( !mc.getSampleExportError() );
     QCOMPARE(
         mc.getSampleExportMessage(),
         QString( "The Monte Carlo samples have been exported to 'samples.csv'" )
@@ -531,6 +532,8 @@ void tst_montecarlo::run_exportSamples_stopped_writesNoFile() {
 
     QVERIFY( !mc.getValid() );
     QVERIFY( !mc.getSamplesExported() );
+    // The file could have been written: the simulation was stopped
+    QVERIFY( !mc.getSampleExportError() );
     QVERIFY( mc.getSampleExportMessage().startsWith( sNotExported ) );
     QVERIFY( !QFile::exists( path ) );
 }
@@ -549,9 +552,15 @@ void tst_montecarlo::run_exportSamples_invalidFile_reportsError() {
 
     QVERIFY( !mc.getValid() );
     QVERIFY( !mc.getSamplesExported() );
+    QVERIFY( mc.getSampleExportError() );
     QVERIFY( mc.getStatus().startsWith( sNotExported ) );
     QVERIFY( mc.getSampleExportMessage().startsWith( sNotExported ) );
     QVERIFY( !output.getLocked() );
+
+    // The error applies to a single run only
+    mc.run();
+    QVERIFY( mc.getValid() );
+    QVERIFY( !mc.getSampleExportError() );
 }
 
 

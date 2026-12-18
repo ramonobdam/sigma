@@ -18,6 +18,7 @@ Arbitrary measurement functions can be evaluated, and both independent and corre
   - [Core layer (C++)](#core-layer-c)
 - [Installation](#installation)
 - [Quick start guide](#quick-start-guide)
+- [Calculating input parameter properties](#calculating-input-parameter-properties)
 - [Project file changes outside of Sigma](#project-file-changes-outside-of-sigma)
 - [GUM uncertainty framework](#gum-uncertainty-framework)
 - [Monte Carlo simulation](#monte-carlo-simulation)
@@ -108,9 +109,11 @@ cmake --build build
 ```
 The executable is created in the `build` directory (`build/Sigma.exe` on Windows, `build/Sigma.app` bundle on macOS, `build/bin/Sigma` on Linux). See [Automated tests](#automated-tests) for building and running the tests.
 
+For faster rebuilds during development, configure a separate build with `-DSIGMA_QML_BYTECODE_ONLY=ON` (e.g. with the build type `RelWithDebInfo`). The QML files are then compiled to bytecode only, without the C++ code of the QML script compiler. Keep the option off (the default) for release builds.
+
 ## Quick start guide
 1. Open *Sigma*
-2. Define the input parameters by clicking 'New' in the Input parameters panel or choosing 'Input parameters > Add new…' (Ctrl+Shift+I) from the main menu. Enter the input name, unit, input estimate, standard uncertainty, probability distribution type and degrees of freedom, and click 'Save input parameter'. See the GUM for details on how to determine these values. Note that the names of the input parameters must be unique and are case-insensitive, so 'X1' equals 'x1' and 'Δ' equals 'δ'. A name must start with a letter, may only contain letters, digits, underscores and periods (not at the end), and cannot be a mathematical function, operator or constant (e.g. `sin`, `and`, `pi`).
+2. Define the input parameters by clicking 'New' in the Input parameters panel or choosing 'Input parameters > Add new…' (Ctrl+Shift+I) from the main menu. Enter the input name, unit, input estimate, standard uncertainty, probability distribution type and degrees of freedom, and click 'Save input parameter'. A graph next to the fields shows the probability density function of the entered values while you type, with the estimate ± the standard uncertainty marked by dashed lines. See the GUM for details on how to determine these values. They can also be calculated, e.g. from repeated readings, with 'Calculate properties…' (see [Calculating input parameter properties](#calculating-input-parameter-properties)). Note that the names of the input parameters must be unique and are case-insensitive, so 'X1' equals 'x1' and 'Δ' equals 'δ'. A name must start with a letter, may only contain letters, digits, underscores and periods (not at the end), and cannot be a mathematical function, operator or constant (e.g. `sin`, `and`, `pi`).
 3. Optionally, define the correlations between input parameters by clicking 'Correlations' in the Input parameters panel or choosing 'Input parameters > Correlations…' (Ctrl+Shift+C) from the main menu. Click 'New', select input parameters A and B, enter the correlation coefficient (-1 to 1), and click 'Save correlation'.
 4. Create at least one output parameter by clicking 'New' in the Output parameters panel or choosing 'Output parameters > Add new…' (Ctrl+Shift+O) from the main menu. Enter the output name, measurement function, unit and level of confidence, and click 'Save output parameter'. The measurement function of the output parameter defines the mathematical relation between the output value and the input parameters. The level of confidence specifies the required coverage probability of the expanded uncertainty interval. In other words, it gives the fraction of all possible output values that is contained in the expanded uncertainty interval. An input or output parameter can be duplicated with 'Duplicate' in the main menu or in the right-click context menu of its table. The copy gets a new name. The correlations of an input parameter and the Monte Carlo results of an output parameter are not copied.
 5. The combined uncertainty and the uncertainty components (uncertainty budget) of the selected output parameter are shown in the Combined uncertainty panel on the bottom of the interface.
@@ -119,6 +122,24 @@ The executable is created in the `build` directory (`build/Sigma.exe` on Windows
 8. To save a project, choose 'Project > Save' (Ctrl+S) or 'Project > Save As…' from the main menu, enter the filename and location, and click 'Save project'. The file extension of *Sigma* projects is 'sig'. When 'Project > Auto Save' is enabled, changes are saved automatically. Changes made while a Monte Carlo simulation runs are saved when all simulations have finished. When 'Project > Restore last project on startup' is enabled, the last project is opened when *Sigma* starts. Changes outside of *Sigma* to the currently open project file are detected (see [Project file changes outside of Sigma](#project-file-changes-outside-of-sigma)).
 9. The calculation results can be exported to CSV (Comma Separated Values) file by choosing 'Project > Export results to CSV file…' (Ctrl+E) from the main menu. Subsequently, enter the filename and location, and click 'Save CSV'. Individual table cell values can also be copied to the clipboard via the right-click context menu.
 10. Application settings (color scheme, project options, significant digits for the interface and CSV export, the truncation of the effective degrees of freedom, and the Monte Carlo convergence significant digits, batch size, maximum number of batches and maximum number of simultaneous simulations) can be accessed via 'Sigma > Settings…' (Ctrl+,). On macOS use 'Sigma > Preferences…' in the application menu. Ctrl+Tab and Ctrl+Shift+Tab switch between the tabs of the settings window.
+
+## Calculating input parameter properties
+Click 'Calculate properties…' below the degrees of freedom in the input parameter window to calculate the values of an input parameter. Choose the tab that matches the available information:
+
+| Tab | Enter | Calculated values |
+|---|---|---|
+| Readings | Two or more independent, repeated readings, separated by spaces, semicolons or new lines | The mean as input estimate, the standard deviation of the mean as standard uncertainty, and the Student's t-distribution with the number of readings minus 1 as degrees of freedom ([JCGM 100:2008](https://doi.org/10.59161/JCGM100-2008E) 4.2) |
+| Half-width | Half of the width of the distribution (`a` for `± a`) and the distribution type | The standard uncertainty, the chosen distribution type and infinite degrees of freedom ([JCGM 100:2008](https://doi.org/10.59161/JCGM100-2008E) 4.3.7 and 4.3.9) |
+| Limits | The lower and upper limit, and the distribution type | The midpoint of the limits as input estimate, the standard uncertainty, the chosen distribution type and infinite degrees of freedom ([JCGM 100:2008](https://doi.org/10.59161/JCGM100-2008E) 4.3.7 and 4.3.9) |
+| Expanded uncertainty | The expanded uncertainty, e.g. from a calibration certificate, with its coverage factor or level of confidence | The standard uncertainty. With the level of confidence, also the normal distribution with infinite degrees of freedom ([JCGM 100:2008](https://doi.org/10.59161/JCGM100-2008E) 4.3.3 and 4.3.4) |
+
+- The calculated values are shown under 'Values to fill in', rounded to the significant digits of the interface. 'Apply' fills them in with full precision and leaves the other fields unchanged. Nothing is saved until 'Save input parameter' is clicked.
+- When the distribution type is `none`, it's replaced by `normal` if the calculation doesn't give a distribution.
+- For the resolution of a digital display, use half of the resolution as half-width of a `uniform` distribution.
+- Use the coverage factor when it's known. The level of confidence assumes a normal distribution.
+- Readings use a point as decimal separator. A comma inside a number is refused, because its meaning isn't clear.
+- With fewer than 4 readings, a warning is shown: the standard deviation of the Student's t-distribution is infinite or undefined for 1 or 2 degrees of freedom, so a Monte Carlo simulation isn't reliable.
+- The entered data, such as the readings, is kept until the input parameter window is closed. It isn't stored in the project.
 
 ## Project file changes outside of Sigma
 - While a project file is open, *Sigma* monitors it. When the project data that *Sigma* loads (the input parameters, correlations and output parameters with their Monte Carlo results) differs from the data *Sigma* last read or wrote, the dialog 'Project file changed' is shown with the options 'Reload project' (the unsaved changes are lost) and 'Cancel'. Other changes are ignored: the Sigma version, the formatting, unknown fields, items that are skipped when loading, and values that are corrected to the same value when loading. A file that can no longer be loaded counts as changed.
@@ -130,7 +151,7 @@ The executable is created in the `build` directory (`build/Sigma.exe` on Windows
 
 ## GUM uncertainty framework
 - The GUM uncertainty framework ([JCGM 100:2008](https://doi.org/10.59161/JCGM100-2008E)) uses the law of propagation of uncertainty, based on a first-order (linear) approximation of the measurement function `y = f(x1, ..., xN)` around the input estimates. The estimate of the output parameter is the measurement function evaluated at the input estimates. For strongly nonlinear measurement functions, this approximation may not be adequate; use the Monte Carlo simulation instead.
-- The sensitivity coefficient `ci` of each input parameter `xi` is the partial derivative of the measurement function at the input estimates. It is calculated numerically with the five-point central difference formula, with a step size of 1e-6 × the input estimate (or 1e-6 when the input estimate is 0).
+- The sensitivity coefficient `ci` of each input parameter `xi` is the partial derivative of the measurement function at the input estimates. It is calculated numerically with the five-point central difference formula, with a step size of 1e-6 × the input estimate (or 1e-6 when the input estimate is 0). When the measurement function isn't finite near the input estimate (e.g. `sqrt(X)` at X = 0), the partial derivative doesn't exist: the sensitivity is shown as 'undefined at input estimate', and the combined standard uncertainty, effective degrees of freedom, coverage factor, expanded uncertainty and contributions are shown as '-'. Constants (the distribution none or a standard uncertainty of 0) don't contribute, so their undefined sensitivity doesn't affect the results.
 - The uncertainty component of an input parameter is `|ci| u(xi)`, with `u(xi)` the standard uncertainty of the input parameter `xi`. Constants (distribution `none`) don't contribute.
 - The combined standard uncertainty is calculated from the uncertainty components and the correlations `r(xi, xj)` between the input parameters ([JCGM 100:2008](https://doi.org/10.59161/JCGM100-2008E) 5.1.2 and 5.2.2): `uc(y)² = Σ ci² u(xi)² + 2 Σi<j ci cj u(xi) u(xj) r(xi, xj)`. The uncertainty budget shows the contribution of each component to `uc(y)²`, split into the part of its own variance and the part of its correlations (which can be negative).
 - The expanded uncertainty is `U = k uc(y)`. The level of confidence of the output parameter specifies the required coverage probability: the fraction of the possible values of the output parameter that the interval `y ± U` is expected to contain ([JCGM 100:2008](https://doi.org/10.59161/JCGM100-2008E) 6.2.1). The coverage factor `k` is the two-sided quantile of the Student's t-distribution with the effective degrees of freedom for this coverage probability: the interval `[-k, k]` contains this fraction of the t-distribution ([JCGM 100:2008](https://doi.org/10.59161/JCGM100-2008E) G.3 and G.4). For infinite effective degrees of freedom, it's the quantile of the normal distribution (e.g. `k` = 1.96 for 95%).
@@ -143,6 +164,7 @@ The executable is created in the `build` directory (`build/Sigma.exe` on Windows
 ## Monte Carlo simulation
 - The Monte Carlo simulation implements the propagation of distributions of [JCGM 101:2008](https://doi.org/10.59161/JCGM101-2008) (supplement 1 to the GUM). Instead of a linear approximation of the measurement function, samples are drawn from the probability distributions of the input parameters (taking their correlations into account), and the measurement function is evaluated for each set of samples. This gives a numerical representation of the probability distribution of the output parameter.
 - The output estimate and standard uncertainty are the mean and standard deviation of the output values, and the coverage interval is the probabilistically symmetric interval that contains the fraction of the output values given by the level of confidence (the coverage probability), with equal fractions of the output values below and above the interval ([JCGM 101:2008](https://doi.org/10.59161/JCGM101-2008) 7.7). No sensitivity coefficients or effective degrees of freedom are needed, so the simulation is also suitable for nonlinear measurement functions and asymmetric output distributions. It can also be used to validate the results of the GUM uncertainty framework ([JCGM 101:2008](https://doi.org/10.59161/JCGM101-2008) section 8).
+- The output of the measurement function must be finite for all sampled input values. When it isn't for a set of samples (e.g. `sqrt(X)` with X around 0, where negative samples give no real value), the simulation stops and the status shows the input values of that set of samples.
 - The simulation runs in batches of function evaluations (see the batch size setting). Each batch is split into chunks of 10,000 samples, each with its own random seed based on the batch and chunk number. The chunks are evaluated in parallel on all available CPU cores and combined in a fixed order.
 - The batches are repeated until the results have stabilized, using the adaptive Monte Carlo procedure of [JCGM 101:2008](https://doi.org/10.59161/JCGM101-2008) section 7.9. After each batch, the estimate, the standard uncertainty and both endpoints of the coverage interval are determined for that batch, together with the standard deviations of the averages of these values over all batches so far. The simulation has converged when twice each of these standard deviations is within the numerical tolerance δ, which follows from the Monte Carlo significant digits setting (section 7.9.2). *Sigma* uses a tolerance of δ/5 for this criterion, as recommended in section 8.2 for Monte Carlo results that are used to validate the GUM uncertainty framework. This typically requires about 25 times as many function evaluations as a tolerance of δ. All batches are used for the results.
 - Convergence is checked from the 10th batch onwards, so a simulation runs at least 10 batches (10 × the batch size).
@@ -207,6 +229,7 @@ The [demo projects](https://github.com/ramonobdam/sigma/tree/main/demo_projects)
 | `--export-samples <file>` | Exports the Monte Carlo samples of `--run` to CSV `<file>` |
 | `--export-samples-dir <dir>` | Exports the Monte Carlo samples of `--run-all` to CSV files in `<dir>`, one file `<par>.csv` per output parameter |
 | `--to-json` | Prints the project data to stdout in JSON format |
+| `--results-json` | Prints the project data including the GUM results to stdout in JSON format (see [GUM results](#gum-results)) |
 | `--from-json` | Loads the project data from stdin in JSON format |
 | `--csvdigits <digits>` | Sets the CSV export significant digits (1 to 20, default 10) |
 | `--truncatedof <bool>` | Sets the truncation of the effective degrees of freedom to the next lower integer (`true` or `false`, default `true`, see [GUM uncertainty framework](#gum-uncertainty-framework)) |
@@ -224,9 +247,9 @@ The options are always processed in the following order, regardless of the order
 6. `--run-all`, with `--export-samples-dir` when given
 7. `--save`
 8. `--export`
-9. `--to-json`
+9. `--to-json` or `--results-json`
 
-`--export-samples` and `--export-samples-dir` are checked before the first simulation starts: they require `--run` and `--run-all` respectively. Processing stops at the first error, and *Sigma* exits with the corresponding [exit code](#exit-codes).
+`--export-samples` and `--export-samples-dir` are checked before the first simulation starts: they require `--run` and `--run-all` respectively. `--to-json` and `--results-json` can't be combined, and the output parameter of `--run` must exist, which is checked at the same time. An error in the options or in reading or writing a file stops the processing, and *Sigma* exits with the corresponding [exit code](#exit-codes). A failed Monte Carlo simulation doesn't stop the processing: the other simulations and options are processed, and *Sigma* exits with exit code `4` at the end. The reason is reported on stderr, and is also in the `status` of the `monteCarlo` object, or in the `error` of the `results` object for an invalid measurement function.
 
 ### Notes
 - Without `--headless`, the GUI is started and the options are processed once the main window has been loaded. The GUI then remains open, unless an error occurred. If no project is loaded via `--open` or `--from-json` and 'Restore last project on startup' is enabled, the last project is opened.
@@ -234,7 +257,7 @@ The options are always processed in the following order, regardless of the order
 - The setting values may be given in scientific notation (e.g. `--mcbatchsize 1e4`). Non-integer values are rounded to the nearest integer.
 - Output parameter names given with `--run` are case-insensitive. Use quotes for names that contain spaces.
 - `--run-all` runs the Monte Carlo simulations of all output parameters one after the other, in the order in which they are defined in the project.
-- A Monte Carlo simulation fails when the output parameter is not available or invalid, or when the simulation does not converge within the maximum number of batches. A simulation runs at least 10 batches, see [Monte Carlo simulation](#monte-carlo-simulation).
+- A Monte Carlo simulation fails when the output parameter is invalid, or when the simulation does not converge within the maximum number of batches. A simulation runs at least 10 batches, see [Monte Carlo simulation](#monte-carlo-simulation).
 - `--from-json` adds the JSON project data to the current project. It can be combined with `--open` to add items to an existing project.
 - Error and warning messages (e.g. for invalid input parameters that are skipped while loading a project) are written to stderr.
 
@@ -242,10 +265,10 @@ The options are always processed in the following order, regardless of the order
 | Code | Description |
 |:-----|:------------|
 | `0` | Success |
-| `1` | Usage error: unknown option, invalid setting value, invalid project JSON input (`--from-json`, see [JSON format](#json-format)), or `--export-samples` / `--export-samples-dir` without `--run` / `--run-all` |
+| `1` | Usage error: unknown option, invalid setting value, invalid project JSON input (`--from-json`, see [JSON format](#json-format)), `--export-samples` / `--export-samples-dir` without `--run` / `--run-all`, both `--to-json` and `--results-json`, or an unknown output parameter (`--run`) |
 | `2` | Project could not be loaded (`--open`) |
 | `3` | Project could not be saved (`--save`) |
-| `4` | Monte Carlo simulation failed or output parameter not available (`--run`, `--run-all`) |
+| `4` | Monte Carlo simulation failed (`--run`, `--run-all`), after all options have been processed |
 | `5` | CSV file could not be exported (`--export`), or Monte Carlo samples could not be exported (`--export-samples`, `--export-samples-dir`) |
 | `130` | Interrupted by the user (Ctrl+C) |
 | `255` | The GUI could not be loaded |
@@ -261,13 +284,18 @@ Run the Monte Carlo simulation for output parameter `Y1` with 1 significant digi
 Sigma -H --open project.sig --mcdigits 1 --mcbatchsize 1e4 --run Y1 --to-json
 ```
 
+Open a project and print it with the GUM results in JSON format:
+```bash
+Sigma -H --open project.sig --results-json
+```
+
 Create a project from a JSON file and save it as a *Sigma* project:
 ```bash
 Sigma -H --from-json --save project.sig < project.json
 ```
 
 ## JSON Format
-*Sigma* projects (.sig) are loaded and saved in JSON format and can also be imported and exported using the `--from-json` and `--to-json` command-line options. The JSON format can be used to create projects programmatically or integrate *Sigma* with other tools.
+*Sigma* projects (.sig) are loaded and saved in JSON format and can also be imported and exported using the `--from-json` and `--to-json` command-line options. `--results-json` also exports the [GUM results](#gum-results). The JSON format can be used to create projects programmatically or integrate *Sigma* with other tools.
 
 ### Structure
 A *Sigma* project JSON object contains the *Sigma* version and three arrays:
@@ -385,8 +413,35 @@ Each output parameter defines a measurand expressed as a measurement function (f
 
 Output parameters with an empty or duplicate name are skipped. Output parameters with an empty or invalid formula are loaded, but no results are calculated.
 
+#### GUM results
+With `--results-json`, *Sigma* adds a `results` object with the results of the [GUM uncertainty framework](#gum-uncertainty-framework) to each output parameter. Projects are saved without this object: *Sigma* calculates the GUM results when it loads a project, so the object is ignored then.
+
+| Field                 | Type    | Description                                                     |
+|-----------------------|---------|-----------------------------------------------------------------|
+| `valid`               | boolean | `true` if the measurement function is valid                     |
+| `error`               | string  | The message about the measurement function, as shown below it in the GUI: the reason when it's invalid, otherwise the input parameters that were detected |
+| `estimate`            | number  | Output estimate                                                 |
+| `standardUncertainty` | number  | Combined standard uncertainty                                   |
+| `effectiveDOF`        | number  | Effective degrees of freedom                                    |
+| `coverageFactor`      | number  | Coverage factor                                                 |
+| `expandedUncertainty` | number  | Expanded uncertainty                                            |
+| `components`          | array   | Uncertainty budget: an object for each input parameter in the measurement function (see below) |
+
+| Component field           | Type   | Description                                                   |
+|---------------------------|--------|---------------------------------------------------------------|
+| `IdInputParameter`        | string | `Id` of the input parameter                                   |
+| `sensitivity`             | number | Sensitivity coefficient                                       |
+| `component`               | number | Uncertainty component                                         |
+| `varianceContribution`    | number | Contribution of its own variance, as a fraction of the combined variance (0.25 means 25%) |
+| `correlationContribution` | number | Contribution of its correlations, as a fraction of the combined variance (can be negative) |
+| `totalContribution`       | number | The sum of both contributions                                 |
+
+- When `valid` is `false`, only `valid` and `error` are given.
+- Numbers that aren't finite are `null`, as JSON has no NaN or infinity. `effectiveDOF` is `null` when the effective degrees of freedom are infinite, and the contributions are `null` when the combined standard uncertainty is 0.
+- When a sensitivity is undefined at the input estimate (see [GUM uncertainty framework](#gum-uncertainty-framework)), `sensitivity` and `component` of that input parameter are `null`, as are `standardUncertainty`, `effectiveDOF`, `coverageFactor`, `expandedUncertainty` and all contributions. An `effectiveDOF` of `null` therefore means infinite degrees of freedom when `standardUncertainty` is a number, and undefined ones when it's `null`.
+
 #### Monte Carlo results
-When saving a project or using `--to-json`, *Sigma* adds a `monteCarlo` object with the Monte Carlo simulation results to each output parameter. The results are restored when the project is loaded. This object is not needed when creating a project manually. The Monte Carlo samples themselves are not stored (see [Exporting Monte Carlo samples](#exporting-monte-carlo-samples)).
+When saving a project or using `--to-json` or `--results-json`, *Sigma* adds a `monteCarlo` object with the Monte Carlo simulation results to each output parameter. The results are restored when the project is loaded. This object is not needed when creating a project manually. The Monte Carlo samples themselves are not stored (see [Exporting Monte Carlo samples](#exporting-monte-carlo-samples)).
 
 | Field                  | Type    | Description                                                     |
 |------------------------|---------|-----------------------------------------------------------------|
@@ -405,6 +460,8 @@ When saving a project or using `--to-json`, *Sigma* adds a `monteCarlo` object w
 | `histogramHigherIndex` | integer | Histogram bin index of the upper bound of the coverage interval |
 
 ### Example
+A minimal project, as it can be created manually. It leaves out what *Sigma* adds when it writes a project: the `Sigma version`, the `Id` of the output parameter, and the `results` and `monteCarlo` objects.
+
 ```json
 {
     "inputParameters": [
@@ -446,6 +503,38 @@ When saving a project or using `--to-json`, *Sigma* adds a `monteCarlo` object w
 }
 ```
 
+With `--results-json`, *Sigma* adds this `results` object to output parameter `Y1`:
+
+```json
+"results": {
+    "valid":               true,
+    "error":               "Input parameters detected: X1, X2",
+    "estimate":            2,
+    "standardUncertainty": 3.605551275,
+    "effectiveDOF":        20,
+    "coverageFactor":      2.085963447,
+    "expandedUncertainty": 7.521048168,
+    "components": [
+        {
+            "IdInputParameter":        "{ac7a4821-a1a4-4d72-88f5-f29b00779d41}",
+            "sensitivity":             1,
+            "component":               1,
+            "varianceContribution":    0.07692307692,
+            "correlationContribution": 0.1153846154,
+            "totalContribution":       0.1923076923
+        },
+        {
+            "IdInputParameter":        "{856a592f-4562-41ce-bb79-f1c57dbfba21}",
+            "sensitivity":             1,
+            "component":               3,
+            "varianceContribution":    0.6923076923,
+            "correlationContribution": 0.1153846154,
+            "totalContribution":       0.8076923077
+        }
+    ]
+}
+```
+
 ### Notes
 
 - Missing `Id` fields are generated automatically by *Sigma* when the project is loaded, and are included when the project is saved. When creating JSON manually, Ids can be omitted unless correlations are defined, in which case `Id` must be specified for the referenced input parameters. Ids without curly braces are also accepted.
@@ -462,16 +551,19 @@ Each file is a separate test program that is registered with CTest.
 
 | File | Focus |
 |---|---|
+| `tst_commandlineinterface.cpp` | Command-line options, run with the *Sigma* program: exit codes, JSON input and output, saving, exporting and Monte Carlo simulations |
 | `tst_correlation.cpp` | Validity, uniqueness and consistency of correlations, JSON round-trip |
 | `tst_demoprojects.cpp` | Regression tests for all demo projects defined in `demo_projects.json`: runs each project via the CLI and compares the saved `.sig` and exported `.csv` with reference results |
+| `tst_densitycurve.cpp` | Points, range and standard uncertainty of the probability density graph |
 | `tst_diffutil.cpp` | Undo/redo transactions and the saved state of the undo stack |
-| `tst_distribution.cpp` | Inverse CDFs and sampling of the distributions, accuracy of the normal and Student's t functions |
+| `tst_distribution.cpp` | Inverse CDFs, densities and sampling of the distributions, accuracy of the normal and Student's t functions |
+| `tst_inputcalculator.cpp` | Input values from readings, a half-width, limits or an expanded uncertainty, reading the numbers |
 | `tst_inputparameter.cpp` | Validation of input parameters, ExprTk symbol table, JSON round-trip |
 | `tst_mixedcopulasampler.cpp` | Portable random number generator, correlated sampling, correlation matrix factorization |
 | `tst_model.cpp` | Table model of the parameters and correlations: signals, removing rows, locked and queued state |
 | `tst_montecarlo.cpp` | Convergence, stopping, reproducibility, correlations, sample export, JSON round-trip |
 | `tst_outputmodel.cpp` | Results and uncertainty budget tables: following the selected output parameter and its changes |
-| `tst_outputparameter.cpp` | Compiling the measurement function, the GUM uncertainty budget (validated against [JCGM 100](https://doi.org/10.59161/JCGM100-2008E) Annex H.1), copying and locking during a simulation, waiting simulations |
+| `tst_outputparameter.cpp` | Compiling the measurement function, the GUM uncertainty budget (validated against [JCGM 100](https://doi.org/10.59161/JCGM100-2008E) Annex H.1), the results in JSON format, copying and locking during a simulation, waiting simulations |
 | `tst_projectfilemonitor.cpp` | Detecting changes and removal of the open project file, and their effect on unsaved changes and Auto Save |
 | `tst_qml.cpp` | Qt Quick tests of the QML components (see [Qt Quick tests](#qt-quick-tests)) |
 | `tst_samplebatch.cpp` | Generating sample batches: reproducibility, correlations, invalid output values |
@@ -488,10 +580,16 @@ Each file is a separate test program that is registered with CTest.
 |---|---|
 | `tst_setup.qml` | Test setup: context properties, singletons, showing a window and a dialog |
 | `tst_basewindow.qml` | BaseWindow, the base type of the windows: title and window position |
+| `tst_comboboxlistmodel.qml` | ComboBoxListModel: keeping the case of the edit text |
 | `tst_contextmenus.qml` | The context menus: visible and enabled items, texts and actions |
 | `tst_correlationeditwindow.qml` | CorrelationEditWindow: opening, validating and saving a correlation |
 | `tst_correlationswindow.qml` | CorrelationsWindow: adding, editing and deleting correlations, keyboard navigation, locked correlations |
-| `tst_inputparamwindow.qml` | InputParamWindow: opening, validating and saving an input parameter |
+| `tst_densitygraph.qml` | DensityGraph: the graph or the message, the series and the axes |
+| `tst_graphaxisx.qml` | GraphAxisX: the digits of the labels, the number of intervals and the shifts of the labels at the ends |
+| `tst_graphticklabel.qml` | GraphTickLabel: the label of a tick, without rounding errors at 0, and the shift of a label at an end |
+| `tst_iconmessage.qml` | IconMessage: the icon, colour and wrapping of a warning or an error |
+| `tst_inputcalculatorwindow.qml` | InputCalculatorWindow: the tabs, calculating and applying the values of an input parameter, keyboard navigation |
+| `tst_inputparamwindow.qml` | InputParamWindow: opening, validating, calculating and saving an input parameter, the columns and the density graph |
 | `tst_main.qml` | The main window: menus, shortcuts, context menus, opening and saving projects, starting and stopping simulations, sample export results |
 | `tst_menustate.qml` | The MenuState singleton: the enabled state of the menu items |
 | `tst_outputparamwindow.qml` | OutputParamWindow: opening, validating and saving an output parameter |
@@ -500,7 +598,10 @@ Each file is a separate test program that is registered with CTest.
 | `tst_properties.qml` | The Properties singleton: the availability of undo and redo |
 | `tst_settingswindow.qml` | SettingsWindow: the tabs, validating, saving, cancelling and resetting the settings |
 | `tst_sigmatabbar.qml` | SigmaTabBar and SigmaTabButton: choosing a tab, keyboard navigation, colours and separators |
+| `tst_sigmatextarea.qml` | SigmaTextArea: typing several lines, keyboard navigation, scrolling, selecting, error message and colours |
+| `tst_symbolcombobox.qml` | SymbolComboBox: keyboard navigation of the field and the symbol button |
 | `tst_tables.qml` | The tables: keyboard navigation, selection, context menu, icons and colours of the cells, opening the edit window |
+| `tst_textcursor.qml` | TextCursor, the cursor of the text field and the text area: visibility and blinking |
 | `tst_undohistorywindow.qml` | UndoHistoryWindow: selecting and restoring a state, undo and redo, keyboard navigation |
 
 ### Build integration

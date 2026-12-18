@@ -23,10 +23,14 @@ add_library( SigmaCore STATIC
     ${SIGMA_SRC_DIR}/data.cpp
     ${SIGMA_SRC_DIR}/data.h
     ${SIGMA_SRC_DIR}/datatype.h
+    ${SIGMA_SRC_DIR}/densitycurve.cpp
+    ${SIGMA_SRC_DIR}/densitycurve.h
     ${SIGMA_SRC_DIR}/diffutil.cpp
     ${SIGMA_SRC_DIR}/diffutil.h
     ${SIGMA_SRC_DIR}/distribution.cpp
     ${SIGMA_SRC_DIR}/distribution.h
+    ${SIGMA_SRC_DIR}/inputcalculator.cpp
+    ${SIGMA_SRC_DIR}/inputcalculator.h
     ${SIGMA_SRC_DIR}/inputparameter.cpp
     ${SIGMA_SRC_DIR}/inputparameter.h
     ${SIGMA_SRC_DIR}/jsondiff.h
@@ -82,10 +86,6 @@ target_link_libraries( SigmaCore PUBLIC
     ThirdParty
 )
 
-if ( MSVC )
-    target_compile_options( SigmaCore PRIVATE /bigobj )
-endif()
-
 # Helper function that declares one Qt Test executable per tst_*.cpp file and
 # registers it with CTest.
 function( sigma_add_test test_name )
@@ -101,10 +101,12 @@ function( sigma_add_test test_name )
 endfunction()
 
 sigma_add_test( tst_distribution )
+sigma_add_test( tst_densitycurve )
 sigma_add_test( tst_statistics )
 sigma_add_test( tst_stringutils )
 sigma_add_test( tst_model )
 sigma_add_test( tst_inputparameter )
+sigma_add_test( tst_inputcalculator )
 sigma_add_test( tst_correlation )
 sigma_add_test( tst_uncertaintycomponent )
 sigma_add_test( tst_outputparameter )
@@ -126,9 +128,15 @@ add_executable( tst_qml
     qml/ParentWindow.qml
     qml/TestHelpers.qml
     qml/tst_basewindow.qml
+    qml/tst_comboboxlistmodel.qml
     qml/tst_contextmenus.qml
     qml/tst_correlationeditwindow.qml
     qml/tst_correlationswindow.qml
+    qml/tst_densitygraph.qml
+    qml/tst_graphaxisx.qml
+    qml/tst_graphticklabel.qml
+    qml/tst_iconmessage.qml
+    qml/tst_inputcalculatorwindow.qml
     qml/tst_inputparamwindow.qml
     qml/tst_main.qml
     qml/tst_menustate.qml
@@ -139,7 +147,10 @@ add_executable( tst_qml
     qml/tst_settingswindow.qml
     qml/tst_setup.qml
     qml/tst_sigmatabbar.qml
+    qml/tst_sigmatextarea.qml
+    qml/tst_symbolcombobox.qml
     qml/tst_tables.qml
+    qml/tst_textcursor.qml
     qml/tst_undohistorywindow.qml
 )
 
@@ -183,3 +194,13 @@ target_compile_definitions( tst_demoprojects PRIVATE
 
 add_test( NAME demo_projects COMMAND tst_demoprojects )
 set_tests_properties( demo_projects PROPERTIES TIMEOUT 3600 )
+
+# The tests of the command-line interface, which run the Sigma executable as a
+# separate process
+add_executable( tst_commandlineinterface tst_commandlineinterface.cpp )
+target_link_libraries( tst_commandlineinterface PRIVATE Qt6::Test )
+add_dependencies( tst_commandlineinterface Sigma )
+target_compile_definitions( tst_commandlineinterface PRIVATE
+    SIGMA_EXECUTABLE="$<TARGET_FILE:Sigma>"
+)
+add_test( NAME tst_commandlineinterface COMMAND tst_commandlineinterface )

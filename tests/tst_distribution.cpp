@@ -37,6 +37,9 @@ private slots:
     void invCDFConstant_alwaysReturnsMean();
     void invCDFStudentsT_medianEqualsMean();
 
+    void halfWidthFactor_distributionsWithLimits();
+    void halfWidthFactor_otherDistributionsYieldNaN();
+
     void getInvCDF_uniform_usesSqrt3HalfWidth();
     void getInvCDF_triangular_usesSqrt6HalfWidth();
     void getInvCDF_arcsine_usesSqrt2HalfWidth();
@@ -54,6 +57,14 @@ private slots:
     void coverageFactor_referenceValues();
     void coverageFactor_limits();
     void coverageFactor_nonIntegerDOF_isBetweenIntegerDOF();
+
+    void getPDF_referenceValues_data();
+    void getPDF_referenceValues();
+    void getPDF_limits_data();
+    void getPDF_limits();
+    void getPDF_derivativeOfInvCDF_data();
+    void getPDF_derivativeOfInvCDF();
+    void getPDF_noDensity();
 };
 
 
@@ -288,6 +299,35 @@ void tst_distribution::invCDFStudentsT_medianEqualsMean() {
     double lower { invCDF( 0.1 ) };
     double upper { invCDF( 0.9 ) };
     QVERIFY( qAbs( ( lower - 3. ) + ( upper - 3. ) ) < 1e-6 );
+}
+
+
+void tst_distribution::halfWidthFactor_distributionsWithLimits() {
+    QCOMPARE(
+        Distribution::halfWidthFactor( Distribution::Type::uniform ),
+        std::sqrt( 3. )
+    );
+    QCOMPARE(
+        Distribution::halfWidthFactor( Distribution::Type::triangular ),
+        std::sqrt( 6. )
+    );
+    QCOMPARE(
+        Distribution::halfWidthFactor( Distribution::Type::arcsine ),
+        std::sqrt( 2. )
+    );
+}
+
+
+void tst_distribution::halfWidthFactor_otherDistributionsYieldNaN() {
+    for (
+        Distribution::Type type : {
+            Distribution::Type::normal,
+            Distribution::Type::studentst,
+            Distribution::Type::none
+        }
+    ) {
+        QVERIFY( std::isnan( Distribution::halfWidthFactor( type ) ) );
+    }
 }
 
 
@@ -620,6 +660,179 @@ void tst_distribution::coverageFactor_nonIntegerDOF_isBetweenIntegerDOF() {
                 2. * Distribution::studentTCDF( k, dof ) - 1.
             };
             QVERIFY( relativeClose( central, confidence, 1e-12 ) );
+        }
+    }
+}
+
+
+
+void tst_distribution::getPDF_referenceValues_data() {
+    // Reference values of scipy.stats, for a mean of 10 and a standard
+    // deviation (or scale of the Student's t-distribution) of 2
+    QTest::addColumn<Distribution::Type>( "type" );
+    QTest::addColumn<int>( "dof" );
+    QTest::addColumn<bool>( "dofInfinite" );
+    QTest::addColumn<double>( "x" );
+    QTest::addColumn<double>( "expected" );
+
+    using Type = Distribution::Type;
+    QTest::newRow( "normal, mean" )
+        << Type::normal << 1 << true << 10. << 0.19947114020071635;
+    QTest::newRow( "normal, 1.5 sigma" )
+        << Type::normal << 1 << true << 13. << 0.06475879783294586;
+    QTest::newRow( "uniform, mean" )
+        << Type::uniform << 1 << true << 10. << 0.14433756729740646;
+    QTest::newRow( "uniform, 1.5 sigma" )
+        << Type::uniform << 1 << true << 13. << 0.14433756729740646;
+    QTest::newRow( "triangular, mean" )
+        << Type::triangular << 1 << true << 10. << 0.20412414523193154;
+    QTest::newRow( "triangular, 0.5 sigma" )
+        << Type::triangular << 1 << true << 11. << 0.16245747856526485;
+    QTest::newRow( "arcsine, mean" )
+        << Type::arcsine << 1 << true << 10. << 0.11253953951963826;
+    QTest::newRow( "arcsine, 0.5 sigma" )
+        << Type::arcsine << 1 << true << 11. << 0.12030982838508353;
+    QTest::newRow( "student's t, 1 dof, mean" )
+        << Type::studentst << 1 << false << 10. << 0.15915494309189537;
+    QTest::newRow( "student's t, 1 dof, 1.5 sigma" )
+        << Type::studentst << 1 << false << 13. << 0.048970751720583176;
+    QTest::newRow( "student's t, 1 dof, 15 sigma" )
+        << Type::studentst << 1 << false << 40. << 0.0007042254119110412;
+    QTest::newRow( "student's t, 2 dof, mean" )
+        << Type::studentst << 2 << false << 10. << 0.1767766952966369;
+    QTest::newRow( "student's t, 2 dof, 1.5 sigma" )
+        << Type::studentst << 2 << false << 13. << 0.05706720589090186;
+    QTest::newRow( "student's t, 3 dof, mean" )
+        << Type::studentst << 3 << false << 10. << 0.18377629847393068;
+    QTest::newRow( "student's t, 3 dof, 15 sigma" )
+        << Type::studentst << 3 << false << 40. << 3.181722619008497e-05;
+    QTest::newRow( "student's t, 30 dof, mean" )
+        << Type::studentst << 30 << false << 10. << 0.19781609244704842;
+    QTest::newRow( "student's t, 30 dof, 15 sigma" )
+        << Type::studentst << 30 << false << 40. << 7.767267642508727e-16;
+    QTest::newRow( "student's t, 1e6 dof, 1.5 sigma" )
+        << Type::studentst << 1000000 << false << 13. << 0.06475879074991178;
+    QTest::newRow( "student's t, infinite dof, 1.5 sigma" )
+        << Type::studentst << 1 << true << 13. << 0.06475879783294586;
+}
+
+
+void tst_distribution::getPDF_referenceValues() {
+    QFETCH( Distribution::Type, type );
+    QFETCH( int, dof );
+    QFETCH( bool, dofInfinite );
+    QFETCH( double, x );
+    QFETCH( double, expected );
+
+    const Distribution::PDF pdf {
+        Distribution::getPDF( type, 10., 2., dof, dofInfinite )
+    };
+    QVERIFY2(
+        relativeClose( pdf( x ), expected, 1e-12 ),
+        qPrintable( QString::number( pdf( x ), 'g', 17 ) )
+    );
+    // Symmetric around the mean
+    QCOMPARE( pdf( 20. - x ), pdf( x ) );
+}
+
+
+void tst_distribution::getPDF_limits_data() {
+    // Just inside and outside the limits (mean 0, standard deviation 1)
+    QTest::addColumn<Distribution::Type>( "type" );
+    QTest::addColumn<double>( "limit" );
+    QTest::addColumn<double>( "atLimit" );
+
+    using Type = Distribution::Type;
+    QTest::newRow( "uniform" )
+        << Type::uniform << std::sqrt( 3. ) << 0.5 / std::sqrt( 3. );
+    QTest::newRow( "triangular" ) << Type::triangular << std::sqrt( 6. ) << 0.;
+    QTest::newRow( "arcsine" )
+        << Type::arcsine << std::sqrt( 2. )
+        << std::numeric_limits<double>::infinity();
+}
+
+
+void tst_distribution::getPDF_limits() {
+    QFETCH( Distribution::Type, type );
+    QFETCH( double, limit );
+    QFETCH( double, atLimit );
+
+    const Distribution::PDF pdf {
+        Distribution::getPDF( type, 0., 1., 1, true )
+    };
+    const double outside { std::nextafter( limit, 10. ) };
+    const double inside { std::nextafter( limit, 0. ) };
+    for ( double sign : { -1., 1. } ) {
+        QCOMPARE( pdf( sign * limit ), atLimit );
+        QCOMPARE( pdf( sign * outside ), 0. );
+        QCOMPARE( pdf( sign * 10. ), 0. );
+        QVERIFY( pdf( sign * inside ) > 0. );
+        QVERIFY( std::isfinite( pdf( sign * inside ) ) );
+    }
+}
+
+
+void tst_distribution::getPDF_derivativeOfInvCDF_data() {
+    QTest::addColumn<Distribution::Type>( "type" );
+    QTest::addColumn<int>( "dof" );
+    QTest::addColumn<bool>( "dofInfinite" );
+
+    using Type = Distribution::Type;
+    QTest::newRow( "normal" ) << Type::normal << 1 << true;
+    QTest::newRow( "uniform" ) << Type::uniform << 1 << true;
+    QTest::newRow( "triangular" ) << Type::triangular << 1 << true;
+    QTest::newRow( "arcsine" ) << Type::arcsine << 1 << true;
+    QTest::newRow( "student's t, 1 dof" ) << Type::studentst << 1 << false;
+    QTest::newRow( "student's t, 4 dof" ) << Type::studentst << 4 << false;
+    QTest::newRow( "student's t, infinite dof" )
+        << Type::studentst << 1 << true;
+}
+
+
+void tst_distribution::getPDF_derivativeOfInvCDF() {
+    // The density is the derivative of the CDF, so the density at x = Q( p )
+    // times the derivative of the inverse CDF Q at p is 1. This checks the
+    // density against the inverse CDF of the Monte Carlo simulation, with the
+    // same parameters.
+    QFETCH( Distribution::Type, type );
+    QFETCH( int, dof );
+    QFETCH( bool, dofInfinite );
+
+    const Distribution::PDF pdf {
+        Distribution::getPDF( type, -3., 0.5, dof, dofInfinite )
+    };
+    const Distribution::InvCDF invCDF {
+        Distribution::getInvCDF( type, -3., 0.5, dof, dofInfinite )
+    };
+    constexpr double step { 1e-6 };
+    // Not at p = 0.5: the derivative of the triangular density isn't defined
+    // there
+    for ( double p : { 0.01, 0.1, 0.3, 0.45, 0.6, 0.9, 0.99 } ) {
+        const double derivative {
+            ( invCDF( p + step ) - invCDF( p - step ) ) / ( 2. * step )
+        };
+        QVERIFY2(
+            relativeClose( pdf( invCDF( p ) ) * derivative, 1., 1e-6 ),
+            qPrintable( QString::number( p ) )
+        );
+    }
+}
+
+
+void tst_distribution::getPDF_noDensity() {
+    // A constant (the distribution none or a standard deviation that isn't
+    // positive) has no density
+    using Type = Distribution::Type;
+    const double nan { std::numeric_limits<double>::quiet_NaN() };
+    QVERIFY(
+        std::isnan( Distribution::getPDF( Type::none, 0., 1., 1, true )( 0. ) )
+    );
+    for ( Type type : Distribution::getDistributions() ) {
+        for ( double stdDev : { 0., -1., nan } ) {
+            const Distribution::PDF pdf {
+                Distribution::getPDF( type, 0., stdDev, 4, false )
+            };
+            QVERIFY( std::isnan( pdf( 0. ) ) );
         }
     }
 }

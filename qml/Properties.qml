@@ -191,6 +191,20 @@ QtObject {
     property int menuItemMargins: 18
     property int menuItemShortcutWidth: 72
 
+    // Graph constants
+    // The tails: the bars of the histogram outside the coverage interval and
+    // the areas of the density graph outside the standard uncertainty
+    property string colorGraphTail: colorStrokeStrong
+    property int graphCurveWidth: 1
+    // The dashes of a dashed line and the gaps between them (px)
+    property int graphDashLength: 6
+    property int graphDashGap: 4
+    property real graphAreaOpacity: 0.25
+    // The number of intervals between the ticks of the x-axis
+    property int graphTickIntervals: 6
+    // Room for half of a label at an end of the x-axis (e.g. '-1.23e+07')
+    property int graphLabelMargin: spacingL
+
     // Time constants
     property int animationDuration: 100
     property int toolTipDelay: 1000
@@ -278,6 +292,8 @@ QtObject {
     property string tipNewOutputParameter: "Add new output parameter"
     property string tipEditInputParameter: "Edit selected input parameter"
     property string tipEditOutputParameter: "Edit selected output parameter"
+    property string tipCalculateInputValues:
+        "Calculate from readings, limits or an uncertainty"
     property string tipDeleteInputParameter: "Delete selected input parameter"
     property string tipDeleteOutputParameter: "Delete selected output parameter"
     property string tipAddInputParamFirst: "Add a new input parameter first"

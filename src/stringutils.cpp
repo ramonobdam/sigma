@@ -27,7 +27,7 @@ namespace StringUtils {
 
 
     QString contributionToPercentageString( double contri, int decimals ) {
-        QString percentage { "-" };
+        QString percentage { noValue };
         if ( std::isfinite( contri ) ) {
             percentage = QString::number( contri * 100., 'f', decimals ) + "%";
         }

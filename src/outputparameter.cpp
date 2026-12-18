@@ -118,6 +118,46 @@ OutputParameter * OutputParameter::appendToModel() {
 }
 
 
+QJsonArray OutputParameter::componentsToJson() const {
+    QJsonArray componentsArray {};
+    for ( int row { 0 }; row < mComponents.size(); ++row ) {
+        const UncertaintyComponent &component { mComponents.at( row ) };
+        QJsonObject json {};
+        json[ sIdInputParameterString ] =
+            component.getInputParameterId().toString();
+        json[ sSensitivityString ] = numberToJson( component.getSensitivity() );
+        json[ sComponentString ] =
+            numberToJson( component.getComponentValue() );
+        json[ sVarianceContributionString ] =
+            numberToJson( getComponentContribution( row ) );
+        json[ sCorrelationContributionString ] =
+            numberToJson( getCorrelationContribution( row ) );
+        json[ sTotalContributionString ] =
+            numberToJson( getTotalContribution( row ) );
+        componentsArray.append( json );
+    }
+    return componentsArray;
+}
+
+
+QJsonObject OutputParameter::resultsToJson() const {
+    QJsonObject json {};
+    json[ sValidString ] = getValid();
+    json[ sErrorString ] = getError();
+    if ( getValid() ) {
+        json[ sEstimateString ] = numberToJson( getNominalValue() );
+        json[ sStandardUncertaintyString ] =
+            numberToJson( getCombinedStdUncertainty() );
+        json[ sEffectiveDOFString ] = numberToJson( getEffectiveDOF() );
+        json[ sCoverageFactorString ] = numberToJson( getCoverageFactor() );
+        json[ sExpandedUncertaintyString ] =
+            numberToJson( getExpandedUncertainty() );
+        json[ sComponentsString ] = componentsToJson();
+    }
+    return json;
+}
+
+
 QJsonObject OutputParameter::toJson() const {
     QJsonObject json {};
     json[ sIdString ] = getId().toString();
@@ -338,6 +378,11 @@ bool OutputParameter::getRunning() const {
 }
 
 
+bool OutputParameter::getMonteCarloSampleExportError() const {
+    return mMonteCarlo.getSampleExportError();
+}
+
+
 bool OutputParameter::getMonteCarloSamplesExported() const {
     return mMonteCarlo.getSamplesExported();
 }
@@ -375,11 +420,12 @@ bool OutputParameter::isInputParameterReferenced( const QUuid &id ) const {
 
 
 double OutputParameter::getCombinedStdUncertainty() const {
+    // NaN when the sensitivity of a component that contributes is undefined
     double combinedUncertainty { 0. };
     for ( const UncertaintyComponent &component : mComponents ) {
-        // Constants (i.e. distribution is none) don't contribute to the
-        // combined uncertainty
-        if ( component.getDistribution() != Distribution::Type::none ) {
+        // Constants (the distribution none or a standard uncertainty of 0)
+        // don't contribute to the combined uncertainty
+        if ( component.getContributes() ) {
             combinedUncertainty += std::pow( component.getComponentValue(), 2 );
             combinedUncertainty += component.getCorrelationValue();
         }
@@ -442,6 +488,10 @@ double OutputParameter::getCoverageFactor() const {
     // 'confidence' of the distribution (JCGM 100:2008 G.4.1) [-]
     const double DOF { getEffectiveDOF() };
     const double confidence { getConfidence() };
+    if ( std::isnan( DOF ) ) {
+        // The combined uncertainty is undefined
+        return MathConstants::nan;
+    }
     if ( DOF > 0. && confidence >= 0. && confidence < 1. ) {
         return Distribution::coverageFactor( confidence, DOF );
     }
@@ -487,8 +537,13 @@ int OutputParameter::columnCount() const {
 double OutputParameter::getEffectiveDOF() const {
     // Calculate the effective degrees of freedom using the Welch-Satterthwaite
     // formula (JCGM 100:2008 G.4.1), extended for correlated input parameters
-    // by the 'Welch-Satterthwaite Relation for Correlated Errors' (H. Castrup)
-    double numerator { std::pow( getCombinedStdUncertainty(), 4 ) };
+    // by the 'Welch-Satterthwaite Relation for Correlated Errors' (H. Castrup).
+    // NaN when the combined uncertainty is undefined.
+    const double combinedUncertainty { getCombinedStdUncertainty() };
+    if ( std::isnan( combinedUncertainty ) ) {
+        return MathConstants::nan;
+    }
+    double numerator { std::pow( combinedUncertainty, 4 ) };
     double denominator { 0. };
 
     // Sum the denominator terms
@@ -800,6 +855,11 @@ void OutputParameter::compile( bool resetMonteCarlo ) {
                             outputValues
                         );
                     }
+                    else {
+                        // The partial derivative is undefined at the input
+                        // estimate: the results that depend on it as well
+                        component.setSentitivity( MathConstants::nan );
+                    }
                     // Set the symbol value back to its nominal value
                     component.resetSymbolValue();
                 }
@@ -975,10 +1035,14 @@ OutputParameter * OutputParameter::getSelected() {
     return mOutputModel.getSelected();
 }
 
-QJsonArray OutputParameter::parametersToJson() {
+QJsonArray OutputParameter::parametersToJson( bool withResults ) {
     QJsonArray paramArray {};
     for ( const OutputParameter *parameter : getAll() ) {
-        paramArray.append( parameter->toJson() );
+        QJsonObject json { parameter->toJson() };
+        if ( withResults ) {
+            json[ sResultsString ] = parameter->resultsToJson();
+        }
+        paramArray.append( json );
     }
     return paramArray;
 }
@@ -1235,10 +1299,11 @@ QString OutputParameter::getCombinedStdUncertaintyAsString(
         csvMode ? Settings::getCSVPrecision() : Settings::getDisplayPrecision()
     };
 
-    return StringUtils::doubleToString(
-        getCombinedStdUncertainty(),
-        precision
-    );
+    const double uncertainty { getCombinedStdUncertainty() };
+    if ( !std::isfinite( uncertainty ) ) {
+        return StringUtils::noValue;
+    }
+    return StringUtils::doubleToString( uncertainty, precision );
 }
 
 
@@ -1247,12 +1312,19 @@ QString OutputParameter::getCoverageFactorAsString( bool csvMode ) const {
         csvMode ? Settings::getCSVPrecision() : Settings::getDisplayPrecision()
     };
 
-    return StringUtils::doubleToString( getCoverageFactor(), precision );
+    const double factor { getCoverageFactor() };
+    if ( !std::isfinite( factor ) ) {
+        return StringUtils::noValue;
+    }
+    return StringUtils::doubleToString( factor, precision );
 }
 
 
 QString OutputParameter::getEffectiveDOFAsString( bool csvMode ) const {
     const double DOF { getEffectiveDOF() };
+    if ( std::isnan( DOF ) ) {
+        return StringUtils::noValue;
+    }
     if ( std::isinf( DOF ) ) {
         return StringUtils::infinite;
     }
@@ -1271,8 +1343,12 @@ QString OutputParameter::getExpandedUncertaintyAsString( bool csvMode ) const {
         csvMode ? Settings::getCSVPrecision() : Settings::getDisplayPrecision()
     };
 
+    const double uncertainty { getExpandedUncertainty() };
+    if ( !std::isfinite( uncertainty ) ) {
+        return StringUtils::noValue;
+    }
     return QString( "±" ) +
-           StringUtils::doubleToString( getExpandedUncertainty(), precision );
+           StringUtils::doubleToString( uncertainty, precision );
 }
 
 
@@ -1324,6 +1400,14 @@ void OutputParameter::createConnections() {
         &OutputParameter::monteCarloConvergenceFactorChanged,
         Qt::UniqueConnection
     );
+}
+
+
+QJsonValue OutputParameter::numberToJson( double value ) {
+    if ( std::isfinite( value ) ) {
+        return QJsonValue( value );
+    }
+    return QJsonValue( QJsonValue::Null );
 }
 
 

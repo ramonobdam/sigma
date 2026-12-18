@@ -37,6 +37,8 @@
 //                       files in <dir>, one file <par>.csv per output
 //                       parameter.
 // --to-json             Prints the project data to stdout in JSON format.
+// --results-json        Prints the project data including the GUM results to
+//                       stdout in JSON format.
 // --from-json           Loads the project data from stdin in JSON format.
 // --csvdigits <digits>  Sets the CSV export significant digits (1 to 20).
 // --truncatedof <bool>  Sets the truncation of the effective degrees of freedom
@@ -48,7 +50,9 @@
 //                       to 1e+05).
 
 // The process() method maps the commands to the UncertaintyCalculation
-// instance.
+// instance. An error in the options or files stops the processing. A failed
+// Monte Carlo simulation doesn't: the other simulations and options are then
+// processed.
 class CommandLineInterface {
 public:
     CommandLineInterface(
@@ -70,9 +74,17 @@ private:
         const QString &name,
         const QUrl &sampleExportUrl = {}
     ) const;
+    // Reports that the samples of output parameter name couldn't be exported
+    // and returns the exit code
+    int sampleExportError( const QString &name ) const;
 
     void initializeParser();
     void setupSignalHandling();
+
+    // A failed simulation doesn't stop the processing: its exit code is stored
+    // in simulationExitCode, so that Sigma exits with it at the end. Returns
+    // true for other errors, which stop the processing.
+    static bool stopAfterSimulation( int exitCode, int &simulationExitCode );
 
     struct CLISettingOption {
         QCommandLineOption option;
@@ -261,6 +273,11 @@ private:
         "save",
         "Saves the project to <file>.",
         "file"
+    };
+    inline static QCommandLineOption sResultsJsonOption {
+        "results-json",
+        "Prints the project data including the GUM results to stdout in "
+        "JSON format."
     };
     inline static QCommandLineOption sToJsonOption {
         "to-json",

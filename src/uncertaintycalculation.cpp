@@ -65,12 +65,13 @@ UncertaintyCalculation::UncertaintyCalculation(
 }
 
 
-QJsonObject UncertaintyCalculation::projectToJson() const {
+QJsonObject UncertaintyCalculation::projectToJson( bool withResults ) const {
     QJsonObject json {};
     json[ sVersionString ] = QCoreApplication::applicationVersion();
     json[ sInputParametersString ] = InputParameter::parametersToJson();
     json[ sCorrelationsString ] = Correlation::correlationsToJson();
-    json[ sOutputParametersString ] = OutputParameter::parametersToJson();
+    json[ sOutputParametersString ] =
+        OutputParameter::parametersToJson( withResults );
     return json;
 }
 
@@ -137,6 +138,15 @@ QString UncertaintyCalculation::getSampleExportMessage() const {
         return parameter->getMonteCarloSampleExportMessage();
     }
     return {};
+}
+
+
+bool UncertaintyCalculation::getSampleExportError() const {
+    const OutputParameter *parameter { OutputParameter::getSelected() };
+    if ( parameter && !parameter->getLocked() ) {
+        return parameter->getMonteCarloSampleExportError();
+    }
+    return false;
 }
 
 

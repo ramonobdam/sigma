@@ -8,6 +8,9 @@
 #include "outputparameter.h"
 #include "settings.h"
 #include <QAbstractItemModel>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QJsonValue>
 #include <QList>
 #include <QModelIndex>
 #include <QRegularExpression>
@@ -15,6 +18,7 @@
 #include <QSignalSpy>
 #include <QStringList>
 #include <QTest>
+#include <QUuid>
 #include <QtNumeric>
 #include <cmath>
 #include <limits>
@@ -45,6 +49,17 @@ private slots:
     void compile_correlatedInputs_increaseCombinedUncertainty();
     void compile_negativeCorrelation_decreasesCombinedUncertainty();
     void compile_constantDistribution_doesNotContributeToUncertainty();
+    void compile_undefinedSensitivity_resultsHaveNoValue();
+    void compile_undefinedSensitivityOfConstant_isIgnored_data();
+    void compile_undefinedSensitivityOfConstant_isIgnored();
+    void componentsToJson_noInputParameters_isEmpty();
+    void resultsToJson_validFormula_containsTheResults();
+    void resultsToJson_invalidFormula_hasOnlyTheError_data();
+    void resultsToJson_invalidFormula_hasOnlyTheError();
+    void resultsToJson_infiniteDOF_isNull();
+    void resultsToJson_zeroUncertainty_contributionsAreNull();
+    void resultsToJson_undefinedSensitivity_isNull();
+    void parametersToJson_withResults_addsTheResults();
     void effectiveDOF_negativeCorrelation_truncation_data();
     void effectiveDOF_negativeCorrelation_truncation();
     void effectiveDOF_negativeDenominator_isLimitedToOne_data();
@@ -373,6 +388,340 @@ void tst_outputparameter::compile_constantDistribution_doesNotContributeToUncert
     // K is a constant ('none' distribution): its component value is zero, so
     // it must not contribute to the combined uncertainty
     QVERIFY( qAbs( output.getCombinedStdUncertainty() - 2. ) < 1e-6 );
+}
+
+
+// The partial derivative of sqrt(Z) doesn't exist at Z = 0 (the measurement
+// function is NaN below it): the sensitivity is undefined, the combined and
+// expanded uncertainty, effective DOF and coverage factor have no value. The
+// output parameter stays valid.
+void tst_outputparameter::compile_undefinedSensitivity_resultsHaveNoValue() {
+    addInput( "Z", 0., 0.1, Distribution::Type::normal, false, 5 );
+    addInput( "X1", 1., 1. );
+
+    OutputParameter output {};
+    output.setName( "Y" );
+    output.setFormula( "sqrt(Z) + X1" );
+    output.compile();
+
+    QVERIFY( output.getValid() );
+    QCOMPARE( output.getNominalValue(), 1. );
+    QVERIFY( !findComponent( output, "Z" ).getSensitivityDefined() );
+    QVERIFY( findComponent( output, "X1" ).getSensitivityDefined() );
+    QVERIFY( std::isnan( output.getCombinedStdUncertainty() ) );
+    QVERIFY( std::isnan( output.getEffectiveDOF() ) );
+    QVERIFY( std::isnan( output.getCoverageFactor() ) );
+    QVERIFY( std::isnan( output.getExpandedUncertainty() ) );
+
+    for ( const bool csvMode : { false, true } ) {
+        const QStringList results { output.getResults( csvMode ) };
+        QCOMPARE( results[ 2 ], QString( "1" ) );
+        for ( int column { 3 }; column <= 6; ++column ) {
+            QCOMPARE( results[ column ], QString( "-" ) );
+            QCOMPARE( output.getResult( column, csvMode ).toString(),
+                      QString( "-" ) );
+        }
+        QCOMPARE( results[ 7 ], output.getConfidenceAsString() );
+    }
+
+    // The contributions of all components have no value
+    const int columns {
+        static_cast<int>( UncertaintyComponent::headerLabels.size() )
+    };
+    for ( int row { 0 }; row < output.getNumberOfComponents(); ++row ) {
+        for ( int column { columns - 3 }; column < columns; ++column ) {
+            QCOMPARE( output.getContributionAsString( row, column ),
+                      QString( "-" ) );
+        }
+    }
+    QVERIFY( output.componentsToCSVString().contains(
+        "undefined at input estimate" ) );
+}
+
+
+// A constant (the distribution none or a standard uncertainty of 0) doesn't
+// contribute: its undefined sensitivity doesn't affect the results
+void tst_outputparameter::compile_undefinedSensitivityOfConstant_isIgnored_data(
+) {
+    QTest::addColumn<Distribution::Type>( "distribution" );
+    QTest::addColumn<double>( "stdUncertainty" );
+
+    QTest::newRow( "none" ) << Distribution::Type::none << 0.1;
+    QTest::newRow( "zeroUncertainty" ) << Distribution::Type::normal << 0.;
+}
+
+
+void tst_outputparameter::compile_undefinedSensitivityOfConstant_isIgnored() {
+    QFETCH( Distribution::Type, distribution );
+    QFETCH( double, stdUncertainty );
+
+    addInput( "Z", 0., stdUncertainty, distribution );
+    addInput( "X1", 1., 2. );
+
+    OutputParameter output {};
+    output.setFormula( "sqrt(Z) + X1" );
+    output.compile();
+
+    QVERIFY( output.getValid() );
+    QVERIFY( !findComponent( output, "Z" ).getSensitivityDefined() );
+    QVERIFY( qAbs( output.getCombinedStdUncertainty() - 2. ) < 1e-6 );
+    QVERIFY( std::isinf( output.getEffectiveDOF() ) );
+    QVERIFY( std::isfinite( output.getExpandedUncertainty() ) );
+}
+
+
+void tst_outputparameter::componentsToJson_noInputParameters_isEmpty() {
+    OutputParameter output {};
+    output.setFormula( "2 + 3" );
+    output.compile();
+
+    QVERIFY( output.componentsToJson().isEmpty() );
+    const QJsonObject json { output.resultsToJson() };
+    QCOMPARE( json[ "valid" ].toBool(), true );
+    QCOMPARE( json[ "error" ].toString(),
+              QString( "No input parameters detected" ) );
+    QCOMPARE( json[ "estimate" ].toDouble(), 5. );
+    QCOMPARE( json[ "standardUncertainty" ].toDouble(), 0. );
+    QVERIFY( json[ "components" ].isArray() );
+    QVERIFY( json[ "components" ].toArray().isEmpty() );
+}
+
+
+void tst_outputparameter::resultsToJson_validFormula_containsTheResults() {
+    InputParameter *x1 {
+        addInput( "X1", 10., 0.3, Distribution::Type::normal, false, 10 )
+    };
+    QVERIFY( x1 );
+    InputParameter *x2 {
+        addInput( "X2", 5., 0.4, Distribution::Type::normal, false, 20 )
+    };
+    QVERIFY( x2 );
+    Correlation correlation { nullptr, x1->getId(), x2->getId(), 0.5 };
+    QVERIFY( correlation.appendToModel() != nullptr );
+
+    OutputParameter output {};
+    output.setFormula( "X1 + 2 * X2" );
+    output.compile();
+    QVERIFY( output.getValid() );
+
+    const QJsonObject json { output.resultsToJson() };
+    QCOMPARE( json[ "valid" ].toBool(), true );
+    QCOMPARE( json[ "error" ].toString(), output.getError() );
+    QVERIFY( json[ "error" ].toString().startsWith(
+        "Input parameters detected: " ) );
+    QCOMPARE( json[ "estimate" ].toDouble(), 20. );
+    QCOMPARE( json[ "standardUncertainty" ].toDouble(),
+              output.getCombinedStdUncertainty() );
+    QVERIFY( std::isfinite( output.getEffectiveDOF() ) );
+    QCOMPARE( json[ "effectiveDOF" ].toDouble(), output.getEffectiveDOF() );
+    QCOMPARE( json[ "coverageFactor" ].toDouble(),
+              output.getCoverageFactor() );
+    QCOMPARE( json[ "expandedUncertainty" ].toDouble(),
+              output.getExpandedUncertainty() );
+
+    // The components are those of componentsToJson(), in the same order as
+    // getComponents()
+    const QJsonArray components { json[ "components" ].toArray() };
+    QCOMPARE( components, output.componentsToJson() );
+    const QList<UncertaintyComponent> expected { output.getComponents() };
+    QCOMPARE( components.size(), 2 );
+    double totalContribution { 0. };
+    for ( int row { 0 }; row < components.size(); ++row ) {
+        const UncertaintyComponent &component { expected.at( row ) };
+        const QJsonObject componentJson { components.at( row ).toObject() };
+        QCOMPARE( componentJson[ "IdInputParameter" ].toString(),
+                  component.getInputParameterId().toString() );
+        QCOMPARE( componentJson[ "sensitivity" ].toDouble(),
+                  component.getSensitivity() );
+        QCOMPARE( componentJson[ "component" ].toDouble(),
+                  component.getComponentValue() );
+        QCOMPARE( componentJson[ "varianceContribution" ].toDouble(),
+                  output.getComponentContribution( row ) );
+        QCOMPARE( componentJson[ "correlationContribution" ].toDouble(),
+                  output.getCorrelationContribution( row ) );
+        QVERIFY( componentJson[ "correlationContribution" ].toDouble() > 0. );
+        QCOMPARE( componentJson[ "totalContribution" ].toDouble(),
+                  output.getTotalContribution( row ) );
+        totalContribution += componentJson[ "totalContribution" ].toDouble();
+    }
+    QVERIFY( qAbs( totalContribution - 1. ) < 1e-9 );
+}
+
+
+void tst_outputparameter::resultsToJson_invalidFormula_hasOnlyTheError_data() {
+    QTest::addColumn<QString>( "formula" );
+
+    QTest::newRow( "empty" ) << "";
+    QTest::newRow( "syntaxError" ) << "X1 +";
+    QTest::newRow( "invalidNominalValue" ) << "sqrt(-1)";
+}
+
+
+void tst_outputparameter::resultsToJson_invalidFormula_hasOnlyTheError() {
+    QFETCH( QString, formula );
+
+    OutputParameter output {};
+    output.setFormula( formula );
+    output.compile();
+    QVERIFY( !output.getValid() );
+
+    const QJsonObject json { output.resultsToJson() };
+    QCOMPARE( json.keys(), QStringList( { "error", "valid" } ) );
+    QCOMPARE( json[ "valid" ].toBool(), false );
+    QCOMPARE( json[ "error" ].toString(), output.getError() );
+    QVERIFY( !json[ "error" ].toString().isEmpty() );
+}
+
+
+void tst_outputparameter::resultsToJson_infiniteDOF_isNull() {
+    addInput( "X1", 10., 3. );
+    addInput( "X2", 20., 4. );
+
+    OutputParameter output {};
+    output.setFormula( "X1 + X2" );
+    output.compile();
+    QVERIFY( std::isinf( output.getEffectiveDOF() ) );
+
+    const QJsonObject json { output.resultsToJson() };
+    QVERIFY( json.contains( "effectiveDOF" ) );
+    QVERIFY( json[ "effectiveDOF" ].isNull() );
+    QVERIFY( qAbs( json[ "standardUncertainty" ].toDouble() - 5. ) < 1e-6 );
+    QCOMPARE( json[ "coverageFactor" ].toDouble(),
+              output.getCoverageFactor() );
+    QCOMPARE( json[ "expandedUncertainty" ].toDouble(),
+              output.getExpandedUncertainty() );
+}
+
+
+// The contributions are fractions of the combined variance, so they have no
+// value when it's 0
+void tst_outputparameter::resultsToJson_zeroUncertainty_contributionsAreNull(
+) {
+    addInput( "X1", 5., 0. );
+
+    OutputParameter output {};
+    output.setFormula( "X1" );
+    output.compile();
+    QVERIFY( output.getValid() );
+
+    const QJsonObject json { output.resultsToJson() };
+    QCOMPARE( json[ "standardUncertainty" ].toDouble(), 0. );
+    QCOMPARE( json[ "expandedUncertainty" ].toDouble(), 0. );
+    const QJsonArray components { json[ "components" ].toArray() };
+    QCOMPARE( components.size(), 1 );
+    const QJsonObject componentJson { components.at( 0 ).toObject() };
+    QVERIFY( qAbs( componentJson[ "sensitivity" ].toDouble() - 1. ) < 1e-6 );
+    QCOMPARE( componentJson[ "component" ].toDouble(), 0. );
+    for ( const QString &key : {
+            "varianceContribution",
+            "correlationContribution",
+            "totalContribution"
+        } ) {
+        QVERIFY2( componentJson.contains( key ), qPrintable( key ) );
+        QVERIFY2( componentJson[ key ].isNull(), qPrintable( key ) );
+    }
+}
+
+
+// See compile_undefinedSensitivity_resultsHaveNoValue()
+void tst_outputparameter::resultsToJson_undefinedSensitivity_isNull() {
+    addInput( "Z", 0., 0.1, Distribution::Type::normal, false, 5 );
+    addInput( "X1", 1., 1. );
+
+    OutputParameter output {};
+    output.setFormula( "sqrt(Z) + X1" );
+    output.compile();
+    QVERIFY( output.getValid() );
+
+    const QJsonObject json { output.resultsToJson() };
+    QCOMPARE( json[ "valid" ].toBool(), true );
+    QCOMPARE( json[ "estimate" ].toDouble(), 1. );
+    for ( const QString &key : {
+            "standardUncertainty",
+            "effectiveDOF",
+            "coverageFactor",
+            "expandedUncertainty"
+        } ) {
+        QVERIFY2( json.contains( key ), qPrintable( key ) );
+        QVERIFY2( json[ key ].isNull(), qPrintable( key ) );
+    }
+
+    const QJsonArray components { json[ "components" ].toArray() };
+    QCOMPARE( components.size(), 2 );
+    for ( const QJsonValue &value : components ) {
+        const QJsonObject componentJson { value.toObject() };
+        const InputParameter *input {
+            InputParameter::getById(
+                QUuid( componentJson[ "IdInputParameter" ].toString() )
+            )
+        };
+        QVERIFY( input );
+        if ( input->getName() == "Z" ) {
+            QVERIFY( componentJson[ "sensitivity" ].isNull() );
+            QVERIFY( componentJson[ "component" ].isNull() );
+        }
+        else {
+            QVERIFY(
+                qAbs( componentJson[ "sensitivity" ].toDouble() - 1. ) < 1e-6
+            );
+            QVERIFY(
+                qAbs( componentJson[ "component" ].toDouble() - 1. ) < 1e-6
+            );
+        }
+        for ( const QString &key : {
+                "varianceContribution",
+                "correlationContribution",
+                "totalContribution"
+            } ) {
+            QVERIFY2( componentJson.contains( key ), qPrintable( key ) );
+            QVERIFY2( componentJson[ key ].isNull(), qPrintable( key ) );
+        }
+    }
+}
+
+
+void tst_outputparameter::parametersToJson_withResults_addsTheResults() {
+    addInput( "X1", 1., 0.1 );
+
+    OutputParameter valid {};
+    valid.setName( "Y1" );
+    valid.setFormula( "X1" );
+    QVERIFY( valid.appendToModel() );
+    OutputParameter invalid {};
+    invalid.setName( "Y2" );
+    invalid.setFormula( "" );
+    QVERIFY( invalid.appendToModel() );
+    OutputParameter::recompileAllExpressions();
+
+    const QList<OutputParameter *> &outputs { OutputParameter::getAll() };
+    QCOMPARE( outputs.size(), 2 );
+
+    // Without results (the project file format)
+    const QJsonArray plain { OutputParameter::parametersToJson() };
+    QCOMPARE( plain.size(), 2 );
+    for ( int i { 0 }; i < plain.size(); ++i ) {
+        QCOMPARE( plain.at( i ).toObject(), outputs.at( i )->toJson() );
+        QVERIFY( !plain.at( i ).toObject().contains( "results" ) );
+    }
+
+    // With results: the same data and the results of each output parameter
+    const QJsonArray withResults { OutputParameter::parametersToJson( true ) };
+    QCOMPARE( withResults.size(), 2 );
+    for ( int i { 0 }; i < withResults.size(); ++i ) {
+        QJsonObject json { withResults.at( i ).toObject() };
+        QCOMPARE( json[ "results" ].toObject(),
+                  outputs.at( i )->resultsToJson() );
+        json.remove( "results" );
+        QCOMPARE( json, outputs.at( i )->toJson() );
+    }
+    QCOMPARE(
+        withResults.at( 0 ).toObject()[ "results" ].toObject()[ "valid" ],
+        QJsonValue( true )
+    );
+    QCOMPARE(
+        withResults.at( 1 ).toObject()[ "results" ].toObject()[ "valid" ],
+        QJsonValue( false )
+    );
 }
 
 

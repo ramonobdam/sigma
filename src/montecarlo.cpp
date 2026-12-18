@@ -48,6 +48,7 @@ MonteCarlo::MonteCarlo( OutputParameter *outputParameter, QObject *parent )
         mRequestStop { false },
         mSampleExportUrl {},
         mSampleExportMessage {},
+        mSampleExportError { false },
         mSamplesExported { false }
 {}
 
@@ -82,6 +83,7 @@ MonteCarlo::MonteCarlo( const MonteCarlo &mc, QObject *parent )
         // The sample export state is not copied (it belongs to a single run)
         mSampleExportUrl {},
         mSampleExportMessage {},
+        mSampleExportError { false },
         mSamplesExported { false }
 {}
 
@@ -230,6 +232,11 @@ bool MonteCarlo::getValid() const {
 }
 
 
+bool MonteCarlo::getSampleExportError() const {
+    return mSampleExportError;
+}
+
+
 bool MonteCarlo::getSamplesExported() const {
     return mSamplesExported;
 }
@@ -334,6 +341,7 @@ void MonteCarlo::run() {
         const bool exportSamples { !sampleExportUrl.isEmpty() };
         SampleWriter sampleWriter {};
         mSampleExportUrl.clear();
+        mSampleExportError = false;
         mSamplesExported = false;
         mSampleExportMessage.clear();
 
@@ -641,6 +649,7 @@ void MonteCarlo::run() {
             }
             else {
                 sampleWriter.cancel();
+                mSampleExportError = !sampleWriter.getError().isEmpty();
                 mSampleExportMessage = sampleWriter.getError().isEmpty() ?
                     sSamplesNotExportedString.arg( getStatus() ) :
                     sSamplesNotExportedString.arg( sampleWriter.getError() );

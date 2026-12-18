@@ -7,9 +7,10 @@ import QtQuick.Controls
 import QtTest
 import Sigma
 
-// Qt Quick tests of the context menus: TableContextMenu, MonteCarloContextMenu
-// and their base type BaseContextMenu. The menus are opened with popup() in a
-// stand-in for the main window and their items are clicked with the mouse.
+// Qt Quick tests of the context menus: TableContextMenu, MonteCarloContextMenu,
+// TextContextMenu and their base type BaseContextMenu. The menus are opened with
+// popup() in a stand-in for the main window (TextContextMenu: with a right
+// click) and their items are clicked with the mouse.
 // The items are found by their objectName. The tests aim for masking MC/DC
 // coverage of the decisions of the menus: the comment of a test names the
 // decision and the conditions it covers.
@@ -73,6 +74,21 @@ TestCase {
             y: 120
             width: 100
             height: 20
+        }
+
+        SigmaTextField {
+            id: textField
+
+            y: 160
+            width: 100
+        }
+
+        SigmaTextArea {
+            id: textArea
+
+            y: 200
+            width: 100
+            height: 60
         }
 
         Item {
@@ -457,6 +473,90 @@ TestCase {
         pasteTarget.text = "before"
         clickItem( menu, "copyItem" )
         compare( pasted(), "12.345" )
+    }
+
+    // --------------------------------------------------------- TextContextMenu
+
+    function openTextMenu( field ) {
+        // Open the context menu of a text input with a right click
+        mouseClick( field, field.width / 2, field.height / 2, Qt.RightButton )
+        // It creates a new menu each time, found by one of its items
+        const overlay = parentWindow.Overlay.overlay
+        tryVerify( () => findChild( overlay, "undoItem" ) )
+        const menu = findChild( overlay, "undoItem" ).menu
+        tryVerify( () => menu.opened )
+        return menu
+    }
+
+    function chooseTextItem( field, objectName ) {
+        const menu = openTextMenu( field )
+        const i = menuItem( menu, objectName )
+        verify( i.enabled, objectName )
+        mouseClick( i )
+        tryVerify( () => !menu.visible )
+    }
+
+    function checkTextItems( field, enabledItems ) {
+        const menu = openTextMenu( field )
+        for ( let name of [ "undoItem", "redoItem", "cutItem", "copyItem",
+                            "pasteItem", "deleteItem", "selectAllItem" ] ) {
+            compare( menuItem( menu, name ).enabled,
+                     enabledItems.indexOf( name ) !== -1, name )
+        }
+        menu.close()
+        tryVerify( () => !menu.visible )
+    }
+
+    // The enabled items (canUndo, canRedo, selected text, text: true and
+    // false) and the actions of the context menu of a text field and a text
+    // area. The selection is kept when the menu is opened again.
+    function test_textMenu_data() {
+        return [
+            { tag: "textField", field: textField },
+            { tag: "textArea", field: textArea.textArea }
+        ]
+    }
+
+    function test_textMenu( data ) {
+        const field = data.field
+        parentWindow.requestActivate()
+        tryVerify( () => parentWindow.active )
+        pasteTarget.text = "clipboard"
+        pasteTarget.selectAll()
+        pasteTarget.copy()
+        field.clear()
+        field.forceActiveFocus()
+        for ( let c of "123" ) {
+            keyClick( c )
+        }
+        checkTextItems( field, [ "undoItem", "pasteItem", "selectAllItem" ] )
+
+        chooseTextItem( field, "selectAllItem" )
+        compare( field.selectedText, "123" )
+        checkTextItems( field, [ "undoItem", "cutItem", "copyItem",
+                                 "pasteItem", "deleteItem",
+                                 "selectAllItem" ] )
+
+        chooseTextItem( field, "copyItem" )
+        compare( field.text, "123" )
+        compare( pasted(), "123" )
+
+        chooseTextItem( field, "cutItem" )
+        compare( field.text, "" )
+        compare( pasted(), "123" )
+
+        chooseTextItem( field, "undoItem" )
+        compare( field.text, "123" )
+        verify( field.canRedo )
+        chooseTextItem( field, "redoItem" )
+        compare( field.text, "" )
+        chooseTextItem( field, "pasteItem" )
+        compare( field.text, "123" )
+
+        field.selectAll()
+        chooseTextItem( field, "deleteItem" )
+        compare( field.text, "" )
+        compare( pasted(), "123" )
     }
 
     // ----------------------------------------- TableContextMenu: canDuplicate

@@ -51,6 +51,9 @@ SymbolField {
         onActiveFocusChanged: !activeFocus ? symbolPopup.close() : {}
         onDownChanged: down ? symbolPopup.close() : {}
 
+        KeyNavigation.tab: control.KeyNavigation.tab
+        KeyNavigation.backtab: control.KeyNavigation.backtab
+
         Keys.onPressed: ( event ) => {
             if ( event.key === Qt.Key_Escape ) {
                 if ( symbolPopup.visible ) {

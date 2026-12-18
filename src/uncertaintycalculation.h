@@ -42,7 +42,10 @@ public:
         ApplicationSettings *appSettings = new ApplicationSettings()
     );
 
-    QJsonObject projectToJson() const;
+    // withResults = true: each output parameter also contains its GUM results
+    // (see OutputParameter::resultsToJson()), which aren't loaded: they're
+    // calculated when a project is loaded
+    QJsonObject projectToJson( bool withResults = false ) const;
     // The models and selection models that QML uses. Their ownership has to
     // remain with C++ (QQmlEngine::CppOwnership).
     QList<QObject *> getQmlModels();
@@ -52,6 +55,9 @@ public:
     QStringList getOutputParameterNames() const;
     QStringList getUnits() const;
     bool getHistogramValid() const;
+    // The sample file of the last simulation of the selected output parameter
+    // couldn't be opened, written or committed
+    bool getSampleExportError() const;
     bool getSamplesExported() const;
     bool selectOutputParameterByName( const QString &name );
     void projectFromJson( const QJsonObject &json );

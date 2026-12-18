@@ -15,6 +15,7 @@
 #include "parameter.h"
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QJsonValue>
 #include <QLatin1StringView>
 #include <QList>
 #include <QObject>
@@ -62,6 +63,15 @@ public:
     Eigen::MatrixXd getLatentCorrelation() const;
     MonteCarlo getMonteCarlo() const;
     OutputParameter *appendToModel();
+    // The uncertainty components in JSON format: one object for each input
+    // parameter in the formula, with its sensitivity, component and
+    // contributions (see resultsToJson())
+    QJsonArray componentsToJson() const;
+    // The GUM results in JSON format: the validity and error message of the
+    // formula, and for a valid formula the results and componentsToJson().
+    // Values that aren't finite (e.g. for an undefined sensitivity or infinite
+    // effective DOF) are null.
+    QJsonObject resultsToJson() const;
     QJsonObject toJson() const override;
     QList<UncertaintyComponent> getComponents() const;
     QList<double> getHistogramValues() const;
@@ -87,6 +97,7 @@ public:
     // True from startMonteCarlo() until monteCarloFinished() is emitted. Only
     // use it in the GUI thread.
     bool getRunning() const;
+    bool getMonteCarloSampleExportError() const;
     bool getMonteCarloSamplesExported() const;
     bool getMonteCarloValid() const;
     bool isInputParameterReferenced( const QUuid &id ) const;
@@ -170,7 +181,9 @@ public:
     static OutputParameter *getByName( const QString &name );
     static OutputParameter *getById( const QUuid &id );
     static OutputParameter *getSelected();
-    static QJsonArray parametersToJson();
+    // withResults = true: each output parameter also contains its
+    // resultsToJson() (not loaded by parametersFromJson())
+    static QJsonArray parametersToJson( bool withResults = false );
     static QJsonObject currentJson( const QUuid &id );
     static const QList<OutputParameter *> &getAll();
     static QString parametersToCSVString();
@@ -245,6 +258,9 @@ private:
     QString getVariables() const;
     void createConnections();
 
+    // A JSON number, or null when the value isn't finite (JSON has no NaN or
+    // infinity)
+    static QJsonValue numberToJson( double value );
     // The correction of setConfidence(). wasCorrected is set to true when the
     // value is corrected.
     static double correctedConfidence( double confidence, bool &wasCorrected );
@@ -308,6 +324,35 @@ private:
     };
     static constexpr QLatin1StringView sUpdateErrorString {
         "Invalid output parameter '%1' could not be updated in the model"
+    };
+    // Keys of resultsToJson() and componentsToJson()
+    static constexpr QLatin1StringView sComponentString { "component" };
+    static constexpr QLatin1StringView sComponentsString { "components" };
+    static constexpr QLatin1StringView sCorrelationContributionString {
+        "correlationContribution"
+    };
+    static constexpr QLatin1StringView sCoverageFactorString {
+        "coverageFactor"
+    };
+    static constexpr QLatin1StringView sEffectiveDOFString { "effectiveDOF" };
+    static constexpr QLatin1StringView sErrorString { "error" };
+    static constexpr QLatin1StringView sEstimateString { "estimate" };
+    static constexpr QLatin1StringView sExpandedUncertaintyString {
+        "expandedUncertainty"
+    };
+    static constexpr QLatin1StringView sIdInputParameterString {
+        "IdInputParameter"
+    };
+    static constexpr QLatin1StringView sResultsString { "results" };
+    static constexpr QLatin1StringView sSensitivityString { "sensitivity" };
+    static constexpr QLatin1StringView sStandardUncertaintyString {
+        "standardUncertainty"
+    };
+    static constexpr QLatin1StringView sTotalContributionString {
+        "totalContribution"
+    };
+    static constexpr QLatin1StringView sVarianceContributionString {
+        "varianceContribution"
     };
     static constexpr double sDefaultConfidence { 0.95 };
     static constexpr double sMaxConfidence { 0.999 };

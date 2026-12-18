@@ -1303,12 +1303,16 @@ ApplicationWindow {
                                      calculation.histogramValid
                             width: parent.width
                             height: width * 0.8
+                            // The labels of the y-axis make room for the
+                            // first label of the x-axis. Room for half of the
+                            // last label (the Flickable clips it), e.g.
+                            // '-1.23e+07'.
                             marginLeft: 0
-                            marginRight: Properties.spacingM
+                            marginRight: Properties.spacingXL
                             marginTop: Properties.spacingXS
                             marginBottom: 0
 
-                            axisX: ValueAxis {
+                            axisX: GraphAxisX {
                                 property string title:
                                     Properties.outputName +
                                     " [" + Properties.outputUnit + "]"
@@ -1316,13 +1320,9 @@ ApplicationWindow {
                                                title :
                                                ""
                                 titleColor: Properties.colorTextWeak
+                                graph: histogram
                                 min: calculation.histogramXMin
                                 max: calculation.histogramXMax
-                                tickInterval: (max - min) / 6
-                                tickAnchor: (max - min) / 2
-                                gridVisible: false
-                                subGridVisible: false
-                                labelFormat: "%.3g"
                                 titleFont.family: window.font.family
                                 titleFont.pixelSize: window.font.pixelSize
                             }
@@ -1357,7 +1357,7 @@ ApplicationWindow {
                                     Rectangle {
                                         color:
                                             outside ?
-                                                Properties.colorStrokeStrong :
+                                                Properties.colorGraphTail :
                                                 Properties.colorBrand
                                         anchors {
                                             fill: parent
@@ -1385,6 +1385,10 @@ ApplicationWindow {
 
                             theme: GraphsTheme {
                                     theme: GraphsTheme.Theme.UserDefined
+                                    // Not Automatic: Qt then resets the colors
+                                    // of the axes when the system switches
+                                    // between light and dark
+                                    colorScheme: GraphsTheme.ColorScheme.Light
                                     colorStyle: GraphsTheme.ColorStyle.Uniform
                                     backgroundVisible: false
                                     plotAreaBackgroundVisible: false

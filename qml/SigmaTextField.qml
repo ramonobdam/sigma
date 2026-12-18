@@ -16,6 +16,10 @@ TextField {
     property string backgroundColor: Properties.colorElevated
     property bool valid: true
     property bool showUnacceptableInputMessage: true
+    // Is an empty field marked as invalid when its text isn't acceptable?
+    property bool errorWhenEmpty: true
+    readonly property bool showError: ( !acceptableInput || !valid ) &&
+                                      ( errorWhenEmpty || text.length > 0 )
     property bool useFieldButton: false
     property bool textSelected: selectedText.length > 0
     property bool showContextMenu: true
@@ -57,7 +61,7 @@ TextField {
                    backgroundColor
         border.color:
             control.enabled ?
-                ( ( !control.acceptableInput || !control.valid ) ?
+                ( control.showError ?
                         Properties.colorError500 :
                         (
                             control.activeFocus ?
@@ -90,41 +94,12 @@ TextField {
             width: Properties.borderWidth
 
             color: bg.color
-            visible: control.useFieldButton &&
-                     control.valid &&
-                     control.acceptableInput
+            visible: control.useFieldButton && !control.showError
         }
     }
 
-    cursorDelegate: Rectangle {
-        id: cursor
-
-        color: control.color
-        width: 1
-        visible: control.activeFocus &&
-                 !control.readOnly &&
-                 control.selectionStart === control.selectionEnd
-
-        Connections {
-            target: control
-            function onCursorPositionChanged() {
-                // keep a moving cursor visible
-                cursor.opacity = 1
-                timer.restart()
-            }
-        }
-
-        Timer {
-            id: timer
-            running: control.activeFocus &&
-                     !control.readOnly &&
-                     interval !== 0
-            repeat: true
-            interval: Application.styleHints.cursorFlashTime / 2
-            onTriggered: cursor.opacity = !cursor.opacity ? 1 : 0
-            // force the cursor visible when gaining focus
-            onRunningChanged: cursor.opacity = 1
-        }
+    cursorDelegate: TextCursor {
+        field: control
     }
 
     HoverHandler {
@@ -134,6 +109,7 @@ TextField {
 
     Item {
         // Unacceptable input message
+        objectName: "unacceptableInputMessage"
         anchors {
             top: control.top
             topMargin: ( control.height - icon.height ) / 2
@@ -141,8 +117,8 @@ TextField {
             leftMargin: Properties.spacingM
         }
 
-        visible: control.showUnacceptableInputMessage &&
-                 ( !control.acceptableInput || !control.valid )
+        width: childrenRect.width
+        visible: control.showUnacceptableInputMessage && control.showError
 
         Rectangle {
             id: icon
@@ -187,66 +163,8 @@ TextField {
     Component {
         id: contextMenu
 
-        BaseContextMenu {
-            width: Properties.contextMenuWidthTextField
-
-            ContextMenuItem {
-                enabled: control.canUndo
-                text: "Undo"
-                onTriggered: control.undo()
-            }
-
-            ContextMenuItem {
-                enabled: control.canRedo
-                text: "Redo"
-                onTriggered: control.redo()
-            }
-
-            Rectangle {
-                height: Properties.borderWidth
-                color: Properties.colorStrokeWeak
-            }
-
-            ContextMenuItem {
-                enabled: control.textSelected
-                text: "Cut"
-                onTriggered: control.cut()
-            }
-
-            ContextMenuItem {
-                enabled: control.textSelected
-                text: "Copy"
-                onTriggered: control.copy()
-            }
-
-            ContextMenuItem {
-                enabled: control.canPaste
-                text: "Paste"
-                onTriggered: control.paste()
-            }
-
-            ContextMenuItem {
-                enabled: control.textSelected
-                text: "Delete"
-                onTriggered: {
-                    // delete the selected characters
-                    control.remove(
-                                control.selectionStart,
-                                control.selectionEnd
-                    )
-                }
-            }
-
-            Rectangle {
-                height: Properties.borderWidth
-                color: Properties.colorStrokeWeak
-            }
-
-            ContextMenuItem {
-                enabled: control.text.length > 0
-                text: "Select All"
-                onTriggered: control.selectAll()
-            }
+        TextContextMenu {
+            field: control
         }
     }
 }
