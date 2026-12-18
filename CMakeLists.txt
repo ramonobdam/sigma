@@ -4,7 +4,7 @@
 
 cmake_minimum_required( VERSION 3.16 )
 
-project( Sigma VERSION 1.8.0 LANGUAGES CXX )
+project( Sigma VERSION 1.9.0 LANGUAGES CXX )
 
 set( CMAKE_CXX_STANDARD 17 )
 
