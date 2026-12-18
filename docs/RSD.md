@@ -2,7 +2,7 @@
 *Sigma* makes measurement uncertainty analysis easy, from a simple uncertainty budget to a Monte Carlo simulation:
 
 - **Enter your measurement function and get the uncertainty budget instantly.** The sensitivity coefficients are calculated automatically, and a color scale shows the critical components.
-- **Follow the GUM.** *Sigma* implements the [uncertainty framework](https://github.com/ramonobdam/sigma#gum-uncertainty-framework) of [JCGM 100:2008](https://doi.org/10.59161/JCGM100-2008E) and the [Monte Carlo method](https://github.com/ramonobdam/sigma#monte-carlo-simulation) of [JCGM 101:2008](https://doi.org/10.59161/JCGM101-2008).
+- **Follow the GUM**, the *Guide to the expression of Uncertainty in Measurement*. *Sigma* implements its [uncertainty framework](https://github.com/ramonobdam/sigma#gum-uncertainty-framework) ([JCGM 100:2008](https://doi.org/10.59161/JCGM100-2008E)) and [Monte Carlo method](https://github.com/ramonobdam/sigma#monte-carlo-simulation) ([JCGM 101:2008](https://doi.org/10.59161/JCGM101-2008)).
 - **Take correlations into account.** Both independent and correlated input parameters are supported.
 - **Start from the information you have.** *Sigma* [calculates the standard uncertainty](https://github.com/ramonobdam/sigma#calculating-input-parameter-properties) from repeated readings, limits or a calibration certificate.
 - **Automate your calculations.** Use the [command-line interface](https://github.com/ramonobdam/sigma#command-line-interface) and the [JSON format](https://github.com/ramonobdam/sigma#json-format) to integrate *Sigma* into your own workflow.
