@@ -274,6 +274,9 @@ Item {
 
         theme: GraphsTheme {
             theme: GraphsTheme.Theme.UserDefined
+            // Not Automatic: Qt then resets the colors of the axes
+            // when the system switches between light and dark
+            colorScheme: GraphsTheme.ColorScheme.Light
             colorStyle: GraphsTheme.ColorStyle.Uniform
             backgroundVisible: false
             plotAreaBackgroundVisible: false
