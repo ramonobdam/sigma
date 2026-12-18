@@ -549,6 +549,7 @@ Each file is a separate test program that is registered with CTest.
 
 | File | Focus |
 |---|---|
+| `tst_commandlineinterface.cpp` | Command-line options, run with the *Sigma* program: exit codes, JSON input and output, saving, exporting and Monte Carlo simulations |
 | `tst_correlation.cpp` | Validity, uniqueness and consistency of correlations, JSON round-trip |
 | `tst_demoprojects.cpp` | Regression tests for all demo projects defined in `demo_projects.json`: runs each project via the CLI and compares the saved `.sig` and exported `.csv` with reference results |
 | `tst_densitycurve.cpp` | Points, range and standard uncertainty of the probability density graph |

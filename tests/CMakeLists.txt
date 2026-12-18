@@ -198,3 +198,13 @@ target_compile_definitions( tst_demoprojects PRIVATE
 
 add_test( NAME demo_projects COMMAND tst_demoprojects )
 set_tests_properties( demo_projects PROPERTIES TIMEOUT 3600 )
+
+# The tests of the command-line interface, which run the Sigma executable as a
+# separate process
+add_executable( tst_commandlineinterface tst_commandlineinterface.cpp )
+target_link_libraries( tst_commandlineinterface PRIVATE Qt6::Test )
+add_dependencies( tst_commandlineinterface Sigma )
+target_compile_definitions( tst_commandlineinterface PRIVATE
+    SIGMA_EXECUTABLE="$<TARGET_FILE:Sigma>"
+)
+add_test( NAME tst_commandlineinterface COMMAND tst_commandlineinterface )
