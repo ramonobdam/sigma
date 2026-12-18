@@ -251,6 +251,19 @@ if ( MSVC )
     target_compile_options( SigmaLib PRIVATE /bigobj )
 endif()
 
+# Compile the QML files to bytecode only, without the C++ code of the QML
+# script compiler. After a change of a C++ type used by QML, all QML files are
+# still generated again, but they compile much faster, which speeds up
+# rebuilds during development. The bindings run a little slower and the QML
+# script compiler doesn't report bindings it can't compile, so keep it off for
+# release builds and the installer.
+option( SIGMA_QML_BYTECODE_ONLY "Compile the QML files to bytecode only" OFF )
+if ( SIGMA_QML_BYTECODE_ONLY )
+    set_target_properties( SigmaLib PROPERTIES
+        QT_QMLCACHEGEN_ARGUMENTS "--only-bytecode"
+    )
+endif()
+
 # The application uses the static QML module through its plugin (imported in
 # main.cpp with Q_IMPORT_QML_PLUGIN)
 target_link_libraries( Sigma PRIVATE

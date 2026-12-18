@@ -109,6 +109,8 @@ cmake --build build
 ```
 The executable is created in the `build` directory (`build/Sigma.exe` on Windows, `build/Sigma.app` bundle on macOS, `build/bin/Sigma` on Linux). See [Automated tests](#automated-tests) for building and running the tests.
 
+For faster rebuilds during development, configure a separate build with `-DSIGMA_QML_BYTECODE_ONLY=ON` (e.g. with the build type `RelWithDebInfo`). The QML files are then compiled to bytecode only, without the C++ code of the QML script compiler. Keep the option off (the default) for release builds.
+
 ## Quick start guide
 1. Open *Sigma*
 2. Define the input parameters by clicking 'New' in the Input parameters panel or choosing 'Input parameters > Add new…' (Ctrl+Shift+I) from the main menu. Enter the input name, unit, input estimate, standard uncertainty, probability distribution type and degrees of freedom, and click 'Save input parameter'. A graph next to the fields shows the probability density function of the entered values while you type, with the estimate ± the standard uncertainty marked by dashed lines. See the GUM for details on how to determine these values. They can also be calculated, e.g. from repeated readings, with 'Calculate properties…' (see [Calculating input parameter properties](#calculating-input-parameter-properties)). Note that the names of the input parameters must be unique and are case-insensitive, so 'X1' equals 'x1' and 'Δ' equals 'δ'. A name must start with a letter, may only contain letters, digits, underscores and periods (not at the end), and cannot be a mathematical function, operator or constant (e.g. `sin`, `and`, `pi`).
