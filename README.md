@@ -580,6 +580,7 @@ Each file is a separate test program that is registered with CTest.
 |---|---|
 | `tst_setup.qml` | Test setup: context properties, singletons, showing a window and a dialog |
 | `tst_basewindow.qml` | BaseWindow, the base type of the windows: title and window position |
+| `tst_colorbehavior.qml` | ColorBehavior: fading a colour, or changing it at once when disabled |
 | `tst_comboboxlistmodel.qml` | ComboBoxListModel: keeping the case of the edit text |
 | `tst_contextmenus.qml` | The context menus: visible and enabled items, texts and actions |
 | `tst_correlationeditwindow.qml` | CorrelationEditWindow: opening, validating and saving a correlation |
@@ -599,7 +600,8 @@ Each file is a separate test program that is registered with CTest.
 | `tst_settingswindow.qml` | SettingsWindow: the tabs, validating, saving, cancelling and resetting the settings |
 | `tst_sigmatabbar.qml` | SigmaTabBar and SigmaTabButton: choosing a tab, keyboard navigation, colours and separators |
 | `tst_sigmatextarea.qml` | SigmaTextArea: typing several lines, keyboard navigation, scrolling, selecting, error message and colours |
-| `tst_symbolcombobox.qml` | SymbolComboBox: keyboard navigation of the field and the symbol button |
+| `tst_symbolcombobox.qml` | SymbolComboBox: the symbols for units, keyboard navigation of the field and the symbol button |
+| `tst_symbolfield.qml` | SymbolField: the Greek letters and their buttons, colours of the pressed buttons |
 | `tst_tables.qml` | The tables: keyboard navigation, selection, context menu, icons and colours of the cells, opening the edit window |
 | `tst_textcursor.qml` | TextCursor, the cursor of the text field and the text area: visibility and blinking |
 | `tst_undohistorywindow.qml` | UndoHistoryWindow: selecting and restoring a state, undo and redo, keyboard navigation |

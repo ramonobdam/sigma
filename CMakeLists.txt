@@ -4,7 +4,7 @@
 
 cmake_minimum_required( VERSION 3.16 )
 
-project( Sigma VERSION 1.9.0 LANGUAGES CXX )
+project( Sigma VERSION 1.9.1 LANGUAGES CXX )
 
 set( CMAKE_CXX_STANDARD 17 )
 
@@ -84,6 +84,7 @@ qt_add_qml_module( SigmaLib
         qml/CSVDialog.qml
         qml/Card.qml
         qml/ClearDialog.qml
+        qml/ColorBehavior.qml
         qml/ComboBoxListModel.qml
         qml/ContextMenuItem.qml
         qml/ContextMenuRule.qml

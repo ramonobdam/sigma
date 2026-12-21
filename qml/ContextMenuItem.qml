@@ -10,7 +10,6 @@ import Sigma
 MenuItem {
     id: control
 
-    property int animationDuration: Properties.animationDuration
     property string backgroundColor: Properties.colorElevated
     property alias shortcut: itemAction.shortcut
 
@@ -45,12 +44,7 @@ MenuItem {
                                       control.backgroundColor
                               )
 
-        Behavior on color {
-            ColorAnimation {
-                duration: control.animationDuration
-                easing.type: Easing.InOutQuad
-            }
-        }
+        ColorBehavior on color {}
     }
 
     indicator: Item {}

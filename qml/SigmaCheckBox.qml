@@ -79,12 +79,8 @@ CheckBox {
                            Properties.lightTheme
             layer.effect: ButtonElevationEffect {}
 
-            Behavior on color {
-                ColorAnimation {
-                    duration: Properties.animationDuration
-                    easing.type: Easing.InOutQuad
-                }
-            }
+            ColorBehavior on color {}
+            ColorBehavior on border.color {}
 
             Text {
                 anchors.fill: parent

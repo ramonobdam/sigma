@@ -12,7 +12,6 @@ MenuItem {
     id: control
 
     property int fontSize: Properties.fontSizeTitleBar
-    property int animationDuration: Properties.animationDuration
     property string backgroundColor: Properties.colorElevated
     property var shortcut: undefined
 
@@ -119,12 +118,7 @@ MenuItem {
                                       control.backgroundColor
                               )
 
-        Behavior on color {
-            ColorAnimation {
-                duration: control.animationDuration
-                easing.type: Easing.InOutQuad
-            }
-        }
+        ColorBehavior on color {}
     }
 
     indicator: Item {}

@@ -334,11 +334,11 @@ void tst_commandlineinterface::fromJson_toJson_givesTheSameProject() {
 
     const QJsonObject project { parseJson( first.out, error ) };
     QVERIFY2( error.isEmpty(), qPrintable( error ) );
-    const QJsonArray inputs { project[ "inputParameters" ].toArray() };
+    const QJsonArray inputs( project[ "inputParameters" ].toArray() );
     QCOMPARE( inputs.size(), 2 );
     QCOMPARE( inputs.at( 0 ).toObject()[ "name" ].toString(), "X1" );
     QCOMPARE( inputs.at( 1 ).toObject()[ "name" ].toString(), "X2" );
-    const QJsonArray outputs { project[ "outputParameters" ].toArray() };
+    const QJsonArray outputs( project[ "outputParameters" ].toArray() );
     QCOMPARE( outputs.size(), 1 );
     QCOMPARE( outputs.at( 0 ).toObject()[ "formula" ].toString(), "X1 + X2" );
 
@@ -563,7 +563,7 @@ void tst_commandlineinterface::resultsJson_containsTheGUMResults() {
 
     const QJsonObject json { parseJson( result.out, error ) };
     QVERIFY2( error.isEmpty(), qPrintable( error ) );
-    const QJsonArray outputs { json[ "outputParameters" ].toArray() };
+    const QJsonArray outputs( json[ "outputParameters" ].toArray() );
     QCOMPARE( outputs.size(), 2 );
 
     // The project data is the same as for --to-json
@@ -584,7 +584,7 @@ void tst_commandlineinterface::resultsJson_containsTheGUMResults() {
     QVERIFY(
         qAbs( y1[ "expandedUncertainty" ].toDouble() - 0.979982 ) < 1e-6
     );
-    const QJsonArray components { y1[ "components" ].toArray() };
+    const QJsonArray components( y1[ "components" ].toArray() );
     QCOMPARE( components.size(), 2 );
     // Contributions 0.3^2 / 0.5^2 and 0.4^2 / 0.5^2
     const QJsonObject x1 { component( json, components, "X1" ) };
@@ -698,7 +698,7 @@ void tst_commandlineinterface::failedSimulation_continues() {
 
     const QJsonObject json { parseJson( result.out, error ) };
     QVERIFY2( error.isEmpty(), qPrintable( error ) );
-    const QJsonArray outputs { json[ "outputParameters" ].toArray() };
+    const QJsonArray outputs( json[ "outputParameters" ].toArray() );
     QCOMPARE( outputs.size(), 3 );
 
     // The reason is in the status of the simulation

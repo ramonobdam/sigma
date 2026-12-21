@@ -10,7 +10,6 @@ import Sigma
 MenuBarItem {
     id: control
 
-    property int animationDuration: Properties.animationDuration
     property string backgroundColor: Properties.colorElevated
 
     implicitHeight: Properties.menuBarHeight
@@ -40,11 +39,6 @@ MenuBarItem {
                                      control.backgroundColor
         radius: Properties.radiusS
 
-        Behavior on color {
-            ColorAnimation {
-                duration: control.animationDuration
-                easing.type: Easing.InOutQuad
-            }
-        }
+        ColorBehavior on color {}
     }
 }

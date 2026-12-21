@@ -8,9 +8,21 @@ import QtQuick.Controls.Material
 import QtQuick.Controls.Material.impl
 import Sigma
 
-// Button component used in combination with an input field.
+// Button component used in combination with an input field. It shows the
+// button icon, or a cross when it's checked.
 Button {
     id: button
+
+    // The icons have their own text: with one text, its icon and font would
+    // change one after the other, and Qt would search the fonts of the system
+    // for the cross
+    component IconText: Text {
+        anchors.fill: parent
+
+        color: bg.border.color
+        horizontalAlignment: Text.AlignHCenter
+        verticalAlignment: Text.AlignVCenter
+    }
 
     property string backgroundColor: Properties.colorElevated
     property string buttonIcon: Properties.symbolIcon
@@ -23,29 +35,26 @@ Button {
     bottomInset: 0
     hoverEnabled: true
     checkable: true
-    text: checked ? Properties.crossIcon : button.buttonIcon
-    font.family: checked ? Fonts.fontAwesome.font.family :
-                           Fonts.interSemiBold.font.family
-    font.pixelSize: checked ? Properties.fontSizeComboBoxIcon :
-                              Properties.fontSizeFieldButtonIcon
+    text: button.buttonIcon
+    font.family: Fonts.interSemiBold.font.family
+    font.pixelSize: Properties.fontSizeFieldButtonIcon
     font.bold: true
 
-    contentItem: Text {
-        id: text
-
+    contentItem: Item {
         anchors.fill: parent
 
-        text: button.text
-        font: button.font
-        color: bg.border.color
-        horizontalAlignment: Text.AlignHCenter
-        verticalAlignment: Text.AlignVCenter
+        IconText {
+            visible: !button.checked
+            text: button.text
+            font: button.font
+        }
 
-        Behavior on color {
-            ColorAnimation {
-                duration: Properties.animationDuration
-                easing.type: Easing.InOutQuad
-            }
+        IconText {
+            visible: button.checked
+            text: Properties.crossIcon
+            font.family: Fonts.fontAwesome.font.family
+            font.pixelSize: Properties.fontSizeComboBoxIcon
+            font.bold: true
         }
     }
 
@@ -57,7 +66,7 @@ Button {
         radius: Properties.radiusS
         border.width: Properties.borderWidth
         border.color:
-            button.enabled ? ( button.pressed ?
+            button.enabled ? ( button.down ?
                                   Properties.colorDown :
                                   (
                                       button.hovered ? Properties.colorHover :
@@ -67,7 +76,7 @@ Button {
                               Properties.colorStrokeWeak
 
         color:
-            button.enabled ? ( button.pressed ?
+            button.enabled ? ( button.down ?
                                   Properties.colorTextDown :
                                   (
                                       button.hovered ?
@@ -81,11 +90,7 @@ Button {
         layer.enabled: button.enabled && Properties.lightTheme
         layer.effect: ButtonElevationEffect {}
 
-        Behavior on color {
-            ColorAnimation {
-                duration: Properties.animationDuration
-                easing.type: Easing.InOutQuad
-            }
-        }
+        ColorBehavior on color {}
+        ColorBehavior on border.color {}
     }
 }

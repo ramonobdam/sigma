@@ -11,7 +11,7 @@ import Sigma
 FocusScope {
     id: control
 
-    property string symbols: "αβγδεζηθιξλμνξπρστυφχψωΓΔΘΛΞΠΣΦΨΩ"
+    property string symbols: "αβγδεζηθικλμνξπρστυφχψωΓΔΘΛΞΠΣΦΨΩ"
     property Item field
     property var buttonList
     property int rows: Math.ceil( buttonList.count / columns )
@@ -63,8 +63,12 @@ FocusScope {
         focus: false
         focusPolicy: Qt.NoFocus
         checked: popup.opened
+        // The MouseArea takes the press of the button
+        down: mouseArea.pressed
 
         MouseArea {
+            id: mouseArea
+
             // A MouseArea is used so the 'click' on the button can be accepted
             // and the 'press' of the click doesn't trigger
             // 'CloseOnReleaseOutsideParent' on the popup. Otherwise the popup

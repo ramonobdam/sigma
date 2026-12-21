@@ -23,6 +23,8 @@ Button {
     width: scale * height + ( scale - 1) * Properties.spacingXXS
     focus: true
     hoverEnabled: true
+    // The MouseArea takes the press of the mouse, not of the space bar
+    down: mouseArea.pressed || pressed
 
     KeyNavigation.left: KeyNavigation.backtab
     KeyNavigation.right: KeyNavigation.tab
@@ -37,26 +39,23 @@ Button {
         color: button.down ? button.backgroundColor : Properties.colorTextStrong
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
+
+        ColorBehavior on color {}
     }
 
     background: Rectangle {
         anchors.fill: parent
 
-        color: mouseArea.pressed ? (
-                                        Properties.lightTheme ?
-                                            Properties.colorTextWeak :
-                                            Properties.colorStrokeStrong
-                                    ) :
-                                    button.hovered ? Properties.colorTextDown :
-                                                     Properties.colorTextHover
+        color: button.down ? (
+                                 Properties.lightTheme ?
+                                     Properties.colorTextWeak :
+                                     Properties.colorStrokeStrong
+                             ) :
+                             button.hovered ? Properties.colorTextDown :
+                                              Properties.colorTextHover
         radius: Properties.radiusS - Properties.borderWidth
 
-        Behavior on color {
-            ColorAnimation {
-                duration: Properties.animationDuration
-                easing.type: Easing.InOutQuad
-            }
-        }
+        ColorBehavior on color {}
     }
 
     MouseArea {

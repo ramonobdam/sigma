@@ -58,6 +58,8 @@ FocusScope {
         // Apply dropshadow on background when using lightTheme.
         layer.enabled: control.enabled && Properties.lightTheme
         layer.effect: ButtonElevationEffect {}
+
+        ColorBehavior on color {}
     }
 
     Flickable {
