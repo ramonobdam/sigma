@@ -51,6 +51,8 @@ TestCase {
         const flow = symbolField.symbolPopup.contentItem.children[ 0 ]
         const button = flow.children[ 0 ]
         compare( button.text, symbolField.symbols[ 0 ] )
+        // The buttons are on top of each other until the next frame
+        tryVerify( () => flow.children[ 1 ].x > button.x )
         return button
     }
 
