@@ -1071,7 +1071,7 @@ void tst_uncertaintycalculation::projectToJson_withResults_addsTheResults() {
     QJsonObject withResults { calc.projectToJson( true ) };
 
     // Only the output parameters differ: they contain the results
-    const QJsonArray outputs { withResults[ "outputParameters" ].toArray() };
+    const QJsonArray outputs( withResults[ "outputParameters" ].toArray() );
     QCOMPARE( outputs.size(), 1 );
     QJsonObject output { outputs.at( 0 ).toObject() };
     QVERIFY( !json[ "outputParameters" ].toArray().at( 0 ).toObject().contains(

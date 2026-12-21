@@ -521,7 +521,7 @@ void tst_outputparameter::resultsToJson_validFormula_containsTheResults() {
 
     // The components are those of componentsToJson(), in the same order as
     // getComponents()
-    const QJsonArray components { json[ "components" ].toArray() };
+    const QJsonArray components( json[ "components" ].toArray() );
     QCOMPARE( components, output.componentsToJson() );
     const QList<UncertaintyComponent> expected { output.getComponents() };
     QCOMPARE( components.size(), 2 );
@@ -607,7 +607,7 @@ void tst_outputparameter::resultsToJson_zeroUncertainty_contributionsAreNull(
     const QJsonObject json { output.resultsToJson() };
     QCOMPARE( json[ "standardUncertainty" ].toDouble(), 0. );
     QCOMPARE( json[ "expandedUncertainty" ].toDouble(), 0. );
-    const QJsonArray components { json[ "components" ].toArray() };
+    const QJsonArray components( json[ "components" ].toArray() );
     QCOMPARE( components.size(), 1 );
     const QJsonObject componentJson { components.at( 0 ).toObject() };
     QVERIFY( qAbs( componentJson[ "sensitivity" ].toDouble() - 1. ) < 1e-6 );
@@ -646,7 +646,7 @@ void tst_outputparameter::resultsToJson_undefinedSensitivity_isNull() {
         QVERIFY2( json[ key ].isNull(), qPrintable( key ) );
     }
 
-    const QJsonArray components { json[ "components" ].toArray() };
+    const QJsonArray components( json[ "components" ].toArray() );
     QCOMPARE( components.size(), 2 );
     for ( const QJsonValue &value : components ) {
         const QJsonObject componentJson { value.toObject() };
@@ -697,7 +697,7 @@ void tst_outputparameter::parametersToJson_withResults_addsTheResults() {
     QCOMPARE( outputs.size(), 2 );
 
     // Without results (the project file format)
-    const QJsonArray plain { OutputParameter::parametersToJson() };
+    const QJsonArray plain( OutputParameter::parametersToJson() );
     QCOMPARE( plain.size(), 2 );
     for ( int i { 0 }; i < plain.size(); ++i ) {
         QCOMPARE( plain.at( i ).toObject(), outputs.at( i )->toJson() );
@@ -705,7 +705,7 @@ void tst_outputparameter::parametersToJson_withResults_addsTheResults() {
     }
 
     // With results: the same data and the results of each output parameter
-    const QJsonArray withResults { OutputParameter::parametersToJson( true ) };
+    const QJsonArray withResults( OutputParameter::parametersToJson( true ) );
     QCOMPARE( withResults.size(), 2 );
     for ( int i { 0 }; i < withResults.size(); ++i ) {
         QJsonObject json { withResults.at( i ).toObject() };
