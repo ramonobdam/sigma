@@ -11,7 +11,7 @@ import Sigma
 FocusScope {
     id: control
 
-    property string symbols: "αβγδεζηθιξλμνξπρστυφχψωΓΔΘΛΞΠΣΦΨΩ"
+    property string symbols: "αβγδεζηθικλμνξπρστυφχψωΓΔΘΛΞΠΣΦΨΩ"
     property Item field
     property var buttonList
     property int rows: Math.ceil( buttonList.count / columns )

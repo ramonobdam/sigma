@@ -6,9 +6,9 @@ import QtQuick
 import QtTest
 import Sigma
 
-// Qt Quick tests of SymbolComboBox: the keyboard navigation of its field and
-// its symbol button. The case of the edit text is tested in
-// tst_comboboxlistmodel.qml.
+// Qt Quick tests of SymbolComboBox: the symbols for units and the keyboard
+// navigation of its field and its symbol button. The case of the edit text is
+// tested in tst_comboboxlistmodel.qml.
 TestCase {
     id: testCase
 
@@ -70,6 +70,15 @@ TestCase {
     }
 
     // ---------------------------------------------------------------- tests
+
+    // The superscripts, the subscripts, the Greek letters in the order of the
+    // alphabet and the other symbols, each once and in full rows
+    function test_symbols() {
+        compare( combo.symbols,
+                 "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻" + "₀₁₂₃₄₅₆₇₈₉₊₋" +
+                 "αβγδεζηθικλμνξπρστυφχψω" + "ΓΔΘΛΞΠΣΦΨΩ" + "°·‰" )
+        compare( combo.symbols.length % combo.columns, 0 )
+    }
 
     // The field passes the KeyNavigation of the SymbolComboBox on, so Tab and
     // Backtab skip the symbol button (it doesn't take the focus). The combo
