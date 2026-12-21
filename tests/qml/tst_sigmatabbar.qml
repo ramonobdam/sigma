@@ -128,7 +128,7 @@ TestCase {
                          Properties.colorElevated ]
         for ( let i = 0; i < colors.length; ++i ) {
             tryVerify( () => Qt.colorEqual( part( i, "tabBackground" ).color,
-                                            colors[ i ] ), 5000, i )
+                                            colors[ i ] ), 5000, "tab " + i )
         }
         // The current tab doesn't change color when it's hovered
         mouseMove( tabBar.itemAt( 0 ) )
