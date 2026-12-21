@@ -66,7 +66,7 @@ Button {
         radius: Properties.radiusS
         border.width: Properties.borderWidth
         border.color:
-            button.enabled ? ( button.pressed ?
+            button.enabled ? ( button.down ?
                                   Properties.colorDown :
                                   (
                                       button.hovered ? Properties.colorHover :
@@ -76,7 +76,7 @@ Button {
                               Properties.colorStrokeWeak
 
         color:
-            button.enabled ? ( button.pressed ?
+            button.enabled ? ( button.down ?
                                   Properties.colorTextDown :
                                   (
                                       button.hovered ?

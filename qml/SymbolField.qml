@@ -63,8 +63,12 @@ FocusScope {
         focus: false
         focusPolicy: Qt.NoFocus
         checked: popup.opened
+        // The MouseArea takes the press of the button
+        down: mouseArea.pressed
 
         MouseArea {
+            id: mouseArea
+
             // A MouseArea is used so the 'click' on the button can be accepted
             // and the 'press' of the click doesn't trigger
             // 'CloseOnReleaseOutsideParent' on the popup. Otherwise the popup

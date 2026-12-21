@@ -6,15 +6,62 @@ import QtQuick
 import QtTest
 import Sigma
 
-// Qt Quick tests of SymbolField: the default symbols of its popup. The symbols
-// for units are tested in tst_symbolcombobox.qml.
+// Qt Quick tests of SymbolField: the default symbols of its popup, and the
+// colors of its buttons while they're pressed. The symbols for units are tested
+// in tst_symbolcombobox.qml.
 TestCase {
     id: testCase
 
     name: "SymbolField"
+    when: windowShown
 
-    SymbolField {
-        id: symbolField
+    ParentWindow {
+        id: parentWindow
+
+        visible: true
+
+        SymbolField {
+            id: symbolField
+
+            field: textField
+        }
+
+        SigmaTextField {
+            id: textField
+
+            y: 300
+            width: 100
+        }
+    }
+
+    // ---------------------------------------------------------------- helpers
+
+    function init() {
+        parentWindow.requestActivate()
+        tryVerify( () => parentWindow.active )
+        symbolField.symbolPopup.close()
+        tryVerify( () => !symbolField.symbolPopup.visible )
+        textField.clear()
+    }
+
+    function openPopup() {
+        // Returns the button of the first symbol
+        symbolField.symbolPopup.open()
+        tryVerify( () => symbolField.symbolPopup.opened )
+        const flow = symbolField.symbolPopup.contentItem.children[ 0 ]
+        const button = flow.children[ 0 ]
+        compare( button.text, symbolField.symbols[ 0 ] )
+        return button
+    }
+
+    function verifySymbolButtonDown( button ) {
+        // The colors fade
+        verify( button.down )
+        const color = Properties.lightTheme ? Properties.colorTextWeak :
+                                              Properties.colorStrokeStrong
+        tryVerify( () => Qt.colorEqual( button.background.color, color ) )
+        tryVerify( () => Qt.colorEqual( button.textColor,
+                                        button.backgroundColor ) )
     }
 
     // ---------------------------------------------------------------- tests
@@ -35,5 +82,43 @@ TestCase {
             compare( symbolField.buttonList.get( i ).symbol, symbols[ i ] )
         }
         compare( symbols.length % symbolField.columns, 0 )
+    }
+
+    // Regression test: the button that opens the popup has the down colors
+    // while it's pressed, although a MouseArea takes the press
+    function test_fieldButtonDown() {
+        const button = symbolField.fieldButton
+        verify( !button.down )
+        mousePress( button )
+        verify( button.down )
+        tryVerify( () => Qt.colorEqual( button.background.color,
+                                        Properties.colorTextDown ) )
+        tryVerify( () => Qt.colorEqual( button.background.border.color,
+                                        Properties.colorDown ) )
+        mouseRelease( button )
+        verify( !button.down )
+        tryVerify( () => symbolField.symbolPopup.opened )
+    }
+
+    // Regression test: the text of a symbol also has the down color while its
+    // button is pressed. down: mouseArea.pressed || pressed (both false, and
+    // each true)
+    function test_symbolButtonDown() {
+        const button = openPopup()
+        verify( !button.down )
+        mousePress( button )
+        verifySymbolButtonDown( button )
+        mouseRelease( button )
+        verify( !button.down )
+        tryVerify( () => Qt.colorEqual( button.textColor,
+                                        Properties.colorTextStrong ) )
+        compare( textField.text, button.text )
+
+        button.forceActiveFocus()
+        keyPress( Qt.Key_Space )
+        verifySymbolButtonDown( button )
+        keyRelease( Qt.Key_Space )
+        verify( !button.down )
+        compare( textField.text, button.text + button.text )
     }
 }
