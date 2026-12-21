@@ -19,14 +19,13 @@ Button {
     component IconText: Text {
         anchors.fill: parent
 
-        color: button.iconColor
+        color: bg.border.color
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
     }
 
     property string backgroundColor: Properties.colorElevated
     property string buttonIcon: Properties.symbolIcon
-    property color iconColor: bg.border.color
     property var control
 
     height: Properties.buttonHeight
@@ -40,13 +39,6 @@ Button {
     font.family: Fonts.interSemiBold.font.family
     font.pixelSize: Properties.fontSizeFieldButtonIcon
     font.bold: true
-
-    Behavior on iconColor {
-        ColorAnimation {
-            duration: Properties.animationDuration
-            easing.type: Easing.InOutQuad
-        }
-    }
 
     contentItem: Item {
         anchors.fill: parent
@@ -99,6 +91,13 @@ Button {
         layer.effect: ButtonElevationEffect {}
 
         Behavior on color {
+            ColorAnimation {
+                duration: Properties.animationDuration
+                easing.type: Easing.InOutQuad
+            }
+        }
+
+        Behavior on border.color {
             ColorAnimation {
                 duration: Properties.animationDuration
                 easing.type: Easing.InOutQuad

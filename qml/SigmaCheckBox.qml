@@ -86,6 +86,13 @@ CheckBox {
                 }
             }
 
+            Behavior on border.color {
+                ColorAnimation {
+                    duration: Properties.animationDuration
+                    easing.type: Easing.InOutQuad
+                }
+            }
+
             Text {
                 anchors.fill: parent
 

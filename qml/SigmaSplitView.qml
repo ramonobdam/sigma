@@ -41,6 +41,13 @@ SplitView {
             }
             color: handle.hovered ? Properties.colorStrokeWeak :
                                     Properties.colorBase
+
+            Behavior on color {
+                ColorAnimation {
+                    duration: control.animationDuration
+                    easing.type: Easing.InOutQuad
+                }
+            }
         }
 
         Rectangle {

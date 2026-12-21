@@ -21,6 +21,8 @@ TextField {
     readonly property bool showError: ( !acceptableInput || !valid ) &&
                                       ( errorWhenEmpty || text.length > 0 )
     property bool useFieldButton: false
+    // Fade the background color. Not when it follows an animated color.
+    property bool animateBackground: true
     property bool textSelected: selectedText.length > 0
     property bool showContextMenu: true
     property string unacceptableInputMessage:
@@ -78,6 +80,15 @@ TextField {
                        control.enabled &&
                        Properties.lightTheme
         layer.effect: ButtonElevationEffect {}
+
+        Behavior on color {
+            enabled: control.animateBackground
+
+            ColorAnimation {
+                duration: Properties.animationDuration
+                easing.type: Easing.InOutQuad
+            }
+        }
 
         // Left side is square when a FieldButton is used and the left border is
         // hidden when the input is valid/acceptable.

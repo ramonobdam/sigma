@@ -24,9 +24,9 @@ TabButton {
     padding: 0
     // The background covers the separator on the left of the next tab
     rightInset: last ? 0 : -Properties.borderWidth
-    // The next tab doesn't cover the right edge of the current tab when it's
-    // hovered. Not 1 and 0: the ListView of the tab bar changes 0 to 1.
-    z: checked ? 2 : 1
+    // The next tab doesn't cover the right edge of the current tab or of a
+    // hovered tab. Not from 0: the ListView of the tab bar changes 0 to 1.
+    z: checked ? 3 : ( hovered ? 2 : 1 )
     hoverEnabled: true
     // The tab bar gets the focus instead of the tab
     focusPolicy: Qt.NoFocus
@@ -51,6 +51,13 @@ TabButton {
         rightPadding: Properties.spacingS
         verticalAlignment: Text.AlignVCenter
         horizontalAlignment: Text.AlignHCenter
+
+        Behavior on color {
+            ColorAnimation {
+                duration: Properties.animationDuration
+                easing.type: Easing.InOutQuad
+            }
+        }
     }
 
     background: Rectangle {
@@ -60,8 +67,15 @@ TabButton {
                                  (
                                      control.hovered ?
                                          Properties.colorTextHover :
-                                         Properties.colorTransparent
+                                         control.backgroundColor
                                  )
+
+        Behavior on color {
+            ColorAnimation {
+                duration: Properties.animationDuration
+                easing.type: Easing.InOutQuad
+            }
+        }
 
         Rectangle {
             objectName: "tabFocusBorder"

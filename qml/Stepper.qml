@@ -132,6 +132,13 @@ SpinBox {
             }
         }
 
+        Behavior on border.color {
+            ColorAnimation {
+                duration: control.animationDuration
+                easing.type: Easing.InOutQuad
+            }
+        }
+
         Text {
             anchors.fill: parent
             text: Properties.plusIcon
@@ -174,6 +181,13 @@ SpinBox {
                 control.backgroundColor
 
         Behavior on color {
+            ColorAnimation {
+                duration: control.animationDuration
+                easing.type: Easing.InOutQuad
+            }
+        }
+
+        Behavior on border.color {
             ColorAnimation {
                 duration: control.animationDuration
                 easing.type: Easing.InOutQuad

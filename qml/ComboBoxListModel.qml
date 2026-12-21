@@ -160,6 +160,13 @@ ComboBox {
 
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
+
+            Behavior on color {
+                ColorAnimation {
+                    duration: control.animationDuration
+                    easing.type: Easing.InOutQuad
+                }
+            }
         }
 
         HoverHandler {
@@ -194,6 +201,7 @@ ComboBox {
 
         border.width: 0
         dropShadow: false
+        animateBackground: false
         backgroundItem.color: bg.color
 
         // When the ComboBox is not editable, open the popup when the TextField
@@ -292,6 +300,13 @@ ComboBox {
                             )
                     ) :
                     Properties.colorStrokeWeak
+
+            Behavior on color {
+                ColorAnimation {
+                    duration: control.animationDuration
+                    easing.type: Easing.InOutQuad
+                }
+            }
 
             // Left side is square when a FieldButton is used and the left border is
             // hidden when the input is valid/acceptable.

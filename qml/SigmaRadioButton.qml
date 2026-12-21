@@ -83,6 +83,13 @@ RadioButton {
                 }
             }
 
+            Behavior on border.color {
+                ColorAnimation {
+                    duration: button.animationDuration
+                    easing.type: Easing.InOutQuad
+                }
+            }
+
             Rectangle {
                 anchors.centerIn: parent
                 width: Properties.radioButtonCheckWidth

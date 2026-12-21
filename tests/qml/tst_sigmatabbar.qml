@@ -120,15 +120,15 @@ TestCase {
     }
 
     // Background: checked ? colorBrand : ( hovered ? colorTextHover :
-    // colorTransparent ), the same colors as the rows of the tables
+    // backgroundColor ). The colors fade.
     function test_colors() {
         mouseMove( tabBar.itemAt( 1 ) )
         tryVerify( () => tabBar.itemAt( 1 ).hovered )
         const colors = [ Properties.colorBrand, Properties.colorTextHover,
-                         Properties.colorTransparent ]
+                         Properties.colorElevated ]
         for ( let i = 0; i < colors.length; ++i ) {
-            verify( Qt.colorEqual( part( i, "tabBackground" ).color,
-                                   colors[ i ] ), i )
+            tryVerify( () => Qt.colorEqual( part( i, "tabBackground" ).color,
+                                            colors[ i ] ), 5000, i )
         }
         // The current tab doesn't change color when it's hovered
         mouseMove( tabBar.itemAt( 0 ) )
@@ -137,19 +137,33 @@ TestCase {
                                Properties.colorBrand ) )
     }
 
-    // Regression test: the current tab is above the other tabs (z: checked ? 2
-    // : 1), so the background of the next tab doesn't cover its right edge
-    // when that tab is hovered. In a new tab bar, because the z of its tabs
-    // hasn't changed yet.
+    // Regression test: the current tab is above the other tabs (z: checked ? 3
+    // : ( hovered ? 2 : 1 )), so the background of the next tab doesn't cover
+    // its right edge. In a new tab bar, because the z of its tabs hasn't
+    // changed yet.
     function test_currentTabOnTop() {
         const bar = createTemporaryObject( tabBarComponent, testCase )
         verify( bar )
         for ( let current of [ 0, 2, 1, 3 ] ) {
             bar.currentIndex = current
             for ( let i = 0; i < bar.count; ++i ) {
-                compare( bar.itemAt( i ).z, i === current ? 2 : 1, i )
+                compare( bar.itemAt( i ).z, i === current ? 3 : 1, i )
             }
         }
+    }
+
+    // A hovered tab is above the next tab, but below the current tab
+    function test_hoveredTabOnTop() {
+        mouseMove( tabBar.itemAt( 1 ) )
+        tryVerify( () => tabBar.itemAt( 1 ).hovered )
+        compare( tabBar.itemAt( 0 ).z, 3 )
+        compare( tabBar.itemAt( 1 ).z, 2 )
+        compare( tabBar.itemAt( 2 ).z, 1 )
+        // Hovering the current tab doesn't change it
+        mouseMove( tabBar.itemAt( 0 ) )
+        tryVerify( () => tabBar.itemAt( 0 ).hovered )
+        compare( tabBar.itemAt( 0 ).z, 3 )
+        tryCompare( tabBar.itemAt( 1 ), "z", 1 )
     }
 
     // Ctrl+Tab and Ctrl+Shift+Tab choose the next or previous tab and give
