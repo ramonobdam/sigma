@@ -51,12 +51,7 @@ Button {
                                                      Properties.colorTextHover
         radius: Properties.radiusS - Properties.borderWidth
 
-        Behavior on color {
-            ColorAnimation {
-                duration: Properties.animationDuration
-                easing.type: Easing.InOutQuad
-            }
-        }
+        ColorBehavior on color {}
     }
 
     MouseArea {

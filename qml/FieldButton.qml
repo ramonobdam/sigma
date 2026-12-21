@@ -90,18 +90,7 @@ Button {
         layer.enabled: button.enabled && Properties.lightTheme
         layer.effect: ButtonElevationEffect {}
 
-        Behavior on color {
-            ColorAnimation {
-                duration: Properties.animationDuration
-                easing.type: Easing.InOutQuad
-            }
-        }
-
-        Behavior on border.color {
-            ColorAnimation {
-                duration: Properties.animationDuration
-                easing.type: Easing.InOutQuad
-            }
-        }
+        ColorBehavior on color {}
+        ColorBehavior on border.color {}
     }
 }

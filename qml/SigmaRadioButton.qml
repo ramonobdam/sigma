@@ -11,7 +11,6 @@ import Sigma
 RadioButton {
     id: button
 
-    property int animationDuration: Properties.animationDuration
     property string backgroundColor: Properties.colorElevated
 
     property string primaryColor:
@@ -76,19 +75,8 @@ RadioButton {
                            Properties.lightTheme
             layer.effect: ButtonElevationEffect {}
 
-            Behavior on color {
-                ColorAnimation {
-                    duration: button.animationDuration
-                    easing.type: Easing.InOutQuad
-                }
-            }
-
-            Behavior on border.color {
-                ColorAnimation {
-                    duration: button.animationDuration
-                    easing.type: Easing.InOutQuad
-                }
-            }
+            ColorBehavior on color {}
+            ColorBehavior on border.color {}
 
             Rectangle {
                 anchors.centerIn: parent

@@ -52,12 +52,7 @@ TabButton {
         verticalAlignment: Text.AlignVCenter
         horizontalAlignment: Text.AlignHCenter
 
-        Behavior on color {
-            ColorAnimation {
-                duration: Properties.animationDuration
-                easing.type: Easing.InOutQuad
-            }
-        }
+        ColorBehavior on color {}
     }
 
     background: Rectangle {
@@ -70,12 +65,7 @@ TabButton {
                                          control.backgroundColor
                                  )
 
-        Behavior on color {
-            ColorAnimation {
-                duration: Properties.animationDuration
-                easing.type: Easing.InOutQuad
-            }
-        }
+        ColorBehavior on color {}
 
         Rectangle {
             objectName: "tabFocusBorder"

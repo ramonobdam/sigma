@@ -81,14 +81,7 @@ TextField {
                        Properties.lightTheme
         layer.effect: ButtonElevationEffect {}
 
-        Behavior on color {
-            enabled: control.animateBackground
-
-            ColorAnimation {
-                duration: Properties.animationDuration
-                easing.type: Easing.InOutQuad
-            }
-        }
+        ColorBehavior on color { enabled: control.animateBackground }
 
         // Left side is square when a FieldButton is used and the left border is
         // hidden when the input is valid/acceptable.

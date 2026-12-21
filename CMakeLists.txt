@@ -84,6 +84,7 @@ qt_add_qml_module( SigmaLib
         qml/CSVDialog.qml
         qml/Card.qml
         qml/ClearDialog.qml
+        qml/ColorBehavior.qml
         qml/ComboBoxListModel.qml
         qml/ContextMenuItem.qml
         qml/ContextMenuRule.qml

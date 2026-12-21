@@ -580,6 +580,7 @@ Each file is a separate test program that is registered with CTest.
 |---|---|
 | `tst_setup.qml` | Test setup: context properties, singletons, showing a window and a dialog |
 | `tst_basewindow.qml` | BaseWindow, the base type of the windows: title and window position |
+| `tst_colorbehavior.qml` | ColorBehavior: fading a colour, or changing it at once when disabled |
 | `tst_comboboxlistmodel.qml` | ComboBoxListModel: keeping the case of the edit text |
 | `tst_contextmenus.qml` | The context menus: visible and enabled items, texts and actions |
 | `tst_correlationeditwindow.qml` | CorrelationEditWindow: opening, validating and saving a correlation |

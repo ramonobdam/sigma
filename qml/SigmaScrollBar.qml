@@ -31,12 +31,7 @@ ScrollBar {
                                                        Properties.colorBrand
                                  )
 
-        Behavior on color {
-            ColorAnimation {
-                duration: Properties.animationDuration
-                easing.type: Easing.InOutQuad
-            }
-        }
+        ColorBehavior on color {}
     }
 
     background: Rectangle {

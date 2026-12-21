@@ -55,12 +55,7 @@ Button {
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
 
-        Behavior on color {
-            ColorAnimation {
-                duration: Properties.animationDuration
-                easing.type: Easing.InOutQuad
-            }
-        }
+        ColorBehavior on color {}
     }
 
     background: Rectangle {
@@ -105,12 +100,7 @@ Button {
                            Properties.lightTheme
             layer.effect: ButtonElevationEffect {}
 
-            Behavior on color {
-                ColorAnimation {
-                    duration: Properties.animationDuration
-                    easing.type: Easing.InOutQuad
-                }
-            }
+            ColorBehavior on color {}
         }
     }
 

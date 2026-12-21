@@ -12,7 +12,6 @@ SpinBox {
     id: control
 
     property int inputFieldWidth: 30
-    property int animationDuration: Properties.animationDuration
     property string unacceptableInputMessage:
         Properties.unacceptableInputValueText
     property bool showUnacceptableInputMessage: true   
@@ -125,19 +124,8 @@ SpinBox {
                 ) :
                 control.backgroundColor
 
-        Behavior on color {
-            ColorAnimation {
-                duration: control.animationDuration
-                easing.type: Easing.InOutQuad
-            }
-        }
-
-        Behavior on border.color {
-            ColorAnimation {
-                duration: control.animationDuration
-                easing.type: Easing.InOutQuad
-            }
-        }
+        ColorBehavior on color {}
+        ColorBehavior on border.color {}
 
         Text {
             anchors.fill: parent
@@ -180,19 +168,8 @@ SpinBox {
                 ) :
                 control.backgroundColor
 
-        Behavior on color {
-            ColorAnimation {
-                duration: control.animationDuration
-                easing.type: Easing.InOutQuad
-            }
-        }
-
-        Behavior on border.color {
-            ColorAnimation {
-                duration: control.animationDuration
-                easing.type: Easing.InOutQuad
-            }
-        }
+        ColorBehavior on color {}
+        ColorBehavior on border.color {}
 
         Text {
             anchors.fill: parent

@@ -25,7 +25,6 @@ ComboBox {
     property int maximumLength: 20
     property int indicatorWidth: height
     property int maximumHeightPopup: 200
-    property int animationDuration: Properties.animationDuration
     property alias selectedText: textField.selectedText
     property alias cursorPosition: textField.cursorPosition
 
@@ -119,12 +118,7 @@ ComboBox {
                                                control.backgroundColor
                               )
 
-            Behavior on color {
-                ColorAnimation {
-                    duration: control.animationDuration
-                    easing.type: Easing.InOutQuad
-                }
-            }
+            ColorBehavior on color {}
         }
     }
 
@@ -161,12 +155,7 @@ ComboBox {
             horizontalAlignment: Text.AlignHCenter
             verticalAlignment: Text.AlignVCenter
 
-            Behavior on color {
-                ColorAnimation {
-                    duration: control.animationDuration
-                    easing.type: Easing.InOutQuad
-                }
-            }
+            ColorBehavior on color {}
         }
 
         HoverHandler {
@@ -301,12 +290,7 @@ ComboBox {
                     ) :
                     Properties.colorStrokeWeak
 
-            Behavior on color {
-                ColorAnimation {
-                    duration: control.animationDuration
-                    easing.type: Easing.InOutQuad
-                }
-            }
+            ColorBehavior on color {}
 
             // Left side is square when a FieldButton is used and the left border is
             // hidden when the input is valid/acceptable.

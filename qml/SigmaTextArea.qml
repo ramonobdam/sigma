@@ -59,12 +59,7 @@ FocusScope {
         layer.enabled: control.enabled && Properties.lightTheme
         layer.effect: ButtonElevationEffect {}
 
-        Behavior on color {
-            ColorAnimation {
-                duration: Properties.animationDuration
-                easing.type: Easing.InOutQuad
-            }
-        }
+        ColorBehavior on color {}
     }
 
     Flickable {
