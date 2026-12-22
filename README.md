@@ -45,7 +45,7 @@ Arbitrary measurement functions can be evaluated, and both independent and corre
   - [Build integration](#build-integration)
 
 ## Demo video
-Watch a short demo video on [YouTube](https://youtu.be/Oq3ydIS2QOc)
+Watch a short demo video on [YouTube](https://youtu.be/E05iEmj3GHA)
 
 ## Design considerations
 Why a tool for interactive measurement uncertainty analysis?
