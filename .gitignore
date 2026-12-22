@@ -45,3 +45,4 @@
 /installers
 /build
 /regression_tests
+__pycache__/

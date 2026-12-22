@@ -206,3 +206,40 @@ target_compile_definitions( tst_commandlineinterface PRIVATE
     SIGMA_EXECUTABLE="$<TARGET_FILE:Sigma>"
 )
 add_test( NAME tst_commandlineinterface COMMAND tst_commandlineinterface )
+
+# The tests of the Python module in python/, which run the Sigma executable of
+# this build. They're only added when Python 3.10 or later is found: set
+# Python3_EXECUTABLE to use another Python installation.
+find_package( Python3 3.10 COMPONENTS Interpreter )
+set( SIGMA_PYTHON_DIR ${CMAKE_SOURCE_DIR}/python )
+if ( Python3_Interpreter_FOUND )
+    add_test(
+        NAME python_module
+        COMMAND ${Python3_EXECUTABLE} -m unittest discover
+            -s ${SIGMA_PYTHON_DIR}/tests -v
+    )
+    # The module is imported from the source folder, without writing
+    # __pycache__ folders in it
+    set( SIGMA_PYTHON_TEST_ENVIRONMENT
+        "SIGMA_EXECUTABLE=$<TARGET_FILE:Sigma>"
+        "PYTHONPATH=${SIGMA_PYTHON_DIR}/src"
+        "PYTHONDONTWRITEBYTECODE=1"
+    )
+    set_tests_properties( python_module PROPERTIES
+        ENVIRONMENT "${SIGMA_PYTHON_TEST_ENVIRONMENT}"
+    )
+else()
+    message( STATUS "Python 3.10 or later not found: the tests of the Python "
+        "module are not added. Set Python3_EXECUTABLE to add them." )
+endif()
+
+# The files of the Python module, listed so they can be edited in IDEs (e.g. Qt
+# Creator). Nothing is built for this target.
+add_custom_target( SigmaPythonFiles SOURCES
+    ${SIGMA_PYTHON_DIR}/LICENSE
+    ${SIGMA_PYTHON_DIR}/pyproject.toml
+    ${SIGMA_PYTHON_DIR}/src/sigma_uncertainty/__init__.py
+    ${SIGMA_PYTHON_DIR}/src/sigma_uncertainty/_errors.py
+    ${SIGMA_PYTHON_DIR}/tests/test_errors.py
+    ${SIGMA_PYTHON_DIR}/tests/test_package.py
+)

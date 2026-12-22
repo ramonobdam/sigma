@@ -1,0 +1,59 @@
+# Sigma – Measurement Uncertainty Toolkit
+# Copyright (c) 2025–2026 Ramon Obdam
+# Licensed under the MIT License. See LICENSE file for details.
+
+"""The errors and warnings of the module"""
+
+
+class SigmaError(Exception):
+    """Base class of the errors of the module. Also raised when Sigma stops
+    unexpectedly."""
+
+
+class SigmaNotFoundError(SigmaError):
+    """The Sigma program can't be found"""
+
+
+class SigmaVersionError(SigmaError):
+    """The installed Sigma is too old for this module"""
+
+
+class ValidationError(SigmaError):
+    """Sigma skipped an object, corrected a value or refused a setting
+
+    objects contains the objects that were skipped or corrected, and messages
+    the messages of Sigma.
+    """
+
+    def __init__(self, message, objects=(), messages=()):
+        super().__init__(message)
+        self.objects = tuple(objects)
+        self.messages = tuple(messages)
+
+
+class _OutputParameterError(SigmaError):
+    """An error with a message for each output parameter in errors"""
+
+    def __init__(self, message, errors=None):
+        super().__init__(message)
+        self.errors = dict(errors or {})
+
+
+class FormulaError(_OutputParameterError):
+    """An output parameter has an invalid formula"""
+
+
+class SimulationError(_OutputParameterError):
+    """A Monte Carlo simulation failed"""
+
+
+class ResultsNotAvailableError(SigmaError):
+    """Results are read that don't exist or are outdated"""
+
+
+class ProjectFileError(SigmaError):
+    """A file can't be read or written"""
+
+
+class SigmaWarning(UserWarning):
+    """A message of Sigma when a project is loaded, e.g. a skipped object"""

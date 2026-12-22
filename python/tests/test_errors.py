@@ -1,0 +1,91 @@
+# Sigma – Measurement Uncertainty Toolkit
+# Copyright (c) 2025–2026 Ramon Obdam
+# Licensed under the MIT License. See LICENSE file for details.
+
+"""Tests of the errors and warnings"""
+
+import unittest
+import warnings
+
+import sigma_uncertainty as sigma
+
+
+class TestErrors(unittest.TestCase):
+
+    def test_baseClass(self):
+        # All errors can be caught with SigmaError
+        for error in (
+            sigma.FormulaError,
+            sigma.ProjectFileError,
+            sigma.ResultsNotAvailableError,
+            sigma.SigmaNotFoundError,
+            sigma.SigmaVersionError,
+            sigma.SimulationError,
+            sigma.ValidationError,
+        ):
+            with self.subTest(error=error.__name__):
+                self.assertTrue(issubclass(error, sigma.SigmaError))
+        self.assertTrue(issubclass(sigma.SigmaError, Exception))
+
+    def test_message(self):
+        error = sigma.SigmaError("Sigma stopped unexpectedly")
+        self.assertEqual(str(error), "Sigma stopped unexpectedly")
+
+    def test_validationError(self):
+        objects = [object(), object()]
+        messages = ["First message", "Second message"]
+        error = sigma.ValidationError("Not valid", objects, messages)
+        self.assertEqual(str(error), "Not valid")
+        self.assertEqual(error.objects, tuple(objects))
+        self.assertEqual(error.messages, tuple(messages))
+
+        # Changing the lists afterwards doesn't change the error
+        objects.clear()
+        messages.clear()
+        self.assertEqual(len(error.objects), 2)
+        self.assertEqual(len(error.messages), 2)
+
+    def test_validationError_defaults(self):
+        error = sigma.ValidationError("Not valid")
+        self.assertEqual(error.objects, ())
+        self.assertEqual(error.messages, ())
+
+    def test_outputParameterErrors(self):
+        # FormulaError and SimulationError have a message for each output
+        # parameter
+        for error_class in (sigma.FormulaError, sigma.SimulationError):
+            with self.subTest(error=error_class.__name__):
+                output = object()
+                errors = {output: "Measurement function is empty"}
+                error = error_class("Failed", errors)
+                self.assertEqual(str(error), "Failed")
+                self.assertEqual(error.errors, errors)
+
+                # A copy: changing the dictionary doesn't change the error
+                errors.clear()
+                self.assertEqual(len(error.errors), 1)
+
+                self.assertEqual(error_class("Failed").errors, {})
+
+    def test_outputParameterErrors_separate(self):
+        # Catching one of them doesn't catch the other
+        self.assertFalse(
+            issubclass(sigma.FormulaError, sigma.SimulationError)
+        )
+        self.assertFalse(
+            issubclass(sigma.SimulationError, sigma.FormulaError)
+        )
+
+    def test_warning(self):
+        self.assertTrue(issubclass(sigma.SigmaWarning, Warning))
+        self.assertFalse(issubclass(sigma.SigmaWarning, sigma.SigmaError))
+
+        # The warnings module can turn the warning into an error
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", sigma.SigmaWarning)
+            with self.assertRaises(sigma.SigmaWarning):
+                warnings.warn("Skipped", sigma.SigmaWarning)
+
+
+if __name__ == "__main__":
+    unittest.main()
