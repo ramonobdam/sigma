@@ -11,7 +11,7 @@
 ![The main window of Sigma with an uncertainty budget and a Monte Carlo simulation](https://raw.githubusercontent.com/ramonobdam/sigma/main/resources/screenshots/Sigma_H1_main_light.png)
 
 ## See it in action
-Watch the [demo video](https://youtu.be/Oq3ydIS2QOc) on YouTube, or open one of the [demo projects](https://github.com/ramonobdam/sigma#demo-projects) with the calculation examples of the GUM.
+Watch the [demo video](https://youtu.be/E05iEmj3GHA) on YouTube, or open one of the [demo projects](https://github.com/ramonobdam/sigma#demo-projects) with the calculation examples of the GUM.
 
 ![Calculating the properties of an input parameter from repeated readings](https://raw.githubusercontent.com/ramonobdam/sigma/main/resources/screenshots/Sigma_input_parameter_calc_readings_light.png)
 
