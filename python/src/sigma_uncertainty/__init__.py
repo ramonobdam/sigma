@@ -19,6 +19,7 @@ from ._errors import (
     SimulationError,
     ValidationError,
 )
+from ._executable import get_executable, set_executable, sigma_version
 
 __version__ = "0.1.0"
 
@@ -32,4 +33,7 @@ __all__ = [
     "SigmaWarning",
     "SimulationError",
     "ValidationError",
+    "get_executable",
+    "set_executable",
+    "sigma_version",
 ]

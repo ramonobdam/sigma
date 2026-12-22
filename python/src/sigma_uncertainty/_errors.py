@@ -7,7 +7,16 @@
 
 class SigmaError(Exception):
     """Base class of the errors of the module. Also raised when Sigma stops
-    unexpectedly."""
+    unexpectedly.
+
+    exit_code is the exit code of Sigma, or None when the error doesn't come
+    from Sigma. messages contains the messages of Sigma.
+    """
+
+    def __init__(self, message, *, exit_code=None, messages=()):
+        super().__init__(message)
+        self.exit_code = exit_code
+        self.messages = tuple(messages)
 
 
 class SigmaNotFoundError(SigmaError):
@@ -21,21 +30,19 @@ class SigmaVersionError(SigmaError):
 class ValidationError(SigmaError):
     """Sigma skipped an object, corrected a value or refused a setting
 
-    objects contains the objects that were skipped or corrected, and messages
-    the messages of Sigma.
+    objects contains the objects that were skipped or corrected.
     """
 
-    def __init__(self, message, objects=(), messages=()):
-        super().__init__(message)
+    def __init__(self, message, objects=(), messages=(), *, exit_code=None):
+        super().__init__(message, exit_code=exit_code, messages=messages)
         self.objects = tuple(objects)
-        self.messages = tuple(messages)
 
 
 class _OutputParameterError(SigmaError):
     """An error with a message for each output parameter in errors"""
 
-    def __init__(self, message, errors=None):
-        super().__init__(message)
+    def __init__(self, message, errors=None, *, exit_code=None, messages=()):
+        super().__init__(message, exit_code=exit_code, messages=messages)
         self.errors = dict(errors or {})
 
 

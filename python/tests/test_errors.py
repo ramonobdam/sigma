@@ -31,6 +31,26 @@ class TestErrors(unittest.TestCase):
         error = sigma.SigmaError("Sigma stopped unexpectedly")
         self.assertEqual(str(error), "Sigma stopped unexpectedly")
 
+        # Without the exit code and messages of Sigma
+        self.assertIsNone(error.exit_code)
+        self.assertEqual(error.messages, ())
+
+    def test_exitCode(self):
+        # All errors can have the exit code and messages of Sigma
+        for error_class in (
+            sigma.SigmaError,
+            sigma.ProjectFileError,
+            sigma.SimulationError,
+            sigma.ValidationError,
+        ):
+            with self.subTest(error=error_class.__name__):
+                messages = ["Unknown option 'nonsense'."]
+                error = error_class(
+                    "Failed", exit_code=1, messages=messages
+                )
+                self.assertEqual(error.exit_code, 1)
+                self.assertEqual(error.messages, tuple(messages))
+
     def test_validationError(self):
         objects = [object(), object()]
         messages = ["First message", "Second message"]

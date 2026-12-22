@@ -240,6 +240,11 @@ add_custom_target( SigmaPythonFiles SOURCES
     ${SIGMA_PYTHON_DIR}/pyproject.toml
     ${SIGMA_PYTHON_DIR}/src/sigma_uncertainty/__init__.py
     ${SIGMA_PYTHON_DIR}/src/sigma_uncertainty/_errors.py
+    ${SIGMA_PYTHON_DIR}/src/sigma_uncertainty/_executable.py
+    ${SIGMA_PYTHON_DIR}/src/sigma_uncertainty/_runner.py
+    ${SIGMA_PYTHON_DIR}/tests/_support.py
     ${SIGMA_PYTHON_DIR}/tests/test_errors.py
+    ${SIGMA_PYTHON_DIR}/tests/test_executable.py
     ${SIGMA_PYTHON_DIR}/tests/test_package.py
+    ${SIGMA_PYTHON_DIR}/tests/test_runner.py
 )
