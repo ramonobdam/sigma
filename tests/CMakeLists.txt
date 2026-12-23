@@ -232,19 +232,3 @@ else()
     message( STATUS "Python 3.10 or later not found: the tests of the Python "
         "module are not added. Set Python3_EXECUTABLE to add them." )
 endif()
-
-# The files of the Python module, listed so they can be edited in IDEs (e.g. Qt
-# Creator). Nothing is built for this target.
-add_custom_target( SigmaPythonFiles SOURCES
-    ${SIGMA_PYTHON_DIR}/LICENSE
-    ${SIGMA_PYTHON_DIR}/pyproject.toml
-    ${SIGMA_PYTHON_DIR}/src/sigma_uncertainty/__init__.py
-    ${SIGMA_PYTHON_DIR}/src/sigma_uncertainty/_errors.py
-    ${SIGMA_PYTHON_DIR}/src/sigma_uncertainty/_executable.py
-    ${SIGMA_PYTHON_DIR}/src/sigma_uncertainty/_runner.py
-    ${SIGMA_PYTHON_DIR}/tests/_support.py
-    ${SIGMA_PYTHON_DIR}/tests/test_errors.py
-    ${SIGMA_PYTHON_DIR}/tests/test_executable.py
-    ${SIGMA_PYTHON_DIR}/tests/test_package.py
-    ${SIGMA_PYTHON_DIR}/tests/test_runner.py
-)

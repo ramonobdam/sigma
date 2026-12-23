@@ -303,6 +303,22 @@ add_custom_target( SigmaFiles SOURCES
     third_party_licenses/THIRD_PARTY_NOTICES.txt
 )
 
+# The files of the Python module, listed so they can be edited in IDEs (e.g. Qt
+# Creator). Nothing is built for this target.
+add_custom_target( SigmaPythonFiles SOURCES
+    python/LICENSE
+    python/pyproject.toml
+    python/src/sigma_uncertainty/__init__.py
+    python/src/sigma_uncertainty/_errors.py
+    python/src/sigma_uncertainty/_executable.py
+    python/src/sigma_uncertainty/_runner.py
+    python/tests/_support.py
+    python/tests/test_errors.py
+    python/tests/test_executable.py
+    python/tests/test_package.py
+    python/tests/test_runner.py
+)
+
 # Qt Test based unit tests for the Core and Orchestration layers, and regression
 # tests for the demo projects. Disable with -DSIGMA_BUILD_TESTS=OFF if a Qt Test
 # module is not available.
