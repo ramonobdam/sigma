@@ -7,6 +7,7 @@
 import unittest
 
 import sigma_uncertainty as sigma
+from sigma_uncertainty import _settings
 
 NUMBERS = ("mc_digits", "mc_batch_size", "mc_max_batches")
 
@@ -54,6 +55,24 @@ class TestSettings(unittest.TestCase):
                 with self.assertRaises(TypeError):
                     settings.truncate_dof = value
                 self.assertIs(settings.truncate_dof, True)
+
+    def test_options(self):
+        settings = sigma.Settings()
+        self.assertEqual(
+            _settings.setting_options(settings),
+            [
+                "--truncatedof",
+                "true",
+                "--mcdigits",
+                "2",
+                "--mcbatchsize",
+                "100000",
+                "--mcmaxbatches",
+                "1000",
+            ],
+        )
+        settings.truncate_dof = False
+        self.assertEqual(_settings.setting_options(settings)[1], "false")
 
     def test_unknownSetting(self):
         # A typing error in a setting is not ignored

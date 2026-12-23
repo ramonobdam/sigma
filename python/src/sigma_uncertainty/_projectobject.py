@@ -30,7 +30,8 @@ class ProjectObject:
 def checked_text(name, value):
     """Returns the value of a property that must be text
 
-    Sigma checks the contents.
+    Whitespace at the start and end is removed, as in Sigma. Sigma checks the
+    contents.
 
     Args:
         name: Name of the property, for the message of the error.
@@ -41,7 +42,7 @@ def checked_text(name, value):
     """
     if not isinstance(value, str):
         raise TypeError(f"{name} must be text, not {type(value).__name__}")
-    return value
+    return value.strip()
 
 
 def checked_number(name, value):

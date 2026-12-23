@@ -34,6 +34,12 @@ class TestRun(TestCase):
         )
         self.assertEqual(completed.messages, ())
 
+    def test_lineEndings(self):
+        # The same on each platform
+        completed = _runner.run(["--from-json", "--to-json"], EMPTY_PROJECT)
+        self.assertIn("\n", completed.stdout)
+        self.assertNotIn("\r", completed.stdout)
+
     def test_stdin(self):
         # The project data is sent to Sigma and printed again, with
         # characters that aren't ASCII in both directions

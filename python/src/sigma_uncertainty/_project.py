@@ -4,10 +4,16 @@
 
 """The project with its input parameters, correlations and output parameters"""
 
+import json
+import warnings
+
+from . import _json, _runner
 from ._correlation import Correlation
+from ._errors import SigmaWarning, ValidationError
+from ._exitcodes import EXIT_SUCCESS, EXIT_USAGE_ERROR
 from ._inputparameter import InputParameter
 from ._outputparameter import OutputParameter
-from ._settings import Settings
+from ._settings import Settings, setting_options
 
 
 class _NamedObjects(tuple):
@@ -154,6 +160,81 @@ class Project:
         for item in (*objects, *correlations):
             self._list_of(item).remove(item)
             item._project = None
+
+    def validate(self):
+        """Validates the project data and settings with Sigma
+
+        An output parameter with an invalid formula doesn't raise an error.
+
+        Raises:
+            ValidationError: Sigma skipped or corrected an object, or refused
+                a setting.
+            SigmaError: Sigma can't be used.
+        """
+        self._run("--to-json")
+
+    def to_json(self):
+        """Returns the project as text in the JSON format of Sigma
+
+        The project is validated first, see validate(). The settings are not
+        included.
+
+        Raises:
+            ValidationError: Sigma skipped or corrected an object, or refused
+                a setting.
+            SigmaError: Sigma can't be used.
+        """
+        return self._run("--to-json").stdout
+
+    @classmethod
+    def from_json(cls, text, settings=None):
+        """Returns the project in a text in the JSON format of Sigma
+
+        A SigmaWarning is given for each object that Sigma skips or corrects,
+        or that has the same id as another object. The project contains the
+        data as loaded by Sigma.
+
+        Args:
+            text: The project data, e.g. of to_json().
+            settings: Settings object. The default settings are used when it's
+                omitted.
+
+        Raises:
+            TypeError: text is not text, or settings not a Settings object.
+            SigmaError: The text is not a project in the JSON format, or Sigma
+                can't be used.
+        """
+        if not isinstance(text, str):
+            raise TypeError(f"text must be text, not {type(text).__name__}")
+        project = cls(settings)
+        completed = _runner.run(["--from-json", "--to-json"], text)
+        objects, messages = _json.from_data(json.loads(completed.stdout))
+        for message in (*completed.messages, *messages):
+            warnings.warn(message, SigmaWarning, stacklevel=2)
+        project.add(*objects)
+        return project
+
+    def _run(self, *arguments):
+        # Runs Sigma with the settings and project data, and checks that Sigma
+        # accepts them. The arguments include --to-json or --results-json.
+        # Returns the Completed object.
+        objects = (*self._inputs, *self._correlations, *self._outputs)
+        completed = _runner.run(
+            [*setting_options(self.settings), "--from-json", *arguments],
+            json.dumps(_json.to_data(objects)),
+            accepted=(EXIT_SUCCESS, EXIT_USAGE_ERROR),
+        )
+        if completed.exit_code == EXIT_USAGE_ERROR:
+            # The other options and the JSON data are always valid
+            raise ValidationError(
+                "\n".join(("A setting is not valid", *completed.messages)),
+                messages=completed.messages,
+                exit_code=completed.exit_code,
+            )
+        _json.compare(
+            objects, json.loads(completed.stdout), completed.messages
+        )
+        return completed
 
     def _list_of(self, item):
         # Returns the list for the type of the object

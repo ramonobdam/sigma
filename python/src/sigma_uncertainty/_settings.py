@@ -95,6 +95,26 @@ class Settings:
         self._mc_max_batches = _whole_number("mc_max_batches", value)
 
 
+def setting_options(settings):
+    """Returns the command-line options of Sigma for the settings
+
+    All settings are given, so Sigma doesn't use those of the application.
+
+    Args:
+        settings: Settings object.
+    """
+    return [
+        "--truncatedof",
+        "true" if settings.truncate_dof else "false",
+        "--mcdigits",
+        str(settings.mc_digits),
+        "--mcbatchsize",
+        str(settings.mc_batch_size),
+        "--mcmaxbatches",
+        str(settings.mc_max_batches),
+    ]
+
+
 def _whole_number(name, value):
     # Returns value as int. A float without decimals, such as 1e6, is also
     # accepted.

@@ -74,7 +74,8 @@ def run(arguments, stdin="", *, accepted=(EXIT_SUCCESS,)):
 
     completed = Completed(
         exit_code=process.returncode,
-        stdout=process.stdout.decode("utf-8"),
+        # On Windows, the lines end with \r\n
+        stdout=process.stdout.decode("utf-8").replace("\r\n", "\n"),
         messages=_executable.messages(process.stderr),
     )
     if completed.exit_code not in accepted:
@@ -97,7 +98,7 @@ def error_for(completed):
         error_class = SigmaError
 
     descriptions = {
-        EXIT_USAGE_ERROR: "Sigma refused the options",
+        EXIT_USAGE_ERROR: "Sigma refused the options or project data",
         EXIT_LOAD_ERROR: "Sigma can't read the project",
         EXIT_SAVE_ERROR: "Sigma can't save the project",
         EXIT_SIMULATION_ERROR: "A Monte Carlo simulation failed",

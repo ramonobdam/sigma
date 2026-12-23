@@ -4,15 +4,24 @@
 
 """Tests of the project"""
 
+import json
+import math
+import pathlib
 import unittest
+import warnings
 
 import sigma_uncertainty as sigma
 
+from _support import SIGMA_EXECUTABLE, TestCase, requires_sigma
 
-class ProjectTestCase(unittest.TestCase):
+DEMO_PROJECTS = pathlib.Path(__file__).parents[2] / "demo_projects"
+
+
+class ProjectTestCase(TestCase):
     # A project and objects that are not added yet
 
     def setUp(self):
+        super().setUp()
         self.x1 = sigma.InputParameter("X1", 10, 0.1)
         self.x2 = sigma.InputParameter("X2", 5, 0.2)
         self.r = sigma.Correlation(self.x1, self.x2, 0.5)
@@ -251,6 +260,233 @@ class TestSettings(unittest.TestCase):
         project = sigma.Project()
         with self.assertRaises(TypeError):
             project.settings = None
+
+
+class SigmaTestCase(ProjectTestCase):
+    # A project with its objects, for the tests that run Sigma
+
+    def setUp(self):
+        super().setUp()
+        sigma.set_executable(SIGMA_EXECUTABLE)
+        self.project.add(self.x1, self.x2, self.r, self.y)
+
+
+@requires_sigma
+class TestValidate(SigmaTestCase):
+
+    def assertInvalid(self, *objects):
+        with self.assertRaises(sigma.ValidationError) as context:
+            self.project.validate()
+        self.assertEqual(context.exception.objects, objects)
+        return context.exception
+
+    def test_valid(self):
+        self.assertIsNone(self.project.validate())
+        self.assertIsNone(sigma.Project().validate())
+
+    def test_allDistributions(self):
+        for name in (
+            "NORMAL",
+            "UNIFORM",
+            "TRIANGULAR",
+            "ARCSINE",
+            "STUDENT_T",
+            "NONE",
+        ):
+            self.project.add(
+                sigma.InputParameter(
+                    f"X_{name}",
+                    distribution=getattr(sigma.Distribution, name),
+                )
+            )
+        self.project.validate()
+
+    def test_precision(self):
+        # The values are not rounded
+        self.x1.estimate = 0.1 + 0.2
+        self.x1.standard_uncertainty = 5e-324
+        self.x2.estimate = -1.7976931348623157e308
+        self.x2.dof = 1_000_000
+        self.r.coefficient = 1 / 3
+        self.project.validate()
+
+    def test_text(self):
+        # Special characters in the texts
+        self.x1.unit = "°C⁻¹ \"\\\n\u2028 😀"
+        self.y.formula = "X1 +\n X2"
+        self.project.validate()
+
+    def test_skippedInput(self):
+        # Its correlation is then skipped as well
+        for name in ("1 X", "sin", "", "X2"):
+            with self.subTest(name=name):
+                self.x1.name = name
+                invalid = self.x2 if name == "X2" else self.x1
+                error = self.assertInvalid(invalid, self.r)
+                self.assertTrue(error.messages)
+                for message in error.messages:
+                    self.assertIn(message, str(error))
+                # The objects don't change
+                self.assertEqual(self.x1.name, name)
+
+    def test_skippedCorrelation(self):
+        self.r.coefficient = 1.1
+        self.assertInvalid(self.r)
+        self.r.coefficient = 1
+        self.project.validate()
+        duplicate = sigma.Correlation(self.x2, self.x1, 0.5)
+        self.project.add(duplicate)
+        self.assertInvalid(duplicate)
+        self.project.remove(duplicate)
+        same = sigma.Correlation(self.x1, self.x1, 0.5)
+        self.project.add(same)
+        self.assertInvalid(same)
+
+    def test_skippedOutput(self):
+        duplicate = self.y.copy()
+        duplicate.name = "y"
+        self.project.add(duplicate)
+        self.assertInvalid(duplicate)
+
+    def test_corrected(self):
+        for item, name, value in (
+            (self.x1, "standard_uncertainty", -0.1),
+            (self.x1, "distribution", "Uniform"),
+            (self.x1, "dof", 0),
+            (self.x1, "dof", 1_000_001),
+            (self.x1, "dof", 1e300),
+            (self.y, "confidence", 1),
+            (self.y, "confidence", -0.1),
+        ):
+            with self.subTest(name=name, value=value):
+                before = getattr(item, name)
+                setattr(item, name, value)
+                error = self.assertInvalid(item)
+                self.assertIn(name, str(error))
+                self.assertEqual(getattr(item, name), value)
+                setattr(item, name, before)
+
+    def test_notFinite(self):
+        self.x1.estimate = math.nan
+        self.assertInvalid(self.x1)
+
+    def test_invalidFormula(self):
+        # Not a validation error: Sigma can load and save it
+        for formula in ("", "X1 +", "X3"):
+            with self.subTest(formula=formula):
+                self.y.formula = formula
+                self.project.validate()
+
+    def test_settings(self):
+        for name, value in (
+            ("mc_digits", 4),
+            ("mc_batch_size", 99),
+            ("mc_max_batches", 100_001),
+        ):
+            with self.subTest(name=name):
+                self.project.settings = sigma.Settings(**{name: value})
+                error = self.assertInvalid()
+                self.assertEqual(error.exit_code, 1)
+                self.assertIn(str(value), str(error))
+
+
+@requires_sigma
+class TestJson(SigmaTestCase):
+
+    def test_toJson(self):
+        data = json.loads(self.project.to_json())
+        self.assertEqual(data["Sigma version"], sigma.sigma_version())
+        self.assertEqual(data["inputParameters"][0]["name"], "X1")
+        self.assertEqual(data["outputParameters"][0]["formula"], "X1 + X2")
+
+    def test_toJson_invalid(self):
+        self.x1.standard_uncertainty = -1
+        with self.assertRaises(sigma.ValidationError):
+            self.project.to_json()
+
+    def test_roundTrip(self):
+        settings = sigma.Settings(mc_digits=1)
+        text = self.project.to_json()
+        project = sigma.Project.from_json(text, settings)
+        self.assertEqual(project.to_json(), text)
+        self.assertIs(project.settings, settings)
+        self.assertEqual(project.inputs["X1"].id, self.x1.id)
+        self.assertIs(
+            project.correlations[0].input_a, project.inputs["X1"]
+        )
+
+    def test_minimal(self):
+        # Sigma adds the fields that are missing
+        self.assertEqual(sigma.Project.from_json("{}").inputs, ())
+        project = sigma.Project.from_json(
+            '{"inputParameters": [{"name": "X1"}]}'
+        )
+        self.assertEqual(project.inputs["X1"].standard_uncertainty, 1)
+
+    def test_warnings(self):
+        # A warning for each object that is skipped or corrected
+        text = json.dumps(
+            {
+                "inputParameters": [
+                    {"name": "X1", "stdUncertainty": -2},
+                    {"name": "1"},
+                ]
+            }
+        )
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
+            project = sigma.Project.from_json(text)
+        self.assertEqual(len(caught), 2)
+        for warning in caught:
+            self.assertIs(warning.category, sigma.SigmaWarning)
+            self.assertEqual(warning.filename, __file__)
+        self.assertEqual(len(project.inputs), 1)
+        self.assertEqual(project.inputs[0].standard_uncertainty, 2)
+
+    def test_warnings_duplicateId(self):
+        # Sigma gives no message for these
+        data = json.loads(self.project.to_json())
+        data["inputParameters"][1]["Id"] = data["inputParameters"][0]["Id"]
+        data["correlations"] = []
+        with self.assertWarnsRegex(sigma.SigmaWarning, "same id"):
+            project = sigma.Project.from_json(json.dumps(data))
+        self.assertEqual(project.inputs["X1"].id, self.x1.id)
+        self.assertNotEqual(project.inputs["X2"].id, self.x1.id)
+        project.validate()
+
+    def test_notAProject(self):
+        for text in ("", "text", "[]", '{"a": 1}', '{"inputParameters": 1}'):
+            with self.subTest(text=text):
+                with self.assertRaises(sigma.SigmaError) as context:
+                    sigma.Project.from_json(text)
+                self.assertTrue(context.exception.messages)
+
+    def test_type(self):
+        for value in (None, b"{}", {}):
+            with self.subTest(value=value):
+                with self.assertRaises(TypeError):
+                    sigma.Project.from_json(value)
+
+    def test_demoProjects(self):
+        # All demo projects are loaded without warnings and are valid
+        paths = sorted(DEMO_PROJECTS.glob("*.sig"))
+        self.assertTrue(paths)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            for path in paths:
+                with self.subTest(project=path.name):
+                    text = path.read_text(encoding="utf-8")
+                    project = sigma.Project.from_json(text)
+                    data = json.loads(text)
+                    self.assertEqual(
+                        [item.name for item in project.inputs],
+                        [item["name"] for item in data["inputParameters"]],
+                    )
+                    self.assertEqual(
+                        [item.formula for item in project.outputs],
+                        [item["formula"] for item in data["outputParameters"]],
+                    )
+                    project.validate()
 
 
 if __name__ == "__main__":

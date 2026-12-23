@@ -72,6 +72,13 @@ class TestInputParameter(unittest.TestCase):
                     self.assertIn(name, str(context.exception))
                     self.assertEqual(getattr(x, name), before)
 
+    def test_whitespace(self):
+        # Removed at the start and end, as in Sigma
+        x = sigma.InputParameter(" X1\n", unit=" m ", distribution=" none ")
+        self.assertEqual(x.name, "X1")
+        self.assertEqual(x.unit, "m")
+        self.assertEqual(x.distribution, "none")
+
     def test_numbers(self):
         # All numbers are converted to float, text is not
         x = sigma.InputParameter("X1")
