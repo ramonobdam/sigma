@@ -311,6 +311,7 @@ add_custom_target( SigmaPythonFiles SOURCES
     python/src/sigma_uncertainty/__init__.py
     python/src/sigma_uncertainty/_errors.py
     python/src/sigma_uncertainty/_executable.py
+    python/src/sigma_uncertainty/_exitcodes.py
     python/src/sigma_uncertainty/_runner.py
     python/tests/_support.py
     python/tests/test_errors.py

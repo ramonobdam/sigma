@@ -12,6 +12,7 @@ import subprocess
 import sys
 
 from ._errors import SigmaError, SigmaNotFoundError, SigmaVersionError
+from ._exitcodes import EXIT_SUCCESS
 
 # The environment variable with the path of the Sigma program
 ENVIRONMENT_VARIABLE = "SIGMA_EXECUTABLE"
@@ -130,7 +131,7 @@ def _version_of(path):
 
 def _read_version_output(path):
     # Returns the output of 'Sigma --headless --version'. Another exit code
-    # than 0 raises a SigmaError, e.g. when Qt can't be loaded.
+    # than EXIT_SUCCESS raises a SigmaError, e.g. when Qt can't be loaded.
     try:
         completed = subprocess.run(
             [str(path), "--headless", "--version"],
@@ -144,7 +145,7 @@ def _read_version_output(path):
             f"The version of the Sigma program can't be read ({path}): "
             f"{error}"
         ) from error
-    if completed.returncode != 0:
+    if completed.returncode != EXIT_SUCCESS:
         lines = messages(completed.stderr)
         raise SigmaError(
             "\n".join((

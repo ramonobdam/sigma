@@ -14,15 +14,15 @@ from ._errors import (
     SigmaNotFoundError,
     SimulationError,
 )
-
-# The exit codes of Sigma (src/exitcodes.h)
-EXIT_SUCCESS = 0
-EXIT_USAGE_ERROR = 1
-EXIT_LOAD_ERROR = 2
-EXIT_SAVE_ERROR = 3
-EXIT_SIMULATION_ERROR = 4
-EXIT_EXPORT_ERROR = 5
-EXIT_INTERRUPTED = 130
+from ._exitcodes import (
+    EXIT_EXPORT_ERROR,
+    EXIT_INTERRUPTED,
+    EXIT_LOAD_ERROR,
+    EXIT_SAVE_ERROR,
+    EXIT_SIMULATION_ERROR,
+    EXIT_SUCCESS,
+    EXIT_USAGE_ERROR,
+)
 
 
 @dataclasses.dataclass(frozen=True)
