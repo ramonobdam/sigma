@@ -6,11 +6,14 @@
 
 
 class SigmaError(Exception):
-    """Base class of the errors of the module. Also raised when Sigma stops
-    unexpectedly.
+    """Base class of the errors of the module
 
-    exit_code is the exit code of Sigma, or None when the error doesn't come
-    from Sigma. messages contains the messages of Sigma.
+    Also raised when Sigma stops unexpectedly.
+
+    Attributes:
+        exit_code: Exit code of Sigma, or None when the error doesn't come from
+            Sigma.
+        messages: Tuple with the messages of Sigma.
     """
 
     def __init__(self, message, *, exit_code=None, messages=()):
@@ -30,7 +33,8 @@ class SigmaVersionError(SigmaError):
 class ValidationError(SigmaError):
     """Sigma skipped an object, corrected a value or refused a setting
 
-    objects contains the objects that were skipped or corrected.
+    Attributes:
+        objects: Tuple with the objects that were skipped or corrected.
     """
 
     def __init__(self, message, objects=(), messages=(), *, exit_code=None):
@@ -39,7 +43,7 @@ class ValidationError(SigmaError):
 
 
 class _OutputParameterError(SigmaError):
-    """An error with a message for each output parameter in errors"""
+    """Base class of the errors with a message for each output parameter"""
 
     def __init__(self, message, errors=None, *, exit_code=None, messages=()):
         super().__init__(message, exit_code=exit_code, messages=messages)
@@ -47,11 +51,19 @@ class _OutputParameterError(SigmaError):
 
 
 class FormulaError(_OutputParameterError):
-    """An output parameter has an invalid formula"""
+    """An output parameter has an invalid formula
+
+    Attributes:
+        errors: Dictionary with the message for each output parameter.
+    """
 
 
 class SimulationError(_OutputParameterError):
-    """A Monte Carlo simulation failed"""
+    """A Monte Carlo simulation failed
+
+    Attributes:
+        errors: Dictionary with the message for each output parameter.
+    """
 
 
 class ResultsNotAvailableError(SigmaError):

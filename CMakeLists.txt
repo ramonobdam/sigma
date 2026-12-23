@@ -309,15 +309,27 @@ add_custom_target( SigmaPythonFiles SOURCES
     python/LICENSE
     python/pyproject.toml
     python/src/sigma_uncertainty/__init__.py
+    python/src/sigma_uncertainty/_correlation.py
+    python/src/sigma_uncertainty/_distribution.py
     python/src/sigma_uncertainty/_errors.py
     python/src/sigma_uncertainty/_executable.py
     python/src/sigma_uncertainty/_exitcodes.py
+    python/src/sigma_uncertainty/_inputparameter.py
+    python/src/sigma_uncertainty/_outputparameter.py
+    python/src/sigma_uncertainty/_project.py
+    python/src/sigma_uncertainty/_projectobject.py
     python/src/sigma_uncertainty/_runner.py
+    python/src/sigma_uncertainty/_settings.py
     python/tests/_support.py
+    python/tests/test_correlation.py
     python/tests/test_errors.py
     python/tests/test_executable.py
+    python/tests/test_inputparameter.py
+    python/tests/test_outputparameter.py
     python/tests/test_package.py
+    python/tests/test_project.py
     python/tests/test_runner.py
+    python/tests/test_settings.py
 )
 
 # Qt Test based unit tests for the Core and Orchestration layers, and regression

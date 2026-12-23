@@ -37,8 +37,11 @@ _versions = {}
 
 
 def set_executable(path):
-    """Sets the path of the Sigma program. None uses the search order
-    again."""
+    """Sets the path of the Sigma program
+
+    Args:
+        path: Path of the program, or None to use the search order again.
+    """
     global _executable
     _executable = None if path is None else pathlib.Path(path)
 
@@ -48,8 +51,12 @@ def get_executable():
 
     The search order is the path set with set_executable(), the environment
     variable SIGMA_EXECUTABLE, Sigma in the PATH and the default installation
-    folder. A path that is set but doesn't exist raises a SigmaNotFoundError:
-    the next places are then not searched.
+    folder. When a path is set but doesn't exist, the next places are not
+    searched.
+
+    Raises:
+        SigmaNotFoundError: Sigma is not found, or a path that is set doesn't
+            exist.
     """
     if _executable is not None:
         return _existing(_executable, "set with set_executable()")
@@ -77,13 +84,25 @@ def get_executable():
 
 
 def sigma_version():
-    """Returns the version of the Sigma program that is used, e.g. 1.9.1"""
+    """Returns the version of the Sigma program that is used, e.g. 1.9.1
+
+    Raises:
+        SigmaNotFoundError: Sigma is not found.
+        SigmaError: The version can't be read.
+    """
     return _version_of(get_executable())
 
 
 def check_version(path):
-    """Raises a SigmaVersionError when the Sigma program at path is older
-    than MINIMUM_VERSION"""
+    """Checks that a Sigma program is not older than MINIMUM_VERSION
+
+    Args:
+        path: Path of the program.
+
+    Raises:
+        SigmaVersionError: The program is too old.
+        SigmaError: The version can't be read.
+    """
     version = _version_of(path)
     if _version_tuple(version) < MINIMUM_VERSION:
         minimum = ".".join(str(number) for number in MINIMUM_VERSION)
@@ -94,8 +113,7 @@ def check_version(path):
 
 
 def creation_flags():
-    """Returns the flags to start Sigma without a console window on
-    Windows"""
+    """Returns the flags to start Sigma without a console window"""
     if sys.platform == "win32":
         return subprocess.CREATE_NO_WINDOW
     return 0
@@ -106,6 +124,9 @@ def messages(stderr):
 
     The messages contain e.g. file names, so characters that aren't UTF-8 are
     replaced instead of raising an error.
+
+    Args:
+        stderr: The output as bytes.
     """
     text = stderr.decode("utf-8", errors="replace")
     return tuple(line.strip() for line in text.splitlines() if line.strip())

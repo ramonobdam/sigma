@@ -27,7 +27,13 @@ from ._exitcodes import (
 
 @dataclasses.dataclass(frozen=True)
 class Completed:
-    """The output of Sigma after it has finished"""
+    """The result of Sigma after it has finished
+
+    Attributes:
+        exit_code: Exit code, see _exitcodes.py.
+        stdout: Output as text, e.g. project data in JSON format.
+        messages: Tuple with the lines of stderr.
+    """
 
     exit_code: int
     stdout: str
@@ -35,10 +41,18 @@ class Completed:
 
 
 def run(arguments, stdin="", *, accepted=(EXIT_SUCCESS,)):
-    """Runs Sigma in headless mode with the arguments and returns its output
+    """Runs Sigma in headless mode and returns a Completed object
 
-    stdin is sent to Sigma, e.g. project data in JSON format. An exit code
-    that is not in accepted raises the corresponding error.
+    Args:
+        arguments: Command-line options, without --headless.
+        stdin: Text that is sent to Sigma, e.g. project data in JSON format.
+        accepted: Exit codes that don't raise an error.
+
+    Raises:
+        SigmaNotFoundError: Sigma is not found.
+        SigmaVersionError: Sigma is too old.
+        SigmaError: Sigma can't be started, or stopped with another exit code.
+            The subclass depends on the exit code, see error_for().
     """
     path = _executable.get_executable()
     _executable.check_version(path)
@@ -69,7 +83,11 @@ def run(arguments, stdin="", *, accepted=(EXIT_SUCCESS,)):
 
 
 def error_for(completed):
-    """Returns the error for the exit code of Sigma"""
+    """Returns the error for the exit code of Sigma
+
+    Args:
+        completed: The Completed object of Sigma.
+    """
     code = completed.exit_code
     if code in (EXIT_LOAD_ERROR, EXIT_SAVE_ERROR, EXIT_EXPORT_ERROR):
         error_class = ProjectFileError

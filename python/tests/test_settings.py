@@ -1,0 +1,66 @@
+# Sigma – Measurement Uncertainty Toolkit
+# Copyright (c) 2025–2026 Ramon Obdam
+# Licensed under the MIT License. See LICENSE file for details.
+
+"""Tests of the settings"""
+
+import unittest
+
+import sigma_uncertainty as sigma
+
+NUMBERS = ("mc_digits", "mc_batch_size", "mc_max_batches")
+
+
+class TestSettings(unittest.TestCase):
+
+    def test_defaults(self):
+        # The defaults of Sigma (src/settings.h)
+        settings = sigma.Settings()
+        self.assertIs(settings.truncate_dof, True)
+        self.assertEqual(settings.mc_digits, 2)
+        self.assertEqual(settings.mc_batch_size, 100_000)
+        self.assertEqual(settings.mc_max_batches, 1_000)
+
+    def test_arguments(self):
+        settings = sigma.Settings(
+            truncate_dof=False,
+            mc_digits=1,
+            mc_batch_size=10_000,
+            mc_max_batches=100,
+        )
+        self.assertIs(settings.truncate_dof, False)
+        self.assertEqual(settings.mc_digits, 1)
+        self.assertEqual(settings.mc_batch_size, 10_000)
+        self.assertEqual(settings.mc_max_batches, 100)
+
+    def test_wholeNumbers(self):
+        settings = sigma.Settings()
+        for name in NUMBERS:
+            with self.subTest(name=name):
+                setattr(settings, name, 1e6)
+                self.assertEqual(getattr(settings, name), 1_000_000)
+                self.assertIs(type(getattr(settings, name)), int)
+            for value in (1.5, float("inf"), float("nan"), "2", None):
+                with self.subTest(name=name, value=value):
+                    with self.assertRaises(TypeError) as context:
+                        setattr(settings, name, value)
+                    self.assertIn(name, str(context.exception))
+                    self.assertEqual(getattr(settings, name), 1_000_000)
+
+    def test_truncateDof(self):
+        settings = sigma.Settings()
+        for value in ("false", 0, None):
+            with self.subTest(value=value):
+                with self.assertRaises(TypeError):
+                    settings.truncate_dof = value
+                self.assertIs(settings.truncate_dof, True)
+
+    def test_unknownSetting(self):
+        # A typing error in a setting is not ignored
+        settings = sigma.Settings()
+        with self.assertRaises(AttributeError):
+            settings.mc_digit = 1
+
+
+if __name__ == "__main__":
+    unittest.main()

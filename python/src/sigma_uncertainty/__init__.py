@@ -8,6 +8,8 @@ The module describes a project with Python objects, runs the Sigma program in
 the background and puts the results in the objects.
 """
 
+from ._correlation import Correlation
+from ._distribution import Distribution
 from ._errors import (
     FormulaError,
     ProjectFileError,
@@ -20,13 +22,23 @@ from ._errors import (
     ValidationError,
 )
 from ._executable import get_executable, set_executable, sigma_version
+from ._inputparameter import InputParameter
+from ._outputparameter import OutputParameter
+from ._project import Project
+from ._settings import Settings
 
 __version__ = "0.1.0"
 
 __all__ = [
+    "Correlation",
+    "Distribution",
     "FormulaError",
+    "InputParameter",
+    "OutputParameter",
+    "Project",
     "ProjectFileError",
     "ResultsNotAvailableError",
+    "Settings",
     "SigmaError",
     "SigmaNotFoundError",
     "SigmaVersionError",
