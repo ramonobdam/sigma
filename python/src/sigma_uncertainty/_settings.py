@@ -74,7 +74,7 @@ class Settings:
 
     @mc_digits.setter
     def mc_digits(self, value):
-        self._mc_digits = _whole_number("mc_digits", value)
+        self._mc_digits = whole_number("mc_digits", value)
 
     @property
     def mc_batch_size(self):
@@ -83,7 +83,7 @@ class Settings:
 
     @mc_batch_size.setter
     def mc_batch_size(self, value):
-        self._mc_batch_size = _whole_number("mc_batch_size", value)
+        self._mc_batch_size = whole_number("mc_batch_size", value)
 
     @property
     def mc_max_batches(self):
@@ -92,7 +92,7 @@ class Settings:
 
     @mc_max_batches.setter
     def mc_max_batches(self, value):
-        self._mc_max_batches = _whole_number("mc_max_batches", value)
+        self._mc_max_batches = whole_number("mc_max_batches", value)
 
 
 def setting_options(settings):
@@ -139,9 +139,19 @@ def monte_carlo_settings(settings, digits, batch_size, max_batches):
     )
 
 
-def _whole_number(name, value):
-    # Returns value as int. A float without decimals, such as 1e6, is also
-    # accepted.
+def whole_number(name, value):
+    """Returns the value of a setting that must be a whole number, as int
+
+    A float without decimals, such as 1e6, is also accepted. Sigma checks the
+    range.
+
+    Args:
+        name: Name of the setting, for the message of the error.
+        value: The value to convert.
+
+    Raises:
+        TypeError: The value is not a whole number.
+    """
     if isinstance(value, float) and value.is_integer():
         return int(value)
     try:

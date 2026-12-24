@@ -5,6 +5,7 @@
 """The project with its input parameters, correlations and output parameters"""
 
 import json
+import pathlib
 import uuid
 import warnings
 
@@ -27,7 +28,12 @@ from ._outputparameter import OutputParameter
 from ._result import result_from_data
 from ._runner import Deadline
 from ._samplesexport import SamplesExport
-from ._settings import Settings, monte_carlo_settings, setting_options
+from ._settings import (
+    Settings,
+    monte_carlo_settings,
+    setting_options,
+    whole_number,
+)
 
 
 class _NamedObjects(tuple):
@@ -75,6 +81,7 @@ class Project:
         self._inputs = []
         self._correlations = []
         self._outputs = []
+        self._path = None
         self.settings = Settings() if settings is None else settings
 
     def __repr__(self):
@@ -111,6 +118,11 @@ class Project:
                 f"settings must be Settings, not {type(value).__name__}"
             )
         self._settings = value
+
+    @property
+    def path(self):
+        """The file that was last opened or saved, a pathlib.Path or None"""
+        return self._path
 
     def add(self, *objects):
         """Adds one or more objects to the project
@@ -252,6 +264,102 @@ class Project:
             self._outputs, settings, "--run-all", samples, deadline
         )
 
+    @classmethod
+    def open(cls, path, settings=None):
+        """Returns the project in a Sigma project file
+
+        The GUM results are calculated and the Monte Carlo results in the file
+        are restored. An invalid formula doesn't raise an error. A SigmaWarning
+        is given for each object that Sigma skips or corrects, or that has the
+        same id as another object. In the last case, the Monte Carlo results
+        are not restored.
+
+        Args:
+            path: Path of the project file (.sig).
+            settings: Settings object. The default settings are used when it's
+                omitted.
+
+        Raises:
+            TypeError: path is not a path, or settings not a Settings object.
+            ValidationError: Sigma refused a setting.
+            ProjectFileError: The file can't be read or is not a project file.
+            SigmaError: Sigma can't be used.
+        """
+        path = pathlib.Path(path).absolute()
+        project = cls(settings)
+        completed = _runner.run(
+            [
+                *setting_options(project.settings),
+                f"--open={path}",
+                "--results-json",
+            ],
+            accepted=(EXIT_SUCCESS, EXIT_USAGE_ERROR),
+        )
+        cls._check_settings(completed)
+        data = project._load(completed)
+        if data is None:
+            # Some objects have a new id
+            project._calculate()
+        else:
+            project._set_results(data)
+        project._path = path
+        return project
+
+    def save(self, path=None):
+        """Saves the project to a Sigma project file
+
+        The project is validated first, see validate(). An existing file is
+        replaced. The file contains the Monte Carlo results that are not
+        outdated, but not the settings.
+
+        Args:
+            path: Path of the project file (.sig). The file that was last
+                opened or saved is used when it's omitted.
+
+        Raises:
+            TypeError: path is not a path.
+            ValueError: path is omitted, but no file was opened or saved yet.
+            ValidationError: Sigma skipped or corrected an object, or refused
+                a setting.
+            ProjectFileError: The file can't be written.
+            SigmaError: Sigma can't be used.
+        """
+        if path is not None:
+            path = pathlib.Path(path).absolute()
+        elif self._path is not None:
+            path = self._path
+        else:
+            raise ValueError(
+                "path is required: the project was not opened or saved before"
+            )
+        self.validate()
+        self._run(f"--save={path}", "--to-json")
+        self._path = path
+
+    def export_csv(self, path, *, digits=10):
+        """Exports the project and its results to a CSV file
+
+        The project is validated first, see validate(). An existing file is
+        replaced. The file contains the current GUM results, also when they
+        are not calculated yet, and the Monte Carlo results that are not
+        outdated.
+
+        Args:
+            path: Path of the CSV file.
+            digits: Significant digits of the numbers (1 to 20).
+
+        Raises:
+            TypeError: path is not a path, or digits not a whole number.
+            ValidationError: Sigma skipped or corrected an object, or refused
+                a setting or digits.
+            ProjectFileError: The file can't be written.
+            SigmaError: Sigma can't be used.
+        """
+        path = pathlib.Path(path).absolute()
+        digits = whole_number("digits", digits)
+        self.validate()
+        self._run(f"--csvdigits={digits}", f"--export={path}", "--to-json")
+
     def to_json(self):
         """Returns the project as text in the JSON format of Sigma
 
@@ -289,18 +397,25 @@ class Project:
             raise TypeError(f"text must be text, not {type(text).__name__}")
         project = cls(settings)
         completed = _runner.run(["--from-json", "--results-json"], text)
+        project._load(completed)
+        return project
+
+    def _load(self, completed):
+        # Adds the objects in the output of --results-json and restores their
+        # Monte Carlo results. Returns the data. When objects have the same id,
+        # the ids don't tell which input parameters are used in the results:
+        # these are ignored then, and None is returned.
         data = json.loads(completed.stdout)
         objects, messages = _json.from_data(data)
         for message in (*completed.messages, *messages):
-            warnings.warn(message, SigmaWarning, stacklevel=2)
-        project.add(*objects)
-        if not messages:
-            # Otherwise the ids don't tell which input parameters are used
-            for output, item in zip(
-                project._outputs, data["outputParameters"]
-            ):
-                project._restore_monte_carlo(output, item)
-        return project
+            # The line that calls open() or from_json()
+            warnings.warn(message, SigmaWarning, stacklevel=3)
+        self.add(*objects)
+        if messages:
+            return None
+        for output, item in zip(self._outputs, data["outputParameters"]):
+            self._restore_monte_carlo(output, item)
+        return data
 
     def _run(self, *arguments, settings=None, deadline=None):
         # Runs Sigma with the project data and the settings, by default those
@@ -321,16 +436,21 @@ class Project:
             ),
             deadline=deadline,
         )
+        self._check_settings(completed)
+        data = json.loads(completed.stdout)
+        _json.compare(objects, data, completed.messages)
+        return completed, data
+
+    @staticmethod
+    def _check_settings(completed):
+        # Raises an error if Sigma refused a setting. The other options and the
+        # JSON data are always valid.
         if completed.exit_code == EXIT_USAGE_ERROR:
-            # The other options and the JSON data are always valid
             raise ValidationError(
                 "\n".join(("A setting is not valid", *completed.messages)),
                 messages=completed.messages,
                 exit_code=completed.exit_code,
             )
-        data = json.loads(completed.stdout)
-        _json.compare(objects, data, completed.messages)
-        return completed, data
 
     def _calculate(self, settings=None, deadline=None):
         # Calculates the GUM results of all output parameters. Returns a
@@ -339,6 +459,11 @@ class Project:
         _, data = self._run(
             "--results-json", settings=settings, deadline=deadline
         )
+        return self._set_results(data)
+
+    def _set_results(self, data):
+        # Sets the GUM results in the output of --results-json. Returns the
+        # same as _calculate().
         input_names = {item.id: item.name for item in self._inputs}
         outputs = {item.id: item for item in self._outputs}
         errors = {}

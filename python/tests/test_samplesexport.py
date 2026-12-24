@@ -175,9 +175,12 @@ class TestRunMonteCarlo(ExportTestCase):
     def test_file(self):
         # A column for each input parameter in the formula, followed by the
         # output parameter, with the samples of the results
-        result = self.y.run_monte_carlo(samples_file=self.folder / "é #1.csv")
-        self.assertFiles("é #1.csv")
-        header, rows = self.read("é #1.csv")
+        #
+        # A name with characters that need care in a command line or URL
+        name = "é #1.csv"
+        result = self.y.run_monte_carlo(samples_file=self.folder / name)
+        self.assertFiles(name)
+        header, rows = self.read(name)
         self.assertEqual(sorted(header[:-1]), ["X1", "α"])
         self.assertEqual(header[-1], "Y")
         self.assertGreaterEqual(len(rows), 1_000)

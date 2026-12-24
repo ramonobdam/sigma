@@ -6,6 +6,7 @@
 
 import json
 import math
+import os
 import pathlib
 import unittest
 import warnings
@@ -893,6 +894,9 @@ class TestJson(SigmaTestCase):
                 with self.assertRaises(TypeError):
                     sigma.Project.from_json(value)
 
+    def test_noPath(self):
+        self.assertIsNone(sigma.Project.from_json("{}").path)
+
     def test_demoProjects(self):
         # All demo projects are loaded without warnings and are valid
         paths = sorted(DEMO_PROJECTS.glob("*.sig"))
@@ -913,6 +917,210 @@ class TestJson(SigmaTestCase):
                         [item["formula"] for item in data["outputParameters"]],
                     )
                     project.validate()
+
+
+@requires_sigma
+class TestFiles(SigmaTestCase):
+
+    def setUp(self):
+        super().setUp()
+        # A name with characters that need care in a command line or URL
+        self.path = self.folder / "é #1.sig"
+        self.csv = self.folder / "results.csv"
+
+    def assertFiles(self, *names):
+        self.assertEqual(
+            {path.name for path in self.folder.iterdir()}, set(names)
+        )
+
+    def test_saveAndOpen(self):
+        # With the same data, ids and Monte Carlo results. The GUM results are
+        # calculated again.
+        self.y.run_monte_carlo(digits=1, batch_size=1_000)
+        self.assertIsNone(self.project.path)
+        self.project.save(self.path)
+        self.assertEqual(self.project.path, self.path)
+
+        settings = sigma.Settings(mc_digits=1)
+        project = sigma.Project.open(str(self.path), settings)
+        self.assertEqual(project.path, self.path)
+        self.assertIs(project.settings, settings)
+        self.assertEqual(project.to_json(), self.project.to_json())
+        y = project.outputs["Y"]
+        self.assertEqual(y.id, self.y.id)
+        self.assertEqual(y.result, self.y.result)
+        self.assertEqual(y.monte_carlo, self.y.monte_carlo)
+
+    def test_save_samePath(self):
+        # The last opened or saved file
+        with self.assertRaises(ValueError):
+            self.project.save()
+        self.project.save(self.path)
+        self.x1.estimate = 11
+        self.project.save()
+        project = sigma.Project.open(self.path)
+        self.assertEqual(project.inputs["X1"].estimate, 11)
+        project.inputs["X1"].estimate = 12
+        project.save()
+        project = sigma.Project.open(self.path)
+        self.assertEqual(project.inputs["X1"].estimate, 12)
+        self.assertFiles(self.path.name)
+
+    def test_currentFolder(self):
+        # A relative path doesn't depend on a later change of the folder. The
+        # name isn't mistaken for an option.
+        self.addCleanup(os.chdir, os.getcwd())
+        os.chdir(self.folder)
+        self.project.save("-a.sig")
+        self.project.export_csv("-b.csv")
+        os.chdir(self.folder.parent)
+        self.project.save()
+        self.assertFiles("-a.sig", "-b.csv")
+
+    def test_invalidData(self):
+        # No file is written, and existing files aren't changed
+        self.path.write_text("old")
+        self.x1.standard_uncertainty = -1
+        with self.assertRaises(sigma.ValidationError):
+            self.project.save(self.path)
+        with self.assertRaises(sigma.ValidationError):
+            self.project.export_csv(self.csv)
+        self.assertFiles(self.path.name)
+        self.assertEqual(self.path.read_text(), "old")
+        self.assertIsNone(self.project.path)
+
+    def test_notWritten(self):
+        # The path of the project doesn't change
+        self.project.save(self.path)
+        missing = self.folder / "missing" / "file"
+        for method in (self.project.save, self.project.export_csv):
+            for path in (missing, self.folder):
+                with self.subTest(method=method.__name__, path=path):
+                    with self.assertRaises(sigma.ProjectFileError):
+                        method(path)
+        self.assertEqual(self.project.path, self.path)
+        self.assertFiles(self.path.name)
+
+    def test_notOpened(self):
+        self.path.write_text("text")
+        for path in (self.path, self.folder, self.folder / "missing.sig"):
+            with self.subTest(path=path):
+                with self.assertRaises(sigma.ProjectFileError) as context:
+                    sigma.Project.open(path)
+                self.assertTrue(context.exception.messages)
+
+    def test_open_settings(self):
+        # Used for the GUM results
+        self.x1.dof = 5
+        self.project.save(self.path)
+        for truncate in (True, False):
+            with self.subTest(truncate=truncate):
+                project = sigma.Project.open(
+                    self.path, sigma.Settings(truncate_dof=truncate)
+                )
+                dof = project.outputs["Y"].result.effective_dof
+                self.assertEqual(dof.is_integer(), truncate)
+        with self.assertRaises(sigma.ValidationError):
+            sigma.Project.open(self.path, sigma.Settings(mc_digits=4))
+
+    def test_open_invalidFormula(self):
+        # Not an error, as in Sigma: the project can be corrected
+        self.project.add(sigma.OutputParameter("Z", "X9"))
+        self.project.save(self.path)
+        project = sigma.Project.open(self.path)
+        self.assertTrue(project.outputs["Y"].has_result)
+        self.assertFalse(project.outputs["Z"].has_result)
+
+    def test_open_warnings(self):
+        # Objects that are skipped, or have the same id. The GUM results are
+        # available in both cases.
+        data = json.loads(self.project.to_json())
+        data["correlations"] = []
+        first, second = data["inputParameters"]
+        for name, changes in (
+            ("skipped", {"name": "1"}),
+            ("same id", {"Id": first["Id"]}),
+        ):
+            with self.subTest(name=name):
+                data["inputParameters"] = [first, {**second, **changes}]
+                data["outputParameters"][0]["formula"] = "X1"
+                self.path.write_text(json.dumps(data), encoding="utf-8")
+                with self.assertWarns(sigma.SigmaWarning) as context:
+                    project = sigma.Project.open(self.path)
+                self.assertEqual(context.filename, __file__)
+                self.assertEqual(project.outputs["Y"].result.estimate, 10)
+
+    def test_exportCsv(self):
+        # The GUM results don't have to be calculated first
+        self.assertIsNone(self.project.export_csv(self.csv, digits=3))
+        text = self.csv.read_text(encoding="utf-8")
+        self.assertIn('"Y"', text)
+        self.assertIn("0.265", text)
+        self.assertNotIn("0.2645", text)
+        self.project.export_csv(self.csv)
+        self.assertIn("0.2645751311", self.csv.read_text(encoding="utf-8"))
+        self.assertIsNone(self.project.path)
+
+    def test_exportCsv_invalidFormula(self):
+        # Not an error: the output parameter is included without results
+        self.project.add(sigma.OutputParameter("Z", "X9"))
+        self.project.export_csv(self.csv)
+        text = self.csv.read_text(encoding="utf-8")
+        parameters, _, results = text.partition("Combined uncertainty:")
+        self.assertIn('"Z","X9"', parameters)
+        self.assertIn('"Y"', results)
+        self.assertNotIn('"Z"', results)
+
+    def test_exportCsv_monteCarlo(self):
+        # Outdated results are not included
+        self.y.run_monte_carlo(digits=1, batch_size=1_000)
+        self.project.export_csv(self.csv)
+        self.assertIn("Converged", self.csv.read_text(encoding="utf-8"))
+        self.x1.estimate = 11
+        self.project.export_csv(self.csv)
+        self.assertNotIn("Converged", self.csv.read_text(encoding="utf-8"))
+
+    def test_exportCsv_digits(self):
+        for digits, error in (
+            (0, sigma.ValidationError),
+            (21, sigma.ValidationError),
+            (1.5, TypeError),
+            ("3", TypeError),
+        ):
+            with self.subTest(digits=digits):
+                with self.assertRaises(error):
+                    self.project.export_csv(self.csv, digits=digits)
+        self.assertFiles()
+
+    def test_type(self):
+        for method in (
+            sigma.Project.open,
+            self.project.save,
+            self.project.export_csv,
+        ):
+            with self.subTest(method=method.__name__):
+                with self.assertRaises(TypeError):
+                    method(1)
+
+    def test_demoProjects(self):
+        # The CSV files have the same GUM results as the references of Sigma
+        def results(path):
+            # The lines with the combined uncertainty
+            text = path.read_text(encoding="utf-8-sig")
+            _, _, text = text.partition("Combined uncertainty:")
+            return text.partition("\n\n")[0].split("\n")
+
+        paths = sorted(DEMO_PROJECTS.glob("*.sig"))
+        self.assertTrue(paths)
+        for path in paths:
+            with self.subTest(project=path.name):
+                project = sigma.Project.open(path)
+                for output in project.outputs:
+                    self.assertTrue(output.has_result)
+                    self.assertTrue(output.has_monte_carlo)
+                project.export_csv(self.csv)
+                reference = DEMO_PROJECTS / "CSV" / f"{path.stem}.csv"
+                self.assertEqual(results(self.csv), results(reference))
 
 
 if __name__ == "__main__":
