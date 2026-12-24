@@ -113,4 +113,7 @@ class ProjectFileError(SigmaError):
 
 
 class SigmaWarning(UserWarning):
-    """A message of Sigma when a project is loaded, e.g. a skipped object"""
+    """A problem that doesn't stop the method
+
+    For example an object that Sigma skips when a project is loaded.
+    """

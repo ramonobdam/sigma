@@ -6,6 +6,8 @@
 
 from ._errors import FormulaError, ResultsNotAvailableError
 from ._projectobject import ProjectObject, checked_number, checked_text
+from ._runner import Deadline
+from ._samplesexport import SamplesExport
 from ._settings import monte_carlo_settings
 
 
@@ -153,7 +155,13 @@ class OutputParameter(ProjectObject):
         return self._result
 
     def run_monte_carlo(
-        self, *, digits=None, batch_size=None, max_batches=None
+        self,
+        *,
+        digits=None,
+        batch_size=None,
+        max_batches=None,
+        samples_file=None,
+        timeout=None,
     ):
         """Runs the Monte Carlo simulation and returns the MonteCarloResult
 
@@ -165,23 +173,34 @@ class OutputParameter(ProjectObject):
             batch_size: Replaces mc_batch_size of the settings for this call.
             max_batches: Replaces mc_max_batches of the settings for this
                 call.
+            samples_file: CSV file for the Monte Carlo samples. An existing file
+                is replaced when the simulation has succeeded.
+            timeout: Maximum time in seconds.
 
         Raises:
             TypeError: A value has the wrong type.
-            ValueError: The output parameter doesn't belong to a project.
+            ValueError: The output parameter doesn't belong to a project, or
+                timeout is not positive.
             ValidationError: Sigma skipped or corrected an object, or refused
                 a setting.
             FormulaError: The formula is invalid.
             SimulationError: The simulation failed, e.g. because it didn't
                 converge.
+            ProjectFileError: The samples can't be exported.
+            TimeoutError: The timeout is exceeded. The earlier Monte Carlo
+                results are kept.
             SigmaError: Sigma can't be used.
         """
         self._check_project()
+        deadline = Deadline(timeout)
+        samples = SamplesExport(file=samples_file)
         settings = monte_carlo_settings(
             self._project.settings, digits, batch_size, max_batches
         )
-        self._calculate(settings)
-        self._project._run_monte_carlo([self], settings, f"--run={self.name}")
+        self._calculate(settings, deadline)
+        self._project._run_monte_carlo(
+            [self], settings, f"--run={self.name}", samples, deadline
+        )
         return self._monte_carlo
 
     def copy(self):
@@ -193,11 +212,11 @@ class OutputParameter(ProjectObject):
             confidence=self.confidence,
         )
 
-    def _calculate(self, settings=None):
+    def _calculate(self, settings=None, deadline=None):
         # Calculates the GUM results of all output parameters. Only the invalid
         # formula of this one raises an error.
         self._check_project()
-        errors = self._project._calculate(settings)
+        errors = self._project._calculate(settings, deadline)
         if self in errors:
             raise FormulaError.for_outputs({self: errors[self]})
 

@@ -5,6 +5,7 @@
 """Tests of starting Sigma and the errors for its exit codes"""
 
 import json
+import math
 import unittest
 from unittest import mock
 
@@ -111,6 +112,17 @@ class TestRun(TestCase):
         self.assertEqual(completed.exit_code, 1)
         self.assertIn("nonsense", completed.messages[0])
 
+    def test_deadline(self):
+        # Sigma isn't started when there is no time left
+        deadline = _runner.Deadline(10)
+        completed = _runner.run(["--version"], deadline=deadline)
+        self.assertEqual(completed.exit_code, 0)
+        deadline._end = 0
+        with mock.patch.object(_runner.subprocess, "run") as run:
+            with self.assertRaises(TimeoutError):
+                _runner.run(["--version"], deadline=deadline)
+        run.assert_not_called()
+
     def test_tooOld(self):
         # The version is checked before Sigma is started with the arguments
         with mock.patch.object(
@@ -127,6 +139,38 @@ class TestNotFound(TestCase):
         sigma.set_executable(self.folder / "missing")
         with self.assertRaises(sigma.SigmaNotFoundError):
             _runner.run(["--version"])
+
+
+class TestDeadline(unittest.TestCase):
+
+    def test_none(self):
+        self.assertIsNone(_runner.Deadline().remaining())
+
+    def test_remaining(self):
+        with mock.patch.object(_runner.time, "monotonic") as monotonic:
+            monotonic.return_value = 100
+            deadline = _runner.Deadline(1.5)
+            self.assertEqual(deadline.remaining(), 1.5)
+            monotonic.return_value = 101
+            self.assertEqual(deadline.remaining(), 0.5)
+            monotonic.return_value = 101.5
+            with self.assertRaises(TimeoutError) as context:
+                deadline.remaining()
+        self.assertIn("1.5 s", str(context.exception))
+
+    def test_long(self):
+        # Longer than the operating systems support
+        for timeout in (1e9, math.inf):
+            with self.subTest(timeout=timeout):
+                self.assertIsNone(_runner.Deadline(timeout).remaining())
+
+    def test_invalid(self):
+        for timeout in (0, -1, math.nan):
+            with self.subTest(timeout=timeout):
+                with self.assertRaises(ValueError):
+                    _runner.Deadline(timeout)
+        with self.assertRaises(TypeError):
+            _runner.Deadline("10")
 
 
 class TestErrorFor(unittest.TestCase):

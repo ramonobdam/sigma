@@ -25,6 +25,8 @@ from ._inputparameter import InputParameter
 from ._montecarloresult import monte_carlo_result_from_data
 from ._outputparameter import OutputParameter
 from ._result import result_from_data
+from ._runner import Deadline
+from ._samplesexport import SamplesExport
 from ._settings import Settings, monte_carlo_settings, setting_options
 
 
@@ -204,7 +206,13 @@ class Project:
             raise FormulaError.for_outputs(errors)
 
     def run_monte_carlo(
-        self, *, digits=None, batch_size=None, max_batches=None
+        self,
+        *,
+        digits=None,
+        batch_size=None,
+        max_batches=None,
+        samples_dir=None,
+        timeout=None,
     ):
         """Runs the Monte Carlo simulations of all output parameters
 
@@ -217,21 +225,32 @@ class Project:
             batch_size: Replaces mc_batch_size of the settings for this call.
             max_batches: Replaces mc_max_batches of the settings for this
                 call.
+            samples_dir: Folder for the Monte Carlo samples, with a CSV file for
+                each output parameter. It's created if it doesn't exist.
+            timeout: Maximum time in seconds for all simulations together.
 
         Raises:
             TypeError: A value has the wrong type.
+            ValueError: timeout is not positive.
             ValidationError: Sigma skipped or corrected an object, or refused
                 a setting.
             FormulaError: One or more formulas are invalid.
             SimulationError: All formulas are valid, but one or more
                 simulations failed.
+            ProjectFileError: The samples can't be exported.
+            TimeoutError: The timeout is exceeded. The earlier Monte Carlo
+                results are kept.
             SigmaError: Sigma can't be used.
         """
+        deadline = Deadline(timeout)
+        samples = SamplesExport(folder=samples_dir)
         settings = monte_carlo_settings(
             self._settings, digits, batch_size, max_batches
         )
-        self._calculate(settings)
-        self._run_monte_carlo(self._outputs, settings, "--run-all")
+        self._calculate(settings, deadline)
+        self._run_monte_carlo(
+            self._outputs, settings, "--run-all", samples, deadline
+        )
 
     def to_json(self):
         """Returns the project as text in the JSON format of Sigma
@@ -283,7 +302,7 @@ class Project:
                 project._restore_monte_carlo(output, item)
         return project
 
-    def _run(self, *arguments, settings=None):
+    def _run(self, *arguments, settings=None, deadline=None):
         # Runs Sigma with the project data and the settings, by default those
         # of the project, and checks that Sigma accepts them. The arguments
         # include --to-json or --results-json. A failed simulation doesn't
@@ -300,6 +319,7 @@ class Project:
             accepted=(
                 EXIT_SUCCESS, EXIT_USAGE_ERROR, EXIT_SIMULATION_ERROR
             ),
+            deadline=deadline,
         )
         if completed.exit_code == EXIT_USAGE_ERROR:
             # The other options and the JSON data are always valid
@@ -312,11 +332,13 @@ class Project:
         _json.compare(objects, data, completed.messages)
         return completed, data
 
-    def _calculate(self, settings=None):
+    def _calculate(self, settings=None, deadline=None):
         # Calculates the GUM results of all output parameters. Returns a
         # dictionary with the message for each output parameter with an invalid
         # formula.
-        _, data = self._run("--results-json", settings=settings)
+        _, data = self._run(
+            "--results-json", settings=settings, deadline=deadline
+        )
         input_names = {item.id: item.name for item in self._inputs}
         outputs = {item.id: item for item in self._outputs}
         errors = {}
@@ -332,10 +354,12 @@ class Project:
                 errors[output] = item["results"]["error"]
         return errors
 
-    def _run_monte_carlo(self, outputs, settings, option):
+    def _run_monte_carlo(
+        self, outputs, settings, option, samples, deadline
+    ):
         # Runs the simulations of the output parameters with --run or
         # --run-all, and raises an error if any of them fails. The GUM results
-        # must be calculated first.
+        # must be calculated first. samples is a SamplesExport object.
         #
         # The states are read before the simulations, which can take long
         states = {
@@ -346,24 +370,32 @@ class Project:
             for output in outputs
             if output._result is not None
         }
-        completed, data = self._run(
-            option, "--results-json", settings=settings
-        )
-        items = {
-            uuid.UUID(item["Id"]): item for item in data["outputParameters"]
-        }
-        formula_errors = {}
-        simulation_errors = {}
-        for output in outputs:
-            item = items[output.id]
-            if not item["results"]["valid"]:
-                formula_errors[output] = item["results"]["error"]
-            elif not item["monteCarlo"]["valid"]:
-                simulation_errors[output] = item["monteCarlo"]["status"]
-            else:
-                self._set_monte_carlo(output, item, states[output])
-                continue
-            self._set_monte_carlo(output, None, None)
+        with samples:
+            completed, data = self._run(
+                option,
+                *samples.options,
+                "--results-json",
+                settings=settings,
+                deadline=deadline,
+            )
+            items = {
+                uuid.UUID(item["Id"]): item
+                for item in data["outputParameters"]
+            }
+            formula_errors = {}
+            simulation_errors = {}
+            for output in outputs:
+                item = items[output.id]
+                if not item["results"]["valid"]:
+                    formula_errors[output] = item["results"]["error"]
+                elif not item["monteCarlo"]["valid"]:
+                    simulation_errors[output] = item["monteCarlo"]["status"]
+                else:
+                    self._set_monte_carlo(output, item, states[output])
+                    continue
+                self._set_monte_carlo(output, None, None)
+            # The results are available when the samples can't be moved
+            samples.move()
         if formula_errors or simulation_errors:
             error_class = FormulaError if formula_errors else SimulationError
             raise error_class.for_outputs(

@@ -6,6 +6,7 @@
 
 import dataclasses
 import subprocess
+import time
 
 from . import _executable
 from ._errors import (
@@ -23,6 +24,11 @@ from ._exitcodes import (
     EXIT_SUCCESS,
     EXIT_USAGE_ERROR,
 )
+from ._projectobject import checked_number
+
+# The operating systems don't support a much longer timeout in seconds, about
+# 23 days
+_MAXIMUM_TIMEOUT = 2_000_000
 
 
 @dataclasses.dataclass(frozen=True)
@@ -40,29 +46,77 @@ class Completed:
     messages: tuple
 
 
-def run(arguments, stdin="", *, accepted=(EXIT_SUCCESS,)):
+class Deadline:
+    """The time at which Sigma is stopped, for one or more calls of run()
+
+    Args:
+        timeout: Time in seconds from now, or None for no limit.
+
+    Raises:
+        TypeError: timeout is not a number.
+        ValueError: timeout is not positive.
+    """
+
+    def __init__(self, timeout=None):
+        self._timeout = timeout
+        self._end = None
+        if timeout is not None:
+            seconds = checked_number("timeout", timeout)
+            if not seconds > 0:
+                raise ValueError(f"timeout must be positive, not {timeout!r}")
+            self._end = time.monotonic() + seconds
+
+    def remaining(self):
+        """Returns the remaining time in seconds, or None for no limit
+
+        Raises:
+            TimeoutError: There is no time left.
+        """
+        if self._end is None:
+            return None
+        seconds = self._end - time.monotonic()
+        if seconds <= 0:
+            raise self.error()
+        return seconds if seconds < _MAXIMUM_TIMEOUT else None
+
+    def error(self):
+        """Returns the TimeoutError for this deadline"""
+        return TimeoutError(
+            f"Sigma didn't finish within the timeout of {self._timeout} s"
+        )
+
+
+def run(arguments, stdin="", *, accepted=(EXIT_SUCCESS,), deadline=None):
     """Runs Sigma in headless mode and returns a Completed object
 
     Args:
         arguments: Command-line options, without --headless.
         stdin: Text that is sent to Sigma, e.g. project data in JSON format.
         accepted: Exit codes that don't raise an error.
+        deadline: Deadline object, or None for no limit.
 
     Raises:
         SigmaNotFoundError: Sigma is not found.
         SigmaVersionError: Sigma is too old.
         SigmaError: Sigma can't be started, or stopped with another exit code.
             The subclass depends on the exit code, see error_for().
+        TimeoutError: The deadline has passed. Sigma is stopped.
     """
+    if deadline is None:
+        deadline = Deadline()
     path = _executable.get_executable()
     _executable.check_version(path)
+    timeout = deadline.remaining()
     try:
         process = subprocess.run(
             [str(path), "--headless", *arguments],
             input=stdin.encode("utf-8"),
             capture_output=True,
+            timeout=timeout,
             creationflags=_executable.creation_flags(),
         )
+    except subprocess.TimeoutExpired as error:
+        raise deadline.error() from error
     except FileNotFoundError as error:
         raise SigmaNotFoundError(
             f"The Sigma program can't be started: {path}"

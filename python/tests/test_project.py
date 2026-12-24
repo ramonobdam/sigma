@@ -716,6 +716,23 @@ class TestMonteCarlo(SigmaTestCase):
                 self.project.run_monte_carlo()
         run.assert_not_called()
 
+    def test_timeout(self):
+        # The earlier results are kept, also those of the GUM
+        self.project.run_monte_carlo(timeout=60)
+        before = self.y.monte_carlo
+        for run in (
+            self.y.run_monte_carlo,
+            self.project.run_monte_carlo,
+        ):
+            with self.subTest(run=run):
+                with self.assertRaises(TimeoutError):
+                    # Too short for the first start of Sigma
+                    run(timeout=0.001)
+                self.assertIs(self.y.monte_carlo, before)
+                self.assertTrue(self.y.has_result)
+                with self.assertRaises(ValueError):
+                    run(timeout=0)
+
     def test_outdated(self):
         # Only the results that are affected by the change
         self.project.run_monte_carlo()
