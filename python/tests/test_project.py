@@ -4,10 +4,12 @@
 
 """Tests of the project"""
 
+import csv
 import json
 import math
 import os
 import pathlib
+import unicodedata
 import unittest
 import warnings
 from unittest import mock
@@ -929,9 +931,12 @@ class TestFiles(SigmaTestCase):
         self.csv = self.folder / "results.csv"
 
     def assertFiles(self, *names):
-        self.assertEqual(
-            {path.name for path in self.folder.iterdir()}, set(names)
-        )
+        # On macOS, Qt stores 'é' in a file name as 'e' with a separate accent
+        found = {
+            unicodedata.normalize("NFC", path.name)
+            for path in self.folder.iterdir()
+        }
+        self.assertEqual(found, set(names))
 
     def test_saveAndOpen(self):
         # With the same data, ids and Monte Carlo results. The GUM results are
@@ -1103,12 +1108,18 @@ class TestFiles(SigmaTestCase):
                     method(1)
 
     def test_demoProjects(self):
-        # The CSV files have the same GUM results as the references of Sigma
+        # The CSV files have the same GUM results as the references of Sigma.
+        # The last digits can differ between platforms.
         def results(path):
-            # The lines with the combined uncertainty
+            # The values in the lines with the combined uncertainty
             text = path.read_text(encoding="utf-8-sig")
-            _, _, text = text.partition("Combined uncertainty:")
-            return text.partition("\n\n")[0].split("\n")
+            _, _, text = text.partition("Combined uncertainty:\n")
+            text, _, _ = text.partition("\n\n")
+            return [
+                value.removeprefix("±")
+                for row in csv.reader(text.splitlines())
+                for value in row
+            ]
 
         paths = sorted(DEMO_PROJECTS.glob("*.sig"))
         self.assertTrue(paths)
@@ -1119,8 +1130,19 @@ class TestFiles(SigmaTestCase):
                     self.assertTrue(output.has_result)
                     self.assertTrue(output.has_monte_carlo)
                 project.export_csv(self.csv)
-                reference = DEMO_PROJECTS / "CSV" / f"{path.stem}.csv"
-                self.assertEqual(results(self.csv), results(reference))
+                values = results(self.csv)
+                expected = results(DEMO_PROJECTS / "CSV" / f"{path.stem}.csv")
+                self.assertTrue(expected)
+                self.assertEqual(len(values), len(expected))
+                for value, reference in zip(values, expected):
+                    if value != reference:
+                        # Raises a ValueError for texts that differ
+                        self.assertTrue(
+                            math.isclose(
+                                float(value), float(reference), rel_tol=1e-8
+                            ),
+                            f"{value} instead of {reference}",
+                        )
 
 
 if __name__ == "__main__":
