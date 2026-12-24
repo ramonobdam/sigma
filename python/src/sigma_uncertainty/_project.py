@@ -306,7 +306,8 @@ class Project:
 
         The project is validated first, see validate(). An existing file is
         replaced. The file contains the Monte Carlo results that are not
-        outdated, but not the settings.
+        outdated, but not the settings. A SigmaWarning is given when outdated
+        results are left out.
 
         Args:
             path: Path of the project file (.sig). The file that was last
@@ -334,6 +335,7 @@ class Project:
         self.validate()
         self._run(f"--save={path}", "--to-json")
         self._path = path
+        self._warn_outdated()
 
     def export_csv(self, path, *, digits=10):
         """Exports the project and its results to a CSV file
@@ -341,7 +343,7 @@ class Project:
         The project is validated first, see validate(). An existing file is
         replaced. The file contains the current GUM results, also when they
         are not calculated yet, and the Monte Carlo results that are not
-        outdated.
+        outdated. A SigmaWarning is given when outdated results are left out.
 
         Args:
             path: Path of the CSV file.
@@ -361,12 +363,14 @@ class Project:
         self._check_formula_names()
         self.validate()
         self._run(f"--csvdigits={digits}", f"--export={path}", "--to-json")
+        self._warn_outdated()
 
     def to_json(self):
         """Returns the project as text in the JSON format of Sigma
 
         The project is validated first, see validate(). The text contains the
-        Monte Carlo results that are not outdated, but not the settings.
+        Monte Carlo results that are not outdated, but not the settings. A
+        SigmaWarning is given when outdated results are left out.
 
         Raises:
             ValidationError: Sigma skipped or corrected an object, or refused
@@ -377,6 +381,7 @@ class Project:
         """
         self._check_formula_names()
         completed, _ = self._run("--to-json")
+        self._warn_outdated()
         return completed.stdout
 
     @classmethod
@@ -619,6 +624,22 @@ class Project:
                 and item.input_b.id in input_ids
             },
         )
+
+    def _warn_outdated(self):
+        # Warns that the outdated Monte Carlo results are not in the output
+        names = [
+            repr(output.name)
+            for output in self._outputs
+            if output._monte_carlo is not None and not output.has_monte_carlo
+        ]
+        if names:
+            # The line that calls save(), export_csv() or to_json()
+            warnings.warn(
+                "Outdated Monte Carlo results are left out: "
+                f"{', '.join(names)}",
+                SigmaWarning,
+                stacklevel=3,
+            )
 
     def _foreign_errors(self):
         # Returns a dictionary with the message for each output parameter with

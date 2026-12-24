@@ -70,6 +70,10 @@ class TestToData(JsonTestCase):
                         "unit": "mm",
                         "formula": "X1 + X2",
                         "confidence": 0.9,
+                        "monteCarlo": {
+                            "status": "Click 'Start' to run Monte Carlo "
+                            "simulation"
+                        },
                     }
                 ],
             },

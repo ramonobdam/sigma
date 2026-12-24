@@ -12,6 +12,9 @@ from ._errors import ValidationError
 from ._inputparameter import InputParameter
 from ._outputparameter import OutputParameter
 
+# The status of Sigma before a simulation (sMonteNotCarloStarted)
+_NOT_STARTED = "Click 'Start' to run Monte Carlo simulation"
+
 # The properties that Sigma can correct, for each class
 _PROPERTIES = {
     InputParameter: (
@@ -206,11 +209,11 @@ def _id_text(item):
 
 
 def _monte_carlo_data(output):
-    # Returns a dictionary with the Monte Carlo results, or an empty one if
-    # they don't exist or are outdated
+    # Returns a dictionary with the Monte Carlo results. If they don't exist or
+    # are outdated, it only has the status, which Sigma shows in its window.
     if output.has_monte_carlo:
         return {"monteCarlo": output._monte_carlo_data}
-    return {}
+    return {"monteCarlo": {"status": _NOT_STARTED}}
 
 
 def _restore_id(item, data, items):

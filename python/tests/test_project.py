@@ -794,11 +794,24 @@ class TestMonteCarlo(SigmaTestCase):
         self.assertNoResults(y)
 
     def test_json_outdated(self):
-        # Outdated results are not included
-        self.y.run_monte_carlo()
+        # Outdated results are not included. The status is that of Sigma before
+        # a simulation, also when there were no results at all.
+        def monte_carlo(text):
+            return json.loads(text)["outputParameters"][0]["monteCarlo"]
+
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            before = monte_carlo(self.project.to_json())
+            self.assertFalse(before["valid"])
+            self.assertIn("Click 'Start'", before["status"])
+            self.y.run_monte_carlo()
+            self.assertTrue(monte_carlo(self.project.to_json())["valid"])
         self.x1.estimate = 11
-        data = json.loads(self.project.to_json())
-        self.assertFalse(data["outputParameters"][0]["monteCarlo"]["valid"])
+        with self.assertWarns(sigma.SigmaWarning) as context:
+            text = self.project.to_json()
+        self.assertEqual(monte_carlo(text), before)
+        self.assertIn("'Y'", str(context.warning))
+        self.assertEqual(context.filename, __file__)
 
     def test_json_invalidFormula(self):
         # Results that don't belong to the formula are not restored
@@ -1186,8 +1199,20 @@ class TestFiles(SigmaTestCase):
         self.project.export_csv(self.csv)
         self.assertIn("Converged", self.csv.read_text(encoding="utf-8"))
         self.x1.estimate = 11
-        self.project.export_csv(self.csv)
+        with self.assertWarns(sigma.SigmaWarning) as context:
+            self.project.export_csv(self.csv)
+        self.assertEqual(context.filename, __file__)
         self.assertNotIn("Converged", self.csv.read_text(encoding="utf-8"))
+
+    def test_save_outdated(self):
+        # The file is saved without the outdated results
+        self.y.run_monte_carlo(digits=1, batch_size=1_000)
+        self.x1.estimate = 11
+        with self.assertWarns(sigma.SigmaWarning) as context:
+            self.project.save(self.path)
+        self.assertEqual(context.filename, __file__)
+        output = sigma.Project.open(self.path).outputs["Y"]
+        self.assertFalse(output.has_monte_carlo)
 
     def test_exportCsv_digits(self):
         for digits, error in (
