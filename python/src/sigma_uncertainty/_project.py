@@ -10,6 +10,7 @@ import uuid
 import warnings
 
 from . import _json, _runner
+from ._checks import checked_whole_number
 from ._correlation import Correlation
 from ._errors import (
     FormulaError,
@@ -28,12 +29,7 @@ from ._outputparameter import OutputParameter
 from ._result import result_from_data
 from ._runner import Deadline
 from ._samplesexport import SamplesExport
-from ._settings import (
-    Settings,
-    monte_carlo_settings,
-    setting_options,
-    whole_number,
-)
+from ._settings import Settings, monte_carlo_settings, setting_options
 
 
 class _NamedObjects(tuple):
@@ -356,7 +352,7 @@ class Project:
             SigmaError: Sigma can't be used.
         """
         path = pathlib.Path(path).absolute()
-        digits = whole_number("digits", digits)
+        digits = checked_whole_number("digits", digits)
         self.validate()
         self._run(f"--csvdigits={digits}", f"--export={path}", "--to-json")
 

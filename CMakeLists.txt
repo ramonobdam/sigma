@@ -309,6 +309,7 @@ add_custom_target( SigmaPythonFiles SOURCES
     python/LICENSE
     python/pyproject.toml
     python/src/sigma_uncertainty/__init__.py
+    python/src/sigma_uncertainty/_checks.py
     python/src/sigma_uncertainty/_correlation.py
     python/src/sigma_uncertainty/_distribution.py
     python/src/sigma_uncertainty/_errors.py

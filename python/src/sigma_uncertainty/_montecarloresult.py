@@ -6,7 +6,7 @@
 
 import dataclasses
 
-from ._result import to_number
+from ._result import number_from_json
 
 
 @dataclasses.dataclass(frozen=True)
@@ -56,22 +56,22 @@ def monte_carlo_result_from_data(data, confidence):
             with valid results.
         confidence: Level of confidence of the output parameter.
     """
-    values = tuple(to_number(value) for value in data["histogramValues"])
-    x_min = to_number(data["histogramXMin"])
-    x_max = to_number(data["histogramXMax"])
+    values = tuple(number_from_json(value) for value in data["histogramValues"])
+    x_min = number_from_json(data["histogramXMin"])
+    x_max = number_from_json(data["histogramXMax"])
     edges = (
         x_min + (x_max - x_min) * index / len(values)
         for index in range(len(values))
     )
     return MonteCarloResult(
-        estimate=to_number(data["mean"]),
-        standard_uncertainty=to_number(data["stdDeviation"]),
+        estimate=number_from_json(data["mean"]),
+        standard_uncertainty=number_from_json(data["stdDeviation"]),
         interval=(
-            to_number(data["lowerBound"]),
-            to_number(data["higherBound"]),
+            number_from_json(data["lowerBound"]),
+            number_from_json(data["higherBound"]),
         ),
         confidence=float(confidence),
-        numerical_tolerance=to_number(data["numericalTolerance"]),
+        numerical_tolerance=number_from_json(data["numericalTolerance"]),
         status=data["status"],
         histogram=Histogram(values=values, edges=(*edges, x_max)),
     )

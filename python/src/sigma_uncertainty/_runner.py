@@ -9,6 +9,7 @@ import subprocess
 import time
 
 from . import _executable
+from ._checks import checked_number
 from ._errors import (
     ProjectFileError,
     SigmaError,
@@ -24,7 +25,6 @@ from ._exitcodes import (
     EXIT_SUCCESS,
     EXIT_USAGE_ERROR,
 )
-from ._projectobject import checked_number
 
 # The operating systems don't support a much longer timeout in seconds, about
 # 23 days

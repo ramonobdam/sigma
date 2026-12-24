@@ -6,8 +6,9 @@
 
 import math
 
+from ._checks import checked_number, checked_text
 from ._distribution import Distribution
-from ._projectobject import ProjectObject, checked_number, checked_text
+from ._projectobject import ProjectObject
 
 
 class InputParameter(ProjectObject):

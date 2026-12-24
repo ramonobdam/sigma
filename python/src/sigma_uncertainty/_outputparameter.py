@@ -4,8 +4,9 @@
 
 """The output parameters of a project"""
 
+from ._checks import checked_number, checked_text
 from ._errors import FormulaError, ResultsNotAvailableError
-from ._projectobject import ProjectObject, checked_number, checked_text
+from ._projectobject import ProjectObject
 from ._runner import Deadline
 from ._samplesexport import SamplesExport
 from ._settings import monte_carlo_settings

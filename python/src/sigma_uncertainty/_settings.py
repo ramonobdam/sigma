@@ -4,7 +4,7 @@
 
 """The settings that are used for the calculations"""
 
-import operator
+from ._checks import checked_whole_number
 
 
 class Settings:
@@ -74,7 +74,7 @@ class Settings:
 
     @mc_digits.setter
     def mc_digits(self, value):
-        self._mc_digits = whole_number("mc_digits", value)
+        self._mc_digits = checked_whole_number("mc_digits", value)
 
     @property
     def mc_batch_size(self):
@@ -83,7 +83,7 @@ class Settings:
 
     @mc_batch_size.setter
     def mc_batch_size(self, value):
-        self._mc_batch_size = whole_number("mc_batch_size", value)
+        self._mc_batch_size = checked_whole_number("mc_batch_size", value)
 
     @property
     def mc_max_batches(self):
@@ -92,7 +92,7 @@ class Settings:
 
     @mc_max_batches.setter
     def mc_max_batches(self, value):
-        self._mc_max_batches = whole_number("mc_max_batches", value)
+        self._mc_max_batches = checked_whole_number("mc_max_batches", value)
 
 
 def setting_options(settings):
@@ -137,26 +137,3 @@ def monte_carlo_settings(settings, digits, batch_size, max_batches):
             settings.mc_max_batches if max_batches is None else max_batches
         ),
     )
-
-
-def whole_number(name, value):
-    """Returns the value of a setting that must be a whole number, as int
-
-    A float without decimals, such as 1e6, is also accepted. Sigma checks the
-    range.
-
-    Args:
-        name: Name of the setting, for the message of the error.
-        value: The value to convert.
-
-    Raises:
-        TypeError: The value is not a whole number.
-    """
-    if isinstance(value, float) and value.is_integer():
-        return int(value)
-    try:
-        return operator.index(value)
-    except TypeError:
-        raise TypeError(
-            f"{name} must be a whole number, not {value!r}"
-        ) from None

@@ -4,8 +4,9 @@
 
 """The correlations between the input parameters of a project"""
 
+from ._checks import checked_number
 from ._inputparameter import InputParameter
-from ._projectobject import ProjectObject, checked_number
+from ._projectobject import ProjectObject
 
 
 class Correlation(ProjectObject):
