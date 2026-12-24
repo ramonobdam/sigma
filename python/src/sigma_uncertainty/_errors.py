@@ -57,6 +57,20 @@ class FormulaError(_OutputParameterError):
         errors: Dictionary with the message for each output parameter.
     """
 
+    @classmethod
+    def for_outputs(cls, errors):
+        """Returns the error with a line for each output parameter
+
+        Args:
+            errors: Dictionary with the message for each output parameter.
+        """
+        lines = (
+            f"Output parameter {output.name!r} has an invalid formula: "
+            f"{message}"
+            for output, message in errors.items()
+        )
+        return cls("\n".join(lines), errors)
+
 
 class SimulationError(_OutputParameterError):
     """A Monte Carlo simulation failed

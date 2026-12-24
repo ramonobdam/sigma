@@ -63,6 +63,22 @@ class TestOutputParameter(unittest.TestCase):
             with self.subTest(name=name):
                 self.assertEqual(getattr(copy, name), getattr(y, name))
 
+    def test_noResult(self):
+        y = sigma.OutputParameter("Y", "X1")
+        self.assertFalse(y.has_result)
+        with self.assertRaises(sigma.ResultsNotAvailableError) as context:
+            y.result
+        self.assertIn("'Y'", str(context.exception))
+        for name in ("result", "has_result"):
+            with self.subTest(name=name):
+                with self.assertRaises(AttributeError):
+                    setattr(y, name, None)
+
+    def test_calculate_noProject(self):
+        y = sigma.OutputParameter("Y", "X1")
+        with self.assertRaises(ValueError):
+            y.calculate()
+
     def test_repr(self):
         self.assertEqual(
             repr(sigma.OutputParameter("Y", "X1", unit="m")),

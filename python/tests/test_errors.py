@@ -87,6 +87,19 @@ class TestErrors(unittest.TestCase):
 
                 self.assertEqual(error_class("Failed").errors, {})
 
+    def test_formulaError_forOutputs(self):
+        # The message has a line for each output parameter
+        errors = {
+            sigma.OutputParameter("Y1", ""): "Measurement function is empty",
+            sigma.OutputParameter("Y2", "X9"): "Undefined symbol: 'X9'",
+        }
+        error = sigma.FormulaError.for_outputs(errors)
+        self.assertEqual(error.errors, errors)
+        first, second = str(error).split("\n")
+        self.assertIn("'Y1'", first)
+        self.assertIn("Measurement function is empty", first)
+        self.assertIn("'Y2'", second)
+
     def test_outputParameterErrors_separate(self):
         # Catching one of them doesn't catch the other
         self.assertFalse(

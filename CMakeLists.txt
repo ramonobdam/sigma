@@ -319,6 +319,7 @@ add_custom_target( SigmaPythonFiles SOURCES
     python/src/sigma_uncertainty/_outputparameter.py
     python/src/sigma_uncertainty/_project.py
     python/src/sigma_uncertainty/_projectobject.py
+    python/src/sigma_uncertainty/_result.py
     python/src/sigma_uncertainty/_runner.py
     python/src/sigma_uncertainty/_settings.py
     python/tests/_support.py
@@ -330,6 +331,7 @@ add_custom_target( SigmaPythonFiles SOURCES
     python/tests/test_outputparameter.py
     python/tests/test_package.py
     python/tests/test_project.py
+    python/tests/test_result.py
     python/tests/test_runner.py
     python/tests/test_settings.py
 )

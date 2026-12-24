@@ -25,11 +25,13 @@ from ._executable import get_executable, set_executable, sigma_version
 from ._inputparameter import InputParameter
 from ._outputparameter import OutputParameter
 from ._project import Project
+from ._result import BudgetComponent, Result
 from ._settings import Settings
 
 __version__ = "0.1.0"
 
 __all__ = [
+    "BudgetComponent",
     "Correlation",
     "Distribution",
     "FormulaError",
@@ -37,6 +39,7 @@ __all__ = [
     "OutputParameter",
     "Project",
     "ProjectFileError",
+    "Result",
     "ResultsNotAvailableError",
     "Settings",
     "SigmaError",

@@ -391,6 +391,173 @@ class TestValidate(SigmaTestCase):
 
 
 @requires_sigma
+class TestCalculate(SigmaTestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.z = sigma.OutputParameter("Z", "X1 - X2")
+        self.project.add(self.z)
+
+    def assertOutdated(self, *outputs):
+        for output in outputs:
+            self.assertFalse(output.has_result)
+            with self.assertRaises(sigma.ResultsNotAvailableError):
+                output.result
+
+    def test_project(self):
+        self.assertOutdated(self.y, self.z)
+        self.assertIsNone(self.project.calculate())
+        self.assertTrue(self.y.has_result)
+        self.assertEqual(self.y.result.estimate, 15)
+        self.assertEqual(self.z.result.estimate, 5)
+
+    def test_output(self):
+        # Returns its own result, and also calculates the others
+        result = self.y.calculate()
+        self.assertEqual(result.estimate, 15)
+        self.assertIs(self.y.result, result)
+        self.assertEqual(self.z.result.estimate, 5)
+
+    def test_empty(self):
+        sigma.Project().calculate()
+
+    def test_invalidFormula(self):
+        # The error contains all invalid formulas, and the results of the
+        # valid ones are available
+        invalid = sigma.OutputParameter("Y2", "X9")
+        self.project.add(invalid)
+        self.z.formula = ""
+        with self.assertRaises(sigma.FormulaError) as context:
+            self.project.calculate()
+        self.assertEqual(set(context.exception.errors), {self.z, invalid})
+        self.assertIn("X9", context.exception.errors[invalid])
+        self.assertEqual(self.y.result.estimate, 15)
+        self.assertOutdated(self.z, invalid)
+
+    def test_invalidFormula_output(self):
+        # Only the formula of the output parameter itself raises an error
+        self.z.formula = "X9"
+        self.assertEqual(self.y.calculate().estimate, 15)
+        with self.assertRaises(sigma.FormulaError) as context:
+            self.z.calculate()
+        self.assertEqual(set(context.exception.errors), {self.z})
+        self.assertTrue(self.y.has_result)
+
+    def test_invalidData(self):
+        self.x1.standard_uncertainty = -1
+        with self.assertRaises(sigma.ValidationError):
+            self.y.calculate()
+        self.assertOutdated(self.y, self.z)
+
+    def test_outdated(self):
+        # Each change of the data that affects Y: only its results are
+        # outdated when Z doesn't use the data
+        self.z.formula = "X2"
+        for item, name, value, both in (
+            (self.x1, "name", "X3", False),
+            (self.x1, "estimate", 11, False),
+            (self.x1, "standard_uncertainty", 0.3, False),
+            (self.x1, "distribution", "uniform", False),
+            (self.x1, "dof", 5, False),
+            (self.x2, "estimate", 11, True),
+            (self.r, "coefficient", 0.1, False),
+            (self.y, "formula", "X1", False),
+            (self.y, "confidence", 0.9, False),
+            (self.project.settings, "truncate_dof", False, True),
+            (
+                self.project,
+                "settings",
+                sigma.Settings(truncate_dof=False),
+                True,
+            ),
+        ):
+            with self.subTest(item=item, name=name):
+                self.project.calculate()
+                before = getattr(item, name)
+                setattr(item, name, value)
+                self.assertOutdated(self.y)
+                self.assertEqual(self.z.has_result, not both)
+
+                # The data is the same as when the results were calculated
+                setattr(item, name, before)
+                self.assertTrue(self.y.has_result)
+                self.assertTrue(self.z.has_result)
+
+    def test_notOutdated(self):
+        # These have no effect on the GUM results
+        self.project.calculate()
+        self.x1.unit = "m"
+        self.y.unit = "m"
+        self.y.name = "Y2"
+        self.project.settings.mc_digits = 1
+        self.project.settings.mc_batch_size = 1000
+        self.project.settings.mc_max_batches = 100
+        self.assertTrue(self.y.has_result)
+
+        # Another input parameter, correlation and output parameter
+        x3 = sigma.InputParameter("X3")
+        r3 = sigma.Correlation(self.x1, x3, 0.5)
+        output = sigma.OutputParameter("Y3", "X3")
+        self.project.add(x3, r3, output)
+        x3.estimate = 2
+        self.assertTrue(self.y.has_result)
+        self.assertFalse(output.has_result)
+        self.project.remove(x3, output)
+        self.assertTrue(self.y.has_result)
+
+    def test_outdated_withoutEffect(self):
+        # Input parameters in the formula that don't contribute to the
+        # uncertainty can still affect the estimate
+        for formula, changes in (
+            ("X1 + X2", {"distribution": "none"}),
+            ("X1 + X2", {"standard_uncertainty": 0}),
+            ("X2 + 0 * X1", {}),
+            ("if( X2 > 0, X2, X1 )", {}),
+        ):
+            with self.subTest(formula=formula, changes=changes):
+                self.x1.distribution = "normal"
+                self.x1.standard_uncertainty = 0.1
+                for name, value in changes.items():
+                    setattr(self.x1, name, value)
+                self.y.formula = formula
+                self.y.calculate()
+                self.x1.estimate += 1
+                self.assertOutdated(self.y)
+
+    def test_removeAndAdd(self):
+        # The order of the objects has no effect
+        self.project.calculate()
+        self.project.remove(self.r)
+        self.assertOutdated(self.y)
+        self.project.remove(self.x1)
+        self.assertOutdated(self.y)
+        self.project.add(self.x1, sigma.Correlation(self.x2, self.x1, 0.5))
+        self.assertTrue(self.y.has_result)
+
+    def test_removedOutput(self):
+        # A removed output parameter loses its results
+        self.project.calculate()
+        self.project.remove(self.y)
+        self.assertOutdated(self.y)
+        self.project.add(self.y)
+        self.assertOutdated(self.y)
+
+    def test_resultDoesNotChange(self):
+        # A stored result remains readable after a change
+        result = self.y.calculate()
+        self.x1.estimate = 20
+        self.x1.name = "Length"
+        self.y.formula = "Length + X2"
+        self.assertEqual(self.y.calculate().estimate, 25)
+        self.assertEqual(result.estimate, 15)
+        self.assertEqual(result.budget[0].name, "X1")
+
+    def test_copy(self):
+        self.project.calculate()
+        self.assertOutdated(self.y.copy())
+
+
+@requires_sigma
 class TestJson(SigmaTestCase):
 
     def test_toJson(self):

@@ -5,14 +5,16 @@
 """The project with its input parameters, correlations and output parameters"""
 
 import json
+import uuid
 import warnings
 
 from . import _json, _runner
 from ._correlation import Correlation
-from ._errors import SigmaWarning, ValidationError
+from ._errors import FormulaError, SigmaWarning, ValidationError
 from ._exitcodes import EXIT_SUCCESS, EXIT_USAGE_ERROR
 from ._inputparameter import InputParameter
 from ._outputparameter import OutputParameter
+from ._result import result_from_data
 from ._settings import Settings, setting_options
 
 
@@ -160,6 +162,9 @@ class Project:
         for item in (*objects, *correlations):
             self._list_of(item).remove(item)
             item._project = None
+            if isinstance(item, OutputParameter):
+                item._result = None
+                item._result_state = None
 
     def validate(self):
         """Validates the project data and settings with Sigma
@@ -173,6 +178,22 @@ class Project:
         """
         self._run("--to-json")
 
+    def calculate(self):
+        """Calculates the GUM results of all output parameters
+
+        The results are in the output parameters. When a formula is invalid,
+        the results of the other output parameters are still calculated.
+
+        Raises:
+            ValidationError: Sigma skipped or corrected an object, or refused
+                a setting.
+            FormulaError: One or more formulas are invalid.
+            SigmaError: Sigma can't be used.
+        """
+        errors = self._calculate()
+        if errors:
+            raise FormulaError.for_outputs(errors)
+
     def to_json(self):
         """Returns the project as text in the JSON format of Sigma
 
@@ -184,7 +205,8 @@ class Project:
                 a setting.
             SigmaError: Sigma can't be used.
         """
-        return self._run("--to-json").stdout
+        completed, _ = self._run("--to-json")
+        return completed.stdout
 
     @classmethod
     def from_json(cls, text, settings=None):
@@ -217,7 +239,7 @@ class Project:
     def _run(self, *arguments):
         # Runs Sigma with the settings and project data, and checks that Sigma
         # accepts them. The arguments include --to-json or --results-json.
-        # Returns the Completed object.
+        # Returns the Completed object and the data in its JSON output.
         objects = (*self._inputs, *self._correlations, *self._outputs)
         completed = _runner.run(
             [*setting_options(self.settings), "--from-json", *arguments],
@@ -231,10 +253,68 @@ class Project:
                 messages=completed.messages,
                 exit_code=completed.exit_code,
             )
-        _json.compare(
-            objects, json.loads(completed.stdout), completed.messages
+        data = json.loads(completed.stdout)
+        _json.compare(objects, data, completed.messages)
+        return completed, data
+
+    def _calculate(self):
+        # Calculates the results of all output parameters. Returns a dictionary
+        # with the message for each output parameter with an invalid formula.
+        _, data = self._run("--results-json")
+        input_names = {item.id: item.name for item in self._inputs}
+        outputs = {item.id: item for item in self._outputs}
+        errors = {}
+        for item in data["outputParameters"]:
+            output = outputs[uuid.UUID(item["Id"])]
+            if item["results"]["valid"]:
+                result = result_from_data(item, input_names)
+                output._result = result
+                output._result_state = self._gum_state(output, result)
+            else:
+                output._result = None
+                output._result_state = None
+                errors[output] = item["results"]["error"]
+        return errors
+
+    def _gum_state(self, output, result):
+        # Returns the data that the result of the output parameter depends on.
+        # The result is outdated when this has changed since the calculation.
+        input_ids = {component.input_id for component in result.budget}
+        return (
+            self._settings.truncate_dof,
+            self._output_state(output, input_ids),
         )
-        return completed
+
+    def _output_state(self, output, input_ids):
+        # Returns the data that affects the output parameter: its formula and
+        # confidence, the input parameters in its formula (with the given ids)
+        # and the correlations between them. The units and the order of the
+        # objects have no effect.
+        return (
+            output.formula,
+            output.confidence,
+            {
+                (
+                    item.id,
+                    item.name,
+                    item.estimate,
+                    item.standard_uncertainty,
+                    item.distribution,
+                    item.dof,
+                )
+                for item in self._inputs
+                if item.id in input_ids
+            },
+            {
+                (
+                    frozenset((item.input_a.id, item.input_b.id)),
+                    item.coefficient,
+                )
+                for item in self._correlations
+                if item.input_a.id in input_ids
+                and item.input_b.id in input_ids
+            },
+        )
 
     def _list_of(self, item):
         # Returns the list for the type of the object
