@@ -9,6 +9,7 @@ import math
 import pathlib
 import unittest
 import warnings
+from unittest import mock
 
 import sigma_uncertainty as sigma
 
@@ -555,6 +556,247 @@ class TestCalculate(SigmaTestCase):
     def test_copy(self):
         self.project.calculate()
         self.assertOutdated(self.y.copy())
+
+
+@requires_sigma
+class TestMonteCarlo(SigmaTestCase):
+
+    def setUp(self):
+        super().setUp()
+        # The simulations of Y and Z converge after 100,000 evaluations
+        self.project.settings = sigma.Settings(
+            mc_digits=1, mc_batch_size=10_000, mc_max_batches=100
+        )
+        self.z = sigma.OutputParameter("Z", "X2")
+        self.project.add(self.z)
+
+    def add_failing(self):
+        # Adds an output parameter with a valid formula, but the square root
+        # of about half of the samples is undefined
+        output = sigma.OutputParameter("Root", "sqrt( X3 )")
+        self.project.add(sigma.InputParameter("X3", 1, 5), output)
+        return output
+
+    def assertNoResults(self, *outputs):
+        for output in outputs:
+            self.assertFalse(output.has_monte_carlo)
+            with self.assertRaises(sigma.ResultsNotAvailableError):
+                output.monte_carlo
+
+    def test_project(self):
+        self.assertNoResults(self.y, self.z)
+        self.assertIsNone(self.project.run_monte_carlo())
+        self.assertAlmostEqual(self.y.monte_carlo.estimate, 15, delta=0.1)
+        self.assertAlmostEqual(self.z.monte_carlo.estimate, 5, delta=0.1)
+
+        # The GUM results are also calculated
+        self.assertEqual(self.y.result.estimate, 15)
+
+    def test_output(self):
+        # Only the simulation of this output parameter
+        result = self.y.run_monte_carlo()
+        self.assertIs(self.y.monte_carlo, result)
+        self.assertNoResults(self.z)
+        self.assertTrue(self.y.has_result)
+        self.assertTrue(self.z.has_result)
+
+        # The results of the other one are kept
+        self.z.run_monte_carlo()
+        self.assertIs(self.y.monte_carlo, result)
+
+    def test_output_name(self):
+        for name in ("α_S", "y1"):
+            with self.subTest(name=name):
+                self.y.name = name
+                result = self.y.run_monte_carlo()
+                self.assertAlmostEqual(result.estimate, 15, delta=0.1)
+
+    def test_empty(self):
+        sigma.Project().run_monte_carlo()
+
+    def test_correlation(self):
+        # The variance is 0.1^2 + 0.2^2 + 2 * 0.5 * 0.1 * 0.2
+        result = self.y.run_monte_carlo(digits=2)
+        self.assertAlmostEqual(
+            result.standard_uncertainty, math.sqrt(0.07), delta=0.01
+        )
+
+    def test_settings(self):
+        # The arguments replace the settings, which don't change
+        for run in (
+            self.y.run_monte_carlo,
+            self.project.run_monte_carlo,
+        ):
+            with self.subTest(run=run):
+                run()
+                before = self.y.monte_carlo
+                run(digits=2, batch_size=20_000, max_batches=1_000)
+                self.assertNotEqual(self.y.monte_carlo, before)
+                self.assertLess(
+                    self.y.monte_carlo.numerical_tolerance,
+                    before.numerical_tolerance,
+                )
+                self.assertEqual(self.project.settings.mc_digits, 1)
+                self.assertEqual(self.project.settings.mc_batch_size, 10_000)
+                self.assertEqual(self.project.settings.mc_max_batches, 100)
+
+    def test_settings_invalid(self):
+        for run in (
+            self.y.run_monte_carlo,
+            self.project.run_monte_carlo,
+        ):
+            with self.subTest(run=run):
+                with self.assertRaises(sigma.ValidationError):
+                    run(digits=4)
+                with self.assertRaises(TypeError):
+                    run(batch_size="1000")
+                with self.assertRaises(TypeError):
+                    run(1)  # Only by name
+
+    def test_failed(self):
+        # The other simulations still run
+        root = self.add_failing()
+        with self.assertRaises(sigma.SimulationError) as context:
+            self.project.run_monte_carlo()
+        error = context.exception
+        self.assertEqual(set(error.errors), {root})
+        self.assertIn("X3", error.errors[root])
+        self.assertIn("'Root'", str(error))
+        self.assertEqual(error.exit_code, 4)
+        self.assertNoResults(root)
+        self.assertTrue(root.has_result)
+        self.assertTrue(self.y.has_monte_carlo)
+        self.assertTrue(self.z.has_monte_carlo)
+
+        with self.assertRaises(sigma.SimulationError) as context:
+            root.run_monte_carlo()
+        self.assertEqual(set(context.exception.errors), {root})
+
+    def test_notConverged(self):
+        # The message has the number of evaluations, and the earlier results
+        # are removed, as in Sigma
+        self.y.run_monte_carlo()
+        with self.assertRaises(sigma.SimulationError) as context:
+            self.y.run_monte_carlo(digits=3, batch_size=100, max_batches=10)
+        self.assertRegex(
+            context.exception.errors[self.y], "Not converged after [0-9,]+"
+        )
+        self.assertNoResults(self.y)
+
+    def test_invalidFormula(self):
+        # The error contains the invalid formulas and the failed simulations,
+        # and the other results are available
+        root = self.add_failing()
+        self.z.formula = "X9"
+        with self.assertRaises(sigma.FormulaError) as context:
+            self.project.run_monte_carlo()
+        errors = context.exception.errors
+        self.assertEqual(set(errors), {self.z, root})
+        self.assertIn("X9", errors[self.z])
+        self.assertTrue(self.y.has_monte_carlo)
+        self.assertNoResults(self.z, root)
+
+    def test_invalidFormula_output(self):
+        # Only its own formula raises an error, before the simulation starts
+        self.z.formula = "X9"
+        self.y.run_monte_carlo()
+        with mock.patch.object(self.project, "_run_monte_carlo") as run:
+            with self.assertRaises(sigma.FormulaError) as context:
+                self.z.run_monte_carlo()
+        run.assert_not_called()
+        self.assertEqual(set(context.exception.errors), {self.z})
+
+    def test_invalidData(self):
+        # Reported before a simulation starts
+        self.x1.standard_uncertainty = -1
+        with mock.patch.object(self.project, "_run_monte_carlo") as run:
+            with self.assertRaises(sigma.ValidationError):
+                self.y.run_monte_carlo()
+            with self.assertRaises(sigma.ValidationError):
+                self.project.run_monte_carlo()
+        run.assert_not_called()
+
+    def test_outdated(self):
+        # Only the results that are affected by the change
+        self.project.run_monte_carlo()
+        for item, name, value, z_outdated in (
+            (self.x1, "estimate", 11, False),
+            (self.x1, "distribution", "uniform", False),
+            (self.x2, "standard_uncertainty", 0.3, True),
+            (self.r, "coefficient", 0.1, False),
+            (self.y, "formula", "X1", False),
+            (self.y, "confidence", 0.9, False),
+        ):
+            with self.subTest(item=item, name=name):
+                before = getattr(item, name)
+                setattr(item, name, value)
+                self.assertNoResults(self.y)
+                self.assertEqual(self.z.has_monte_carlo, not z_outdated)
+                setattr(item, name, before)
+                self.assertTrue(self.y.has_monte_carlo)
+
+    def test_notOutdated(self):
+        # A simulation doesn't use truncate_dof, unlike the GUM results
+        self.project.run_monte_carlo()
+        self.y.name = "Y2"
+        self.y.unit = "m"
+        self.project.settings = sigma.Settings(truncate_dof=False)
+        self.project.calculate()
+        self.assertTrue(self.y.has_monte_carlo)
+
+    def test_removedOutput(self):
+        result = self.y.run_monte_carlo()
+        self.assertNoResults(self.y.copy())
+        self.project.remove(self.y)
+        self.assertNoResults(self.y)
+        self.project.add(self.y)
+        self.assertNoResults(self.y)
+
+        # A stored result remains readable
+        self.assertAlmostEqual(result.estimate, 15, delta=0.1)
+
+    def test_json(self):
+        # The results are restored, with the same values
+        self.y.run_monte_carlo()
+        other = sigma.Project.from_json(self.project.to_json())
+        y, z = other.outputs
+        self.assertEqual(y.monte_carlo, self.y.monte_carlo)
+        self.assertNoResults(z)
+        self.assertFalse(y.has_result)
+        self.assertEqual(
+            json.loads(other.to_json()), json.loads(self.project.to_json())
+        )
+
+        # And outdated by the same changes
+        other.inputs["X1"].unit = "m"
+        self.assertTrue(y.has_monte_carlo)
+        other.inputs["X1"].estimate = 11
+        self.assertNoResults(y)
+
+    def test_json_outdated(self):
+        # Outdated results are not included
+        self.y.run_monte_carlo()
+        self.x1.estimate = 11
+        data = json.loads(self.project.to_json())
+        self.assertFalse(data["outputParameters"][0]["monteCarlo"]["valid"])
+
+    def test_json_invalidFormula(self):
+        # Results that don't belong to the formula are not restored
+        self.y.run_monte_carlo()
+        data = json.loads(self.project.to_json())
+        data["outputParameters"][0]["formula"] = "X9"
+        project = sigma.Project.from_json(json.dumps(data))
+        self.assertNoResults(project.outputs["Y"])
+
+    def test_json_duplicateId(self):
+        self.y.run_monte_carlo()
+        data = json.loads(self.project.to_json())
+        data["correlations"] = []
+        first, second = data["inputParameters"]
+        second["Id"] = first["Id"]
+        with self.assertWarns(sigma.SigmaWarning):
+            project = sigma.Project.from_json(json.dumps(data))
+        self.assertNoResults(project.outputs["Y"])
 
 
 @requires_sigma

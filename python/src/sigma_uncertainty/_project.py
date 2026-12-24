@@ -10,12 +10,22 @@ import warnings
 
 from . import _json, _runner
 from ._correlation import Correlation
-from ._errors import FormulaError, SigmaWarning, ValidationError
-from ._exitcodes import EXIT_SUCCESS, EXIT_USAGE_ERROR
+from ._errors import (
+    FormulaError,
+    SigmaWarning,
+    SimulationError,
+    ValidationError,
+)
+from ._exitcodes import (
+    EXIT_SIMULATION_ERROR,
+    EXIT_SUCCESS,
+    EXIT_USAGE_ERROR,
+)
 from ._inputparameter import InputParameter
+from ._montecarloresult import monte_carlo_result_from_data
 from ._outputparameter import OutputParameter
 from ._result import result_from_data
-from ._settings import Settings, setting_options
+from ._settings import Settings, monte_carlo_settings, setting_options
 
 
 class _NamedObjects(tuple):
@@ -163,8 +173,7 @@ class Project:
             self._list_of(item).remove(item)
             item._project = None
             if isinstance(item, OutputParameter):
-                item._result = None
-                item._result_state = None
+                item._clear_results()
 
     def validate(self):
         """Validates the project data and settings with Sigma
@@ -194,11 +203,41 @@ class Project:
         if errors:
             raise FormulaError.for_outputs(errors)
 
+    def run_monte_carlo(
+        self, *, digits=None, batch_size=None, max_batches=None
+    ):
+        """Runs the Monte Carlo simulations of all output parameters
+
+        The results are in the output parameters, and the GUM results are
+        calculated as well. The data is validated before the simulations start.
+        When a simulation fails, the others still run.
+
+        Args:
+            digits: Replaces mc_digits of the settings for this call.
+            batch_size: Replaces mc_batch_size of the settings for this call.
+            max_batches: Replaces mc_max_batches of the settings for this
+                call.
+
+        Raises:
+            TypeError: A value has the wrong type.
+            ValidationError: Sigma skipped or corrected an object, or refused
+                a setting.
+            FormulaError: One or more formulas are invalid.
+            SimulationError: All formulas are valid, but one or more
+                simulations failed.
+            SigmaError: Sigma can't be used.
+        """
+        settings = monte_carlo_settings(
+            self._settings, digits, batch_size, max_batches
+        )
+        self._calculate(settings)
+        self._run_monte_carlo(self._outputs, settings, "--run-all")
+
     def to_json(self):
         """Returns the project as text in the JSON format of Sigma
 
-        The project is validated first, see validate(). The settings are not
-        included.
+        The project is validated first, see validate(). The text contains the
+        Monte Carlo results that are not outdated, but not the settings.
 
         Raises:
             ValidationError: Sigma skipped or corrected an object, or refused
@@ -214,7 +253,8 @@ class Project:
 
         A SigmaWarning is given for each object that Sigma skips or corrects,
         or that has the same id as another object. The project contains the
-        data as loaded by Sigma.
+        data as loaded by Sigma, with the Monte Carlo results. These are not
+        restored when objects have the same id.
 
         Args:
             text: The project data, e.g. of to_json().
@@ -229,22 +269,37 @@ class Project:
         if not isinstance(text, str):
             raise TypeError(f"text must be text, not {type(text).__name__}")
         project = cls(settings)
-        completed = _runner.run(["--from-json", "--to-json"], text)
-        objects, messages = _json.from_data(json.loads(completed.stdout))
+        completed = _runner.run(["--from-json", "--results-json"], text)
+        data = json.loads(completed.stdout)
+        objects, messages = _json.from_data(data)
         for message in (*completed.messages, *messages):
             warnings.warn(message, SigmaWarning, stacklevel=2)
         project.add(*objects)
+        if not messages:
+            # Otherwise the ids don't tell which input parameters are used
+            for output, item in zip(
+                project._outputs, data["outputParameters"]
+            ):
+                project._restore_monte_carlo(output, item)
         return project
 
-    def _run(self, *arguments):
-        # Runs Sigma with the settings and project data, and checks that Sigma
-        # accepts them. The arguments include --to-json or --results-json.
-        # Returns the Completed object and the data in its JSON output.
+    def _run(self, *arguments, settings=None):
+        # Runs Sigma with the project data and the settings, by default those
+        # of the project, and checks that Sigma accepts them. The arguments
+        # include --to-json or --results-json. A failed simulation doesn't
+        # raise an error. Returns the Completed object and the data in its JSON
+        # output.
         objects = (*self._inputs, *self._correlations, *self._outputs)
         completed = _runner.run(
-            [*setting_options(self.settings), "--from-json", *arguments],
+            [
+                *setting_options(settings or self._settings),
+                "--from-json",
+                *arguments,
+            ],
             json.dumps(_json.to_data(objects)),
-            accepted=(EXIT_SUCCESS, EXIT_USAGE_ERROR),
+            accepted=(
+                EXIT_SUCCESS, EXIT_USAGE_ERROR, EXIT_SIMULATION_ERROR
+            ),
         )
         if completed.exit_code == EXIT_USAGE_ERROR:
             # The other options and the JSON data are always valid
@@ -257,10 +312,11 @@ class Project:
         _json.compare(objects, data, completed.messages)
         return completed, data
 
-    def _calculate(self):
-        # Calculates the results of all output parameters. Returns a dictionary
-        # with the message for each output parameter with an invalid formula.
-        _, data = self._run("--results-json")
+    def _calculate(self, settings=None):
+        # Calculates the GUM results of all output parameters. Returns a
+        # dictionary with the message for each output parameter with an invalid
+        # formula.
+        _, data = self._run("--results-json", settings=settings)
         input_names = {item.id: item.name for item in self._inputs}
         outputs = {item.id: item for item in self._outputs}
         errors = {}
@@ -275,6 +331,79 @@ class Project:
                 output._result_state = None
                 errors[output] = item["results"]["error"]
         return errors
+
+    def _run_monte_carlo(self, outputs, settings, option):
+        # Runs the simulations of the output parameters with --run or
+        # --run-all, and raises an error if any of them fails. The GUM results
+        # must be calculated first.
+        #
+        # The states are read before the simulations, which can take long
+        states = {
+            output: self._monte_carlo_state(
+                output,
+                (item.input_id for item in output._result.budget),
+            )
+            for output in outputs
+            if output._result is not None
+        }
+        completed, data = self._run(
+            option, "--results-json", settings=settings
+        )
+        items = {
+            uuid.UUID(item["Id"]): item for item in data["outputParameters"]
+        }
+        formula_errors = {}
+        simulation_errors = {}
+        for output in outputs:
+            item = items[output.id]
+            if not item["results"]["valid"]:
+                formula_errors[output] = item["results"]["error"]
+            elif not item["monteCarlo"]["valid"]:
+                simulation_errors[output] = item["monteCarlo"]["status"]
+            else:
+                self._set_monte_carlo(output, item, states[output])
+                continue
+            self._set_monte_carlo(output, None, None)
+        if formula_errors or simulation_errors:
+            error_class = FormulaError if formula_errors else SimulationError
+            raise error_class.for_outputs(
+                formula_errors,
+                simulation_errors,
+                exit_code=completed.exit_code,
+                messages=completed.messages,
+            )
+
+    def _restore_monte_carlo(self, output, item):
+        # Sets the Monte Carlo results in the data of the output parameter, if
+        # it has any. The input parameters are unknown with an invalid formula.
+        if item["monteCarlo"]["valid"] and item["results"]["valid"]:
+            input_ids = (
+                uuid.UUID(component["IdInputParameter"])
+                for component in item["results"]["components"]
+            )
+            self._set_monte_carlo(
+                output, item, self._monte_carlo_state(output, input_ids)
+            )
+
+    @staticmethod
+    def _set_monte_carlo(output, item, state):
+        # Sets the Monte Carlo results in the data of the output parameter, or
+        # removes them when item is None
+        if item is None:
+            output._monte_carlo = None
+            output._monte_carlo_data = None
+        else:
+            output._monte_carlo_data = item["monteCarlo"]
+            output._monte_carlo = monte_carlo_result_from_data(
+                item["monteCarlo"], item["confidence"]
+            )
+        output._monte_carlo_state = state
+
+    def _monte_carlo_state(self, output, input_ids):
+        # Returns the ids of the input parameters in the formula and the data
+        # that the Monte Carlo results depend on
+        input_ids = frozenset(input_ids)
+        return input_ids, self._output_state(output, input_ids)
 
     def _gum_state(self, output, result):
         # Returns the data that the result of the output parameter depends on.

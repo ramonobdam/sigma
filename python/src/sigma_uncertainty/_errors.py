@@ -49,27 +49,51 @@ class _OutputParameterError(SigmaError):
         super().__init__(message, exit_code=exit_code, messages=messages)
         self.errors = dict(errors or {})
 
+    @classmethod
+    def for_outputs(
+        cls,
+        formula_errors,
+        simulation_errors=None,
+        *,
+        exit_code=None,
+        messages=(),
+    ):
+        """Returns the error with a line for each output parameter
+
+        Args:
+            formula_errors: Dictionary with the message for each output
+                parameter with an invalid formula.
+            simulation_errors: Dictionary with the message for each output
+                parameter with a failed simulation.
+            exit_code: Exit code of Sigma.
+            messages: The messages of Sigma.
+        """
+        simulation_errors = simulation_errors or {}
+        lines = [
+            f"Output parameter {output.name!r} has an invalid formula: "
+            f"{message}"
+            for output, message in formula_errors.items()
+        ]
+        lines += [
+            "The Monte Carlo simulation of output parameter "
+            f"{output.name!r} failed: {message}"
+            for output, message in simulation_errors.items()
+        ]
+        return cls(
+            "\n".join(lines),
+            {**formula_errors, **simulation_errors},
+            exit_code=exit_code,
+            messages=messages,
+        )
+
 
 class FormulaError(_OutputParameterError):
     """An output parameter has an invalid formula
 
     Attributes:
-        errors: Dictionary with the message for each output parameter.
+        errors: Dictionary with the message for each output parameter. It also
+            contains the simulations that failed for another reason.
     """
-
-    @classmethod
-    def for_outputs(cls, errors):
-        """Returns the error with a line for each output parameter
-
-        Args:
-            errors: Dictionary with the message for each output parameter.
-        """
-        lines = (
-            f"Output parameter {output.name!r} has an invalid formula: "
-            f"{message}"
-            for output, message in errors.items()
-        )
-        return cls("\n".join(lines), errors)
 
 
 class SimulationError(_OutputParameterError):

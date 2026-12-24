@@ -6,6 +6,7 @@
 
 from ._errors import FormulaError, ResultsNotAvailableError
 from ._projectobject import ProjectObject, checked_number, checked_text
+from ._settings import monte_carlo_settings
 
 
 class OutputParameter(ProjectObject):
@@ -27,6 +28,9 @@ class OutputParameter(ProjectObject):
     __slots__ = (
         "_confidence",
         "_formula",
+        "_monte_carlo",
+        "_monte_carlo_data",
+        "_monte_carlo_state",
         "_name",
         "_result",
         "_result_state",
@@ -39,10 +43,7 @@ class OutputParameter(ProjectObject):
         self.formula = formula
         self.unit = unit
         self.confidence = confidence
-        # The last result and the data that it was calculated with, set by
-        # Project
-        self._result = None
-        self._result_state = None
+        self._clear_results()
 
     def __repr__(self):
         return (
@@ -110,6 +111,31 @@ class OutputParameter(ProjectObject):
             f"{reason}: use calculate() first"
         )
 
+    @property
+    def has_monte_carlo(self):
+        """True if monte_carlo is available and not outdated"""
+        if self._monte_carlo is None:
+            return False
+        input_ids, state = self._monte_carlo_state
+        return state == self._project._output_state(self, input_ids)
+
+    @property
+    def monte_carlo(self):
+        """The Monte Carlo results, a MonteCarloResult object
+
+        Raises:
+            ResultsNotAvailableError: The simulation has not run yet or
+                failed, or its results are outdated because of a change in the
+                project.
+        """
+        if self.has_monte_carlo:
+            return self._monte_carlo
+        reason = "not available" if self._monte_carlo is None else "outdated"
+        raise ResultsNotAvailableError(
+            f"The Monte Carlo results of output parameter {self.name!r} are "
+            f"{reason}: use run_monte_carlo() first"
+        )
+
     def calculate(self):
         """Calculates the GUM results and returns the Result object
 
@@ -123,14 +149,40 @@ class OutputParameter(ProjectObject):
             FormulaError: The formula is invalid.
             SigmaError: Sigma can't be used.
         """
-        if self._project is None:
-            raise ValueError(
-                f"Output parameter {self.name!r} doesn't belong to a project"
-            )
-        errors = self._project._calculate()
-        if self in errors:
-            raise FormulaError.for_outputs({self: errors[self]})
+        self._calculate()
         return self._result
+
+    def run_monte_carlo(
+        self, *, digits=None, batch_size=None, max_batches=None
+    ):
+        """Runs the Monte Carlo simulation and returns the MonteCarloResult
+
+        The GUM results of all output parameters are calculated as well. The
+        data and the formula are checked before the simulation starts.
+
+        Args:
+            digits: Replaces mc_digits of the settings for this call.
+            batch_size: Replaces mc_batch_size of the settings for this call.
+            max_batches: Replaces mc_max_batches of the settings for this
+                call.
+
+        Raises:
+            TypeError: A value has the wrong type.
+            ValueError: The output parameter doesn't belong to a project.
+            ValidationError: Sigma skipped or corrected an object, or refused
+                a setting.
+            FormulaError: The formula is invalid.
+            SimulationError: The simulation failed, e.g. because it didn't
+                converge.
+            SigmaError: Sigma can't be used.
+        """
+        self._check_project()
+        settings = monte_carlo_settings(
+            self._project.settings, digits, batch_size, max_batches
+        )
+        self._calculate(settings)
+        self._project._run_monte_carlo([self], settings, f"--run={self.name}")
+        return self._monte_carlo
 
     def copy(self):
         """Returns a copy with a new id, without results and project"""
@@ -140,3 +192,28 @@ class OutputParameter(ProjectObject):
             unit=self.unit,
             confidence=self.confidence,
         )
+
+    def _calculate(self, settings=None):
+        # Calculates the GUM results of all output parameters. Only the invalid
+        # formula of this one raises an error.
+        self._check_project()
+        errors = self._project._calculate(settings)
+        if self in errors:
+            raise FormulaError.for_outputs({self: errors[self]})
+
+    def _check_project(self):
+        if self._project is None:
+            raise ValueError(
+                f"Output parameter {self.name!r} doesn't belong to a project"
+            )
+
+    def _clear_results(self):
+        # The results are set by Project, with the data that they were
+        # calculated with. The state of the Monte Carlo results starts with the
+        # ids of the input parameters in the formula. The data in the JSON
+        # format is kept for Sigma, e.g. to save the project.
+        self._result = None
+        self._result_state = None
+        self._monte_carlo = None
+        self._monte_carlo_data = None
+        self._monte_carlo_state = None

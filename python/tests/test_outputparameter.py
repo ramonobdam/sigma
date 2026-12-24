@@ -74,6 +74,22 @@ class TestOutputParameter(unittest.TestCase):
                 with self.assertRaises(AttributeError):
                     setattr(y, name, None)
 
+    def test_noMonteCarlo(self):
+        y = sigma.OutputParameter("Y", "X1")
+        self.assertFalse(y.has_monte_carlo)
+        with self.assertRaises(sigma.ResultsNotAvailableError) as context:
+            y.monte_carlo
+        self.assertIn("'Y'", str(context.exception))
+        for name in ("monte_carlo", "has_monte_carlo"):
+            with self.subTest(name=name):
+                with self.assertRaises(AttributeError):
+                    setattr(y, name, None)
+
+    def test_runMonteCarlo_noProject(self):
+        y = sigma.OutputParameter("Y", "X1")
+        with self.assertRaises(ValueError):
+            y.run_monte_carlo()
+
     def test_calculate_noProject(self):
         y = sigma.OutputParameter("Y", "X1")
         with self.assertRaises(ValueError):

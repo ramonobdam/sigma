@@ -100,6 +100,24 @@ class TestErrors(unittest.TestCase):
         self.assertIn("Measurement function is empty", first)
         self.assertIn("'Y2'", second)
 
+    def test_formulaError_withSimulations(self):
+        # The simulations that failed for another reason are not lost
+        invalid = sigma.OutputParameter("Y1", "X9")
+        failed = sigma.OutputParameter("Y2", "X1")
+        error = sigma.FormulaError.for_outputs(
+            {invalid: "Undefined symbol"},
+            {failed: "Not converged"},
+            exit_code=4,
+            messages=["message"],
+        )
+        self.assertEqual(
+            error.errors,
+            {invalid: "Undefined symbol", failed: "Not converged"},
+        )
+        self.assertIn("'Y2' failed: Not converged", str(error))
+        self.assertEqual(error.exit_code, 4)
+        self.assertEqual(error.messages, ("message",))
+
     def test_outputParameterErrors_separate(self):
         # Catching one of them doesn't catch the other
         self.assertFalse(

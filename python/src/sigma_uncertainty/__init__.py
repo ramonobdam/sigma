@@ -23,6 +23,7 @@ from ._errors import (
 )
 from ._executable import get_executable, set_executable, sigma_version
 from ._inputparameter import InputParameter
+from ._montecarloresult import Histogram, MonteCarloResult
 from ._outputparameter import OutputParameter
 from ._project import Project
 from ._result import BudgetComponent, Result
@@ -35,7 +36,9 @@ __all__ = [
     "Correlation",
     "Distribution",
     "FormulaError",
+    "Histogram",
     "InputParameter",
+    "MonteCarloResult",
     "OutputParameter",
     "Project",
     "ProjectFileError",

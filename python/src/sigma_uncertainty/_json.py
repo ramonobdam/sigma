@@ -69,6 +69,7 @@ def to_data(objects):
                 "unit": item.unit,
                 "formula": item.formula,
                 "confidence": item.confidence,
+                **_monte_carlo_data(item),
             }
             for item in objects
             if isinstance(item, OutputParameter)
@@ -193,6 +194,14 @@ def _check_values(objects):
 def _id_text(item):
     # Returns the id with braces, as in Sigma
     return f"{{{item.id}}}"
+
+
+def _monte_carlo_data(output):
+    # Returns a dictionary with the Monte Carlo results, or an empty one if
+    # they don't exist or are outdated
+    if output.has_monte_carlo:
+        return {"monteCarlo": output._monte_carlo_data}
+    return {}
 
 
 def _restore_id(item, data, items):

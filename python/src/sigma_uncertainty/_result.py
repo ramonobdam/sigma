@@ -82,17 +82,17 @@ def result_from_data(data, input_names):
         input_names: Dictionary with the names of the input parameters by id.
     """
     results = data["results"]
-    standard_uncertainty = _number(results["standardUncertainty"])
-    effective_dof = _number(results["effectiveDOF"])
+    standard_uncertainty = to_number(results["standardUncertainty"])
+    effective_dof = to_number(results["effectiveDOF"])
     if math.isnan(effective_dof) and not math.isnan(standard_uncertainty):
         # JSON has no infinity
         effective_dof = math.inf
     return Result(
-        estimate=_number(results["estimate"]),
+        estimate=to_number(results["estimate"]),
         standard_uncertainty=standard_uncertainty,
         effective_dof=effective_dof,
-        coverage_factor=_number(results["coverageFactor"]),
-        expanded_uncertainty=_number(results["expandedUncertainty"]),
+        coverage_factor=to_number(results["coverageFactor"]),
+        expanded_uncertainty=to_number(results["expandedUncertainty"]),
         confidence=float(data["confidence"]),
         budget=tuple(
             _component_from_data(component, input_names)
@@ -106,15 +106,17 @@ def _component_from_data(data, input_names):
     return BudgetComponent(
         input_id=input_id,
         name=input_names[input_id],
-        sensitivity=_number(data["sensitivity"]),
-        uncertainty=_number(data["component"]),
-        variance_contribution=_number(data["varianceContribution"]),
-        correlation_contribution=_number(data["correlationContribution"]),
-        total_contribution=_number(data["totalContribution"]),
+        sensitivity=to_number(data["sensitivity"]),
+        uncertainty=to_number(data["component"]),
+        variance_contribution=to_number(data["varianceContribution"]),
+        correlation_contribution=to_number(data["correlationContribution"]),
+        total_contribution=to_number(data["totalContribution"]),
     )
 
 
-def _number(value):
-    # Returns a number of Sigma as float. Numbers that aren't finite are null
-    # in JSON, which is None in Python.
+def to_number(value):
+    """Returns a number in the JSON data as float
+
+    Numbers that aren't finite are null in JSON, which is None in Python.
+    """
     return math.nan if value is None else float(value)

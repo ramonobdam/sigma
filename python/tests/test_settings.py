@@ -74,6 +74,20 @@ class TestSettings(unittest.TestCase):
         settings.truncate_dof = False
         self.assertEqual(_settings.setting_options(settings)[1], "false")
 
+    def test_monteCarloSettings(self):
+        # None keeps the value of the settings, which don't change
+        settings = sigma.Settings(truncate_dof=False, mc_batch_size=500)
+        other = _settings.monte_carlo_settings(settings, 1, None, 20)
+        self.assertIs(other.truncate_dof, False)
+        self.assertEqual(other.mc_digits, 1)
+        self.assertEqual(other.mc_batch_size, 500)
+        self.assertEqual(other.mc_max_batches, 20)
+        self.assertEqual(settings.mc_digits, 2)
+
+        # Not None, so not ignored
+        other = _settings.monte_carlo_settings(settings, 0, None, None)
+        self.assertEqual(other.mc_digits, 0)
+
     def test_unknownSetting(self):
         # A typing error in a setting is not ignored
         settings = sigma.Settings()

@@ -115,6 +115,30 @@ def setting_options(settings):
     ]
 
 
+def monte_carlo_settings(settings, digits, batch_size, max_batches):
+    """Returns a copy of the settings for one call of run_monte_carlo()
+
+    Args:
+        settings: Settings object.
+        digits: Replaces mc_digits, unless it's None.
+        batch_size: Replaces mc_batch_size, unless it's None.
+        max_batches: Replaces mc_max_batches, unless it's None.
+
+    Raises:
+        TypeError: A value has the wrong type.
+    """
+    return Settings(
+        truncate_dof=settings.truncate_dof,
+        mc_digits=settings.mc_digits if digits is None else digits,
+        mc_batch_size=(
+            settings.mc_batch_size if batch_size is None else batch_size
+        ),
+        mc_max_batches=(
+            settings.mc_max_batches if max_batches is None else max_batches
+        ),
+    )
+
+
 def _whole_number(name, value):
     # Returns value as int. A float without decimals, such as 1e6, is also
     # accepted.
