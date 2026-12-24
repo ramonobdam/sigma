@@ -8,11 +8,15 @@ import math
 
 from ._checks import checked_number, checked_text
 from ._distribution import Distribution
+from ._expression import Operand, parameter_expression
 from ._projectobject import ProjectObject
 
 
-class InputParameter(ProjectObject):
+class InputParameter(ProjectObject, Operand):
     """An input parameter of the measurement functions
+
+    It can be used in an expression for the formula of an output parameter,
+    such as 2 * x1.
 
     Sigma checks the values when the project is validated or calculated.
 
@@ -129,3 +133,6 @@ class InputParameter(ProjectObject):
             distribution=self.distribution,
             dof=self.dof,
         )
+
+    def _expression(self):
+        return parameter_expression(self)

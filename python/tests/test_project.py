@@ -922,6 +922,110 @@ class TestJson(SigmaTestCase):
 
 
 @requires_sigma
+class TestExpressions(SigmaTestCase):
+    # Formulas that are an expression of input parameters
+
+    def setUp(self):
+        super().setUp()
+        self.y.formula = 2 * self.x1 + self.x2
+
+    def assertForeign(self, method, name):
+        # The error has the name of the input parameter outside the project
+        with self.assertRaises(sigma.FormulaError) as context:
+            method()
+        message = context.exception.errors[self.y]
+        self.assertIn("not in the project", message)
+        self.assertIn(repr(name), message)
+
+    def test_calculate(self):
+        expression = self.y.calculate()
+        self.y.formula = "2 * X1 + X2"
+        self.assertTrue(self.y.has_result)
+        self.assertEqual(self.y.calculate(), expression)
+
+    def test_monteCarlo(self):
+        result = self.y.run_monte_carlo(digits=1)
+        self.assertAlmostEqual(result.estimate, 25, delta=0.1)
+
+    def test_rename(self):
+        # The result is outdated, because the budget contains the name
+        self.y.calculate()
+        self.x1.name = "Length"
+        self.assertFalse(self.y.has_result)
+        self.project.validate()
+        result = self.y.calculate()
+        self.assertEqual(result.estimate, 25)
+        self.assertEqual(result.budget[0].name, "Length")
+
+    def test_swapNames(self):
+        self.x1.name, self.x2.name = "X2", "X1"
+        self.assertEqual(self.y.calculate().estimate, 25)
+
+    def test_saveAndOpen(self):
+        # The formula is text in the file
+        path = self.folder / "project.sig"
+        self.project.save(path)
+        project = sigma.Project.open(path)
+        output = project.outputs["Y"]
+        self.assertEqual(output.formula, "2 * X1 + X2")
+        self.assertEqual(output.result.estimate, 25)
+
+    def test_notInProject(self):
+        self.y.calculate()
+        self.project.remove(self.x2)
+        self.assertFalse(self.y.has_result)
+        for method in (
+            self.project.calculate,
+            self.project.run_monte_carlo,
+            self.y.calculate,
+            self.y.run_monte_carlo,
+        ):
+            with self.subTest(method=method):
+                self.assertForeign(method, "X2")
+        # The project can be saved, as with an invalid formula in text
+        self.project.validate()
+        path = self.folder / "project.sig"
+        self.project.save(path)
+        output = sigma.Project.open(path).outputs["Y"]
+        self.assertEqual(output.formula, "2 * X1 + X2")
+        self.assertFalse(output.has_result)
+
+    def test_sameName(self):
+        # Another input parameter with the same name is not used
+        z = sigma.OutputParameter("Z", "X1")
+        self.project.add(z)
+        self.project.calculate()
+        self.project.remove(self.x2)
+        self.project.add(sigma.InputParameter("x2", 100, 1))
+        self.assertFalse(self.y.has_result)
+        path = self.folder / "project.sig"
+        for method in (
+            self.project.calculate,
+            self.project.run_monte_carlo,
+            self.y.calculate,
+            self.project.to_json,
+            lambda: self.project.save(path),
+            lambda: self.project.export_csv(path),
+        ):
+            with self.subTest(method=method):
+                self.assertForeign(method, "X2")
+        self.assertFalse(path.exists())
+        self.assertTrue(z.has_result)
+        self.assertTrue(z.has_monte_carlo)
+
+    def test_otherProject(self):
+        # The input parameter with the same name is in another project
+        other = sigma.Project()
+        copy = self.y.copy()
+        other.add(self.x1.copy(), self.x2.copy(), copy)
+        with self.assertRaises(sigma.FormulaError) as context:
+            other.calculate()
+        self.assertIn("'X1', 'X2'", context.exception.errors[copy])
+        copy.formula = other.inputs["X1"] + other.inputs["X2"]
+        self.assertEqual(copy.calculate().estimate, 15)
+
+
+@requires_sigma
 class TestFiles(SigmaTestCase):
 
     def setUp(self):

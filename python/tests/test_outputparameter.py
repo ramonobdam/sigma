@@ -49,6 +49,17 @@ class TestOutputParameter(unittest.TestCase):
                 self.assertIn(name, str(context.exception))
                 self.assertEqual(getattr(y, name), before)
 
+    def test_expression(self):
+        # An input parameter can be the whole formula
+        x1 = sigma.InputParameter("X1", 10, 0.1)
+        for formula, text in ((x1, "X1"), (x1 + 1, "X1 + 1")):
+            with self.subTest(text=text):
+                y = sigma.OutputParameter("Y", formula)
+                self.assertIsInstance(y.formula, sigma.Expression)
+                self.assertEqual(str(y.formula), text)
+                self.assertIs(y.copy().formula, y.formula)
+                self.assertIn(repr(text), repr(y))
+
     def test_readOnly(self):
         y = sigma.OutputParameter("Y", "X1")
         with self.assertRaises(AttributeError):

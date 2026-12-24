@@ -22,6 +22,36 @@ from ._errors import (
     ValidationError,
 )
 from ._executable import get_executable, set_executable, sigma_version
+from ._expression import Expression
+from ._functions import (
+    acos,
+    acosh,
+    asin,
+    asinh,
+    atan,
+    atan2,
+    atanh,
+    cos,
+    cosh,
+    degrees,
+    erf,
+    erfc,
+    exp,
+    expm1,
+    hypot,
+    log,
+    log10,
+    log1p,
+    log2,
+    max,
+    min,
+    radians,
+    sin,
+    sinh,
+    sqrt,
+    tan,
+    tanh,
+)
 from ._inputparameter import InputParameter
 from ._montecarloresult import Histogram, MonteCarloResult
 from ._outputparameter import OutputParameter
@@ -31,10 +61,13 @@ from ._settings import Settings
 
 __version__ = "0.1.0"
 
+# Without min() and max(), so that "from sigma_uncertainty import *" doesn't
+# replace these functions of Python
 __all__ = [
     "BudgetComponent",
     "Correlation",
     "Distribution",
+    "Expression",
     "FormulaError",
     "Histogram",
     "InputParameter",
@@ -51,7 +84,32 @@ __all__ = [
     "SigmaWarning",
     "SimulationError",
     "ValidationError",
+    "acos",
+    "acosh",
+    "asin",
+    "asinh",
+    "atan",
+    "atan2",
+    "atanh",
+    "cos",
+    "cosh",
+    "degrees",
+    "erf",
+    "erfc",
+    "exp",
+    "expm1",
     "get_executable",
+    "hypot",
+    "log",
+    "log10",
+    "log1p",
+    "log2",
+    "radians",
     "set_executable",
     "sigma_version",
+    "sin",
+    "sinh",
+    "sqrt",
+    "tan",
+    "tanh",
 ]

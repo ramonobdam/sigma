@@ -27,15 +27,18 @@ _PROPERTIES = {
 }
 
 
-def to_data(objects):
+def to_data(objects, formulas=None):
     """Returns the objects of a project as a dictionary in the JSON format
 
     Args:
         objects: The InputParameter, Correlation and OutputParameter objects.
+        formulas: Dictionary with the text that replaces the formula of an
+            output parameter, or None.
 
     Raises:
         ValidationError: A value can't be sent to Sigma, e.g. nan.
     """
+    formulas = formulas or {}
     _check_values(objects)
     return {
         "inputParameters": [
@@ -67,7 +70,7 @@ def to_data(objects):
                 "Id": _id_text(item),
                 "name": item.name,
                 "unit": item.unit,
-                "formula": item.formula,
+                "formula": formulas.get(item, str(item.formula)),
                 "confidence": item.confidence,
                 **_monte_carlo_data(item),
             }
@@ -129,17 +132,19 @@ def from_data(data):
     return objects, messages
 
 
-def compare(objects, data, messages=()):
+def compare(objects, data, messages=(), formulas=None):
     """Checks that Sigma didn't skip or correct any of the objects
 
     Args:
         objects: The objects that were sent to Sigma.
         data: Dictionary in the JSON format that Sigma returned.
         messages: The messages of Sigma, for the error.
+        formulas: The same as for to_data().
 
     Raises:
         ValidationError: An object was skipped or corrected.
     """
+    formulas = formulas or {}
     returned_objects, _ = from_data(data)
     returned = {(type(item), item.id): item for item in returned_objects}
     problems = []
@@ -149,12 +154,16 @@ def compare(objects, data, messages=()):
         if other is None:
             changes = ["skipped by Sigma"]
         else:
-            changes = [
-                f"{name} {getattr(item, name)!r} was changed to "
-                f"{getattr(other, name)!r}"
-                for name in _PROPERTIES[type(item)]
-                if getattr(item, name) != getattr(other, name)
-            ]
+            changes = []
+            for name in _PROPERTIES[type(item)]:
+                value = getattr(item, name)
+                if name == "formula":
+                    value = formulas.get(item, str(value))
+                if value != getattr(other, name):
+                    changes.append(
+                        f"{name} {value!r} was changed to "
+                        f"{getattr(other, name)!r}"
+                    )
         if changes:
             invalid.append(item)
             problems += [f"{item!r}: {change}" for change in changes]

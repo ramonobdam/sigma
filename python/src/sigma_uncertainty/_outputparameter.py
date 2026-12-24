@@ -6,6 +6,7 @@
 
 from ._checks import checked_number, checked_text
 from ._errors import FormulaError, ResultsNotAvailableError
+from ._expression import Expression, Operand
 from ._projectobject import ProjectObject
 from ._runner import Deadline
 from ._samplesexport import SamplesExport
@@ -19,7 +20,8 @@ class OutputParameter(ProjectObject):
 
     Args:
         name: Unique, case-insensitive name.
-        formula: Measurement function, with the names of the input parameters.
+        formula: Measurement function: an Expression of input parameters, such
+            as x1 + x2, or text with their names.
         unit: Unit of measurement.
         confidence: Level of confidence of the expanded uncertainty and the
             coverage interval (0 to 0.999).
@@ -65,12 +67,20 @@ class OutputParameter(ProjectObject):
 
     @property
     def formula(self):
-        """The measurement function"""
+        """The measurement function, an Expression or text"""
         return self._formula
 
     @formula.setter
     def formula(self, value):
-        self._formula = checked_text("formula", value)
+        if isinstance(value, Operand):
+            self._formula = value._expression()
+        elif isinstance(value, str):
+            self._formula = checked_text("formula", value)
+        else:
+            raise TypeError(
+                "formula must be an expression or text, not "
+                f"{type(value).__name__}"
+            )
 
     @property
     def unit(self):
@@ -205,7 +215,10 @@ class OutputParameter(ProjectObject):
         return self._monte_carlo
 
     def copy(self):
-        """Returns a copy with a new id, without results and project"""
+        """Returns a copy with a new id, without results and project
+
+        An expression still refers to the same input parameters.
+        """
         return OutputParameter(
             self.name,
             self.formula,
@@ -220,6 +233,17 @@ class OutputParameter(ProjectObject):
         errors = self._project._calculate(settings, deadline)
         if self in errors:
             raise FormulaError.for_outputs({self: errors[self]})
+
+    def _foreign_inputs(self):
+        # Returns the input parameters in the expression that don't belong to
+        # the project. Text only has names, which Sigma checks.
+        if not isinstance(self._formula, Expression):
+            return ()
+        return tuple(
+            item
+            for item in self._formula._inputs()
+            if item._project is not self._project
+        )
 
     def _check_project(self):
         if self._project is None:

@@ -317,6 +317,8 @@ class Project:
             ValueError: path is omitted, but no file was opened or saved yet.
             ValidationError: Sigma skipped or corrected an object, or refused
                 a setting.
+            FormulaError: An expression uses an input parameter that is not in
+                the project, while another one has the same name.
             ProjectFileError: The file can't be written.
             SigmaError: Sigma can't be used.
         """
@@ -328,6 +330,7 @@ class Project:
             raise ValueError(
                 "path is required: the project was not opened or saved before"
             )
+        self._check_formula_names()
         self.validate()
         self._run(f"--save={path}", "--to-json")
         self._path = path
@@ -348,11 +351,14 @@ class Project:
             TypeError: path is not a path, or digits not a whole number.
             ValidationError: Sigma skipped or corrected an object, or refused
                 a setting or digits.
+            FormulaError: An expression uses an input parameter that is not in
+                the project, while another one has the same name.
             ProjectFileError: The file can't be written.
             SigmaError: Sigma can't be used.
         """
         path = pathlib.Path(path).absolute()
         digits = checked_whole_number("digits", digits)
+        self._check_formula_names()
         self.validate()
         self._run(f"--csvdigits={digits}", f"--export={path}", "--to-json")
 
@@ -365,8 +371,11 @@ class Project:
         Raises:
             ValidationError: Sigma skipped or corrected an object, or refused
                 a setting.
+            FormulaError: An expression uses an input parameter that is not in
+                the project, while another one has the same name.
             SigmaError: Sigma can't be used.
         """
+        self._check_formula_names()
         completed, _ = self._run("--to-json")
         return completed.stdout
 
@@ -420,13 +429,18 @@ class Project:
         # raise an error. Returns the Completed object and the data in its JSON
         # output.
         objects = (*self._inputs, *self._correlations, *self._outputs)
+        formulas = {}
+        if "--results-json" in arguments:
+            # Without a formula, Sigma can't calculate results with another
+            # input parameter that has the same name
+            formulas = {output: "" for output in self._foreign_errors()}
         completed = _runner.run(
             [
                 *setting_options(settings or self._settings),
                 "--from-json",
                 *arguments,
             ],
-            json.dumps(_json.to_data(objects)),
+            json.dumps(_json.to_data(objects, formulas)),
             accepted=(
                 EXIT_SUCCESS, EXIT_USAGE_ERROR, EXIT_SIMULATION_ERROR
             ),
@@ -434,7 +448,7 @@ class Project:
         )
         self._check_settings(completed)
         data = json.loads(completed.stdout)
-        _json.compare(objects, data, completed.messages)
+        _json.compare(objects, data, completed.messages, formulas)
         return completed, data
 
     @staticmethod
@@ -462,6 +476,7 @@ class Project:
         # same as _calculate().
         input_names = {item.id: item.name for item in self._inputs}
         outputs = {item.id: item for item in self._outputs}
+        foreign_errors = self._foreign_errors()
         errors = {}
         for item in data["outputParameters"]:
             output = outputs[uuid.UUID(item["Id"])]
@@ -472,7 +487,9 @@ class Project:
             else:
                 output._result = None
                 output._result_state = None
-                errors[output] = item["results"]["error"]
+                errors[output] = foreign_errors.get(
+                    output, item["results"]["error"]
+                )
         return errors
 
     def _run_monte_carlo(
@@ -503,12 +520,15 @@ class Project:
                 uuid.UUID(item["Id"]): item
                 for item in data["outputParameters"]
             }
+            foreign_errors = self._foreign_errors()
             formula_errors = {}
             simulation_errors = {}
             for output in outputs:
                 item = items[output.id]
                 if not item["results"]["valid"]:
-                    formula_errors[output] = item["results"]["error"]
+                    formula_errors[output] = foreign_errors.get(
+                        output, item["results"]["error"]
+                    )
                 elif not item["monteCarlo"]["valid"]:
                     simulation_errors[output] = item["monteCarlo"]["status"]
                 else:
@@ -568,12 +588,14 @@ class Project:
         )
 
     def _output_state(self, output, input_ids):
-        # Returns the data that affects the output parameter: its formula and
+        # Returns the data that affects the output parameter: its formula, the
+        # input parameters in it that don't belong to the project, its
         # confidence, the input parameters in its formula (with the given ids)
         # and the correlations between them. The units and the order of the
         # objects have no effect.
         return (
-            output.formula,
+            str(output.formula),
+            {item.id for item in output._foreign_inputs()},
             output.confidence,
             {
                 (
@@ -597,6 +619,34 @@ class Project:
                 and item.input_b.id in input_ids
             },
         )
+
+    def _foreign_errors(self):
+        # Returns a dictionary with the message for each output parameter with
+        # an expression of input parameters that don't belong to the project
+        errors = {}
+        for output in self._outputs:
+            names = [repr(item.name) for item in output._foreign_inputs()]
+            if names:
+                errors[output] = (
+                    f"Input parameter not in the project: {', '.join(names)}"
+                )
+        return errors
+
+    def _check_formula_names(self):
+        # Raises an error if the text of an expression would refer to another
+        # input parameter with the same name
+        names = {item.name.lower() for item in self._inputs}
+        foreign_errors = self._foreign_errors()
+        errors = {
+            output: message
+            for output, message in foreign_errors.items()
+            if any(
+                item.name.lower() in names
+                for item in output._foreign_inputs()
+            )
+        }
+        if errors:
+            raise FormulaError.for_outputs(errors)
 
     def _list_of(self, item):
         # Returns the list for the type of the object

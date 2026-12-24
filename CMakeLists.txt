@@ -315,6 +315,8 @@ add_custom_target( SigmaPythonFiles SOURCES
     python/src/sigma_uncertainty/_errors.py
     python/src/sigma_uncertainty/_executable.py
     python/src/sigma_uncertainty/_exitcodes.py
+    python/src/sigma_uncertainty/_expression.py
+    python/src/sigma_uncertainty/_functions.py
     python/src/sigma_uncertainty/_inputparameter.py
     python/src/sigma_uncertainty/_json.py
     python/src/sigma_uncertainty/_montecarloresult.py
@@ -329,6 +331,8 @@ add_custom_target( SigmaPythonFiles SOURCES
     python/tests/test_correlation.py
     python/tests/test_errors.py
     python/tests/test_executable.py
+    python/tests/test_expression.py
+    python/tests/test_functions.py
     python/tests/test_inputparameter.py
     python/tests/test_json.py
     python/tests/test_montecarloresult.py
