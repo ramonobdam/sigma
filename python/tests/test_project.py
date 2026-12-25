@@ -834,7 +834,7 @@ class TestMonteCarlo(SigmaTestCase):
         y, z = other.outputs
         self.assertEqual(y.monte_carlo, self.y.monte_carlo)
         self.assertNoResults(z)
-        self.assertFalse(y.has_result)
+        self.assertEqual(y.result, self.y.result)
         self.assertEqual(
             json.loads(other.to_json()), json.loads(self.project.to_json())
         )
@@ -946,7 +946,47 @@ class TestJson(SigmaTestCase):
             project = sigma.Project.from_json(json.dumps(data))
         self.assertEqual(project.inputs["X1"].id, self.x1.id)
         self.assertNotEqual(project.inputs["X2"].id, self.x1.id)
+        # The GUM results are calculated with the new ids
+        self.assertEqual(
+            project.outputs["Y"].result.estimate,
+            self.x1.estimate + self.x2.estimate,
+        )
         project.validate()
+
+    def test_results(self):
+        # The same GUM results as those of calculate()
+        text = self.project.to_json()
+        self.project.calculate()
+        project = sigma.Project.from_json(text, self.project.settings)
+        self.assertEqual(
+            project.outputs["Y"].result.standard_uncertainty,
+            self.y.result.standard_uncertainty,
+        )
+
+    def test_settings(self):
+        # The settings are used for the results
+        self.x1.dof = 3
+        text = self.project.to_json()
+        for truncate in (True, False):
+            with self.subTest(truncate=truncate):
+                project = sigma.Project.from_json(
+                    text, sigma.Settings(truncate_dof=truncate)
+                )
+                dof = project.outputs["Y"].result.effective_dof
+                self.assertEqual(dof.is_integer(), truncate)
+
+    def test_settings_invalid(self):
+        with self.assertRaises(sigma.ValidationError):
+            sigma.Project.from_json("{}", sigma.Settings(mc_digits=4))
+
+    def test_invalidFormula(self):
+        # Doesn't raise an error, so the project can be corrected
+        self.y.formula = "X9"
+        project = sigma.Project.from_json(self.project.to_json())
+        self.assertFalse(project.outputs["Y"].has_result)
+        project.outputs["Y"].formula = "X1"
+        project.calculate()
+        self.assertTrue(project.outputs["Y"].has_result)
 
     def test_notAProject(self):
         for text in ("", "text", "[]", '{"a": 1}', '{"inputParameters": 1}'):

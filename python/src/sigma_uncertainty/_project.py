@@ -291,7 +291,7 @@ class Project:
 
     @classmethod
     def open(cls, path, settings=None):
-        """Returns the project in a Sigma project file
+        """Creates a project from a Sigma project file
 
         The GUM results are calculated and the Monte Carlo results in the file
         are restored. An invalid formula doesn't raise an error. A SigmaWarning
@@ -321,12 +321,7 @@ class Project:
             accepted=(EXIT_SUCCESS, EXIT_USAGE_ERROR),
         )
         cls._check_settings(completed)
-        data = project._load(completed)
-        if data is None:
-            # Some objects have a new id
-            project._calculate()
-        else:
-            project._set_results(data)
+        project._load(completed)
         project._path = path
         return project
 
@@ -415,12 +410,13 @@ class Project:
 
     @classmethod
     def from_json(cls, text, settings=None):
-        """Returns the project in a text in the JSON format of Sigma
+        """Creates a project from text in the JSON format of Sigma
 
-        A SigmaWarning is given for each object that Sigma skips or corrects,
-        or that has the same id as another object. The project contains the
-        data as loaded by Sigma, with the Monte Carlo results. These are not
-        restored when objects have the same id.
+        The GUM results are calculated and the Monte Carlo results in the text
+        are restored. An invalid formula doesn't raise an error. A SigmaWarning
+        is given for each object that Sigma skips or corrects, or that has the
+        same id as another object. In the last case, the Monte Carlo results
+        are not restored.
 
         Args:
             text: The project data, e.g. of to_json().
@@ -429,21 +425,32 @@ class Project:
 
         Raises:
             TypeError: text is not text, or settings not a Settings object.
+            ValidationError: Sigma refused a setting.
             SigmaError: The text is not a project in the JSON format, or Sigma
                 can't be used.
         """
         if not isinstance(text, str):
             raise TypeError(f"text must be text, not {type(text).__name__}")
         project = cls(settings)
-        completed = _runner.run(["--from-json", "--results-json"], text)
+        completed = _runner.run(
+            [
+                *setting_options(project.settings),
+                "--from-json",
+                "--results-json",
+            ],
+            text,
+            accepted=(EXIT_SUCCESS, EXIT_USAGE_ERROR),
+        )
+        cls._check_settings(completed)
         project._load(completed)
         return project
 
     def _load(self, completed):
-        # Adds the objects in the output of --results-json and restores their
-        # Monte Carlo results. Returns the data. When objects have the same id,
-        # the ids don't tell which input parameters are used in the results:
-        # these are ignored then, and None is returned.
+        # Adds the objects in the output of --results-json, sets their GUM
+        # results and restores their Monte Carlo results. When objects have the
+        # same id, the ids don't tell which input parameters are used in the
+        # results: the GUM results are then calculated again with the new ids,
+        # and the Monte Carlo results are ignored.
         data = json.loads(completed.stdout)
         objects, messages = _json.from_data(data)
         for message in (*completed.messages, *messages):
@@ -451,10 +458,11 @@ class Project:
             warnings.warn(message, SigmaWarning, stacklevel=3)
         self.add(*objects)
         if messages:
-            return None
+            self._calculate()
+            return
+        self._set_results(data)
         for output, item in zip(self._outputs, data["outputParameters"]):
             self._restore_monte_carlo(output, item)
-        return data
 
     def _run(self, *arguments, settings=None, deadline=None):
         # Runs Sigma with the project data and the settings, by default those
