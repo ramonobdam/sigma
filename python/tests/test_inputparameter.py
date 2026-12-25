@@ -8,8 +8,11 @@ import fractions
 import math
 import unittest
 import uuid
+import warnings
 
 import sigma_uncertainty as sigma
+
+from _support import SIGMA_EXECUTABLE, TestCase, requires_sigma
 
 
 class TestInputParameter(unittest.TestCase):
@@ -140,6 +143,160 @@ class TestInputParameter(unittest.TestCase):
             "InputParameter('X1', 10.0, 0.1, unit='m', "
             "distribution='normal', dof=inf)",
         )
+
+
+class TestCalculatedParameter(TestCase):
+    # The class methods that calculate the values. The calculations are tested
+    # in test_calculations.py.
+
+    def assertProperties(self, parameter, **properties):
+        self.assertIsInstance(parameter, sigma.InputParameter)
+        for name, value in properties.items():
+            with self.subTest(name=name):
+                if isinstance(value, float):
+                    self.assertAlmostEqual(
+                        getattr(parameter, name), value, delta=1e-12
+                    )
+                else:
+                    self.assertEqual(getattr(parameter, name), value)
+
+    def test_fromReadings(self):
+        readings = [10.1, 9.9, 10.0, 10.2, 9.8]
+        self.assertProperties(
+            sigma.InputParameter.from_readings("X1", readings, unit="m"),
+            name="X1",
+            estimate=10.0,
+            standard_uncertainty=math.sqrt(0.025 / 5),
+            unit="m",
+            distribution="student's t",
+            dof=4,
+        )
+        self.assertProperties(
+            sigma.InputParameter.from_readings(
+                "X1", readings, distribution="normal"
+            ),
+            distribution="normal",
+            dof=4,
+        )
+
+    def test_fromReadings_fewReadings(self):
+        # The warning points to the line that calls from_readings()
+        for readings in ([1, 2], [1, 2, 3]):
+            with self.subTest(readings=readings):
+                with self.assertWarns(sigma.SigmaWarning) as context:
+                    x = sigma.InputParameter.from_readings("X1", readings)
+                self.assertIn("'X1'", str(context.warning))
+                self.assertEqual(context.filename, __file__)
+                self.assertEqual(x.dof, len(readings) - 1)
+
+        # Not with enough readings or another distribution
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            sigma.InputParameter.from_readings("X1", [1, 2, 3, 4])
+            sigma.InputParameter.from_readings(
+                "X1", [1, 2], distribution="normal"
+            )
+
+    def test_fromHalfWidth(self):
+        self.assertProperties(
+            sigma.InputParameter.from_half_width(
+                "X2", 5, 0.5, distribution="uniform", unit="m"
+            ),
+            name="X2",
+            estimate=5,
+            standard_uncertainty=0.5 / math.sqrt(3),
+            unit="m",
+            distribution="uniform",
+            dof=math.inf,
+        )
+        self.assertProperties(
+            sigma.InputParameter.from_half_width(
+                "X2", 5, 0.5, distribution=" arcsine ", dof=9
+            ),
+            distribution="arcsine",
+            dof=9,
+        )
+
+    def test_fromLimits(self):
+        self.assertProperties(
+            sigma.InputParameter.from_limits(
+                "X3", 4.5, 5.5, distribution="triangular", unit="m", dof=9
+            ),
+            name="X3",
+            estimate=5,
+            standard_uncertainty=0.5 / math.sqrt(6),
+            unit="m",
+            distribution="triangular",
+            dof=9,
+        )
+
+    def test_distributionRequired(self):
+        with self.assertRaises(TypeError):
+            sigma.InputParameter.from_half_width("X1", 5, 0.5)
+        with self.assertRaises(TypeError):
+            sigma.InputParameter.from_limits("X1", 4.5, 5.5)
+
+    def test_fromExpandedUncertainty(self):
+        self.assertProperties(
+            sigma.InputParameter.from_expanded_uncertainty(
+                "X4", 10, 0.075, coverage_factor=3, unit="mm"
+            ),
+            name="X4",
+            estimate=10,
+            standard_uncertainty=0.025,
+            unit="mm",
+            distribution="normal",
+            dof=math.inf,
+        )
+        self.assertProperties(
+            sigma.InputParameter.from_expanded_uncertainty(
+                "X4",
+                10,
+                0.1,
+                coverage_factor=2,
+                distribution="student's t",
+                dof=9,
+            ),
+            distribution="student's t",
+            dof=9,
+        )
+        self.assertProperties(
+            sigma.InputParameter.from_expanded_uncertainty(
+                "X5", 10, 0.05, confidence=0.95
+            ),
+            standard_uncertainty=0.05 / 1.959963984540054,
+            distribution="normal",
+            dof=math.inf,
+        )
+
+    def test_fromExpandedUncertainty_confidence(self):
+        # Only for the normal distribution with infinite degrees of freedom
+        for arguments in ({"distribution": "uniform"}, {"dof": 9}):
+            with self.subTest(arguments=arguments):
+                with self.assertRaises(ValueError) as context:
+                    sigma.InputParameter.from_expanded_uncertainty(
+                        "X1", 10, 0.05, confidence=0.95, **arguments
+                    )
+                self.assertIn("coverage_factor", str(context.exception))
+
+    @requires_sigma
+    def test_validate(self):
+        # Sigma accepts the values
+        sigma.set_executable(SIGMA_EXECUTABLE)
+        project = sigma.Project()
+        project.add(
+            sigma.InputParameter.from_readings("X1", [1.1, 1.2, 1.2, 1.3]),
+            sigma.InputParameter.from_half_width(
+                "X2", 5, 0.5, distribution="uniform"
+            ),
+            sigma.InputParameter.from_limits(
+                "X3", 4.5, 5.6, distribution="arcsine"
+            ),
+            sigma.InputParameter.from_expanded_uncertainty(
+                "X4", 10, 0.05, confidence=0.95
+            ),
+        )
+        project.validate()
 
 
 class TestDistribution(unittest.TestCase):
