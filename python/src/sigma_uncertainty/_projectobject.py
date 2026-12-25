@@ -21,6 +21,11 @@ class ProjectObject:
         # The project that the object belongs to, set by Project
         self._project = None
 
+    def __copy__(self):
+        # copy.copy() gives the same as the method copy(). By default, the copy
+        # would have the same id and project.
+        return self.copy()
+
     @property
     def id(self):
         """The uuid.UUID that identifies the object"""

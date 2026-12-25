@@ -35,6 +35,12 @@ class Correlation(ProjectObject):
         self._input_b = input_b
         self.coefficient = coefficient
 
+    def __copy__(self):
+        raise TypeError(
+            "A correlation can't be copied: create a new Correlation for the "
+            "copied input parameters"
+        )
+
     def __repr__(self):
         return (
             f"Correlation({self.input_a.name!r}, {self.input_b.name!r}, "

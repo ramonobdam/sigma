@@ -4,6 +4,7 @@
 
 """Tests of the output parameters"""
 
+import copy
 import unittest
 import uuid
 
@@ -73,6 +74,17 @@ class TestOutputParameter(unittest.TestCase):
         for name in ("name", "formula", "unit", "confidence"):
             with self.subTest(name=name):
                 self.assertEqual(getattr(copy, name), getattr(y, name))
+
+    def test_copyModule(self):
+        # copy.copy() gives the same as copy(): a new object without a project
+        y = sigma.OutputParameter("Y", "X1")
+        sigma.Project().add(y)
+        other = copy.copy(y)
+        self.assertEqual(repr(other), repr(y))
+        self.assertNotEqual(other.id, y.id)
+        project = sigma.Project()
+        project.add(other)
+        self.assertIn(other, project.outputs)
 
     def test_noResult(self):
         y = sigma.OutputParameter("Y", "X1")

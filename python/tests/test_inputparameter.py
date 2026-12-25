@@ -4,6 +4,7 @@
 
 """Tests of the input parameters and distributions"""
 
+import copy
 import fractions
 import math
 import unittest
@@ -135,6 +136,17 @@ class TestInputParameter(unittest.TestCase):
         # Changing the copy doesn't change the original
         copy.estimate = 20
         self.assertEqual(x.estimate, 10)
+
+    def test_copyModule(self):
+        # copy.copy() gives the same as copy(): a new object without a project
+        x = sigma.InputParameter("X1", 10, 0.1)
+        sigma.Project().add(x)
+        other = copy.copy(x)
+        self.assertEqual(repr(other), repr(x))
+        self.assertNotEqual(other.id, x.id)
+        project = sigma.Project()
+        project.add(other)
+        self.assertIn(other, project.inputs)
 
     def test_repr(self):
         x = sigma.InputParameter("X1", 10, 0.1, unit="m")

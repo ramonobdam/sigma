@@ -4,6 +4,7 @@
 
 """Tests of the correlations"""
 
+import copy
 import unittest
 import uuid
 
@@ -48,6 +49,12 @@ class TestCorrelation(unittest.TestCase):
             with self.subTest(name=name):
                 with self.assertRaises(AttributeError):
                     setattr(r, name, getattr(r, name))
+
+    def test_copy(self):
+        r = sigma.Correlation(self.x1, self.x2, 0.5)
+        with self.assertRaises(TypeError) as context:
+            copy.copy(r)
+        self.assertIn("new Correlation", str(context.exception))
 
     def test_rename(self):
         # The correlation refers to the object, not to its name
