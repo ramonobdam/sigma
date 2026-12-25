@@ -55,6 +55,10 @@ class TestMonteCarloResultFromData(unittest.TestCase):
         )
         self.assertIs(type(result.estimate), float)
 
+    def test_expandedUncertainty(self):
+        # Asymmetric, with the signs that Sigma shows
+        self.assertEqual(self.result().expanded_uncertainty, (-1, 1.5))
+
     def test_lastEdge(self):
         # Exactly the maximum, without a rounding error
         self.data["histogramXMin"] = 0.1

@@ -47,6 +47,16 @@ class MonteCarloResult:
     status: str
     histogram: Histogram = dataclasses.field(repr=False)
 
+    @property
+    def expanded_uncertainty(self):
+        """The lower and upper bound of the interval minus the estimate
+
+        A tuple with two numbers, because the interval can be asymmetric. The
+        first one is normally negative.
+        """
+        lower, upper = self.interval
+        return (lower - self.estimate, upper - self.estimate)
+
 
 def monte_carlo_result_from_data(data, confidence):
     """Returns the MonteCarloResult in the JSON data
