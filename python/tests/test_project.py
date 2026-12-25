@@ -4,6 +4,7 @@
 
 """Tests of the project"""
 
+import copy
 import csv
 import json
 import math
@@ -240,6 +241,57 @@ class TestObjects(ProjectTestCase):
             with self.subTest(name=name):
                 with self.assertRaises(AttributeError):
                     setattr(self.project, name, ())
+
+
+class TestCopy(ProjectTestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.y.formula = self.x1 + 2 * self.x2
+        self.project.add(self.x1, self.x2, self.r, self.y)
+        self.project.settings.mc_digits = 1
+
+    def test_copy(self):
+        for function in (sigma.Project.copy, copy.copy, copy.deepcopy):
+            with self.subTest(function=function):
+                other = function(self.project)
+                self.assertIsInstance(other, sigma.Project)
+                for name in ("inputs", "correlations", "outputs"):
+                    items = getattr(self.project, name)
+                    copies = getattr(other, name)
+                    self.assertEqual(
+                        [repr(item) for item in copies],
+                        [repr(item) for item in items],
+                    )
+                    self.assertEqual(
+                        [item.id for item in copies],
+                        [item.id for item in items],
+                    )
+                    self.assertFalse(set(copies) & set(items))
+                self.assertEqual(other.settings.mc_digits, 1)
+
+    def test_independent(self):
+        # The correlation and expression refer to the copied input parameters
+        other = self.project.copy()
+        x1 = other.inputs["X1"]
+        self.assertIs(other.correlations[0].input_a, x1)
+        x1.name = "Length"
+        self.assertEqual(str(other.outputs[0].formula), "Length + 2 * X2")
+        other.settings.mc_digits = 3
+        other.add(sigma.InputParameter("X3"))
+        other.remove(x1)
+        self.assertEqual(self.x1.name, "X1")
+        self.assertEqual(str(self.y.formula), "X1 + 2 * X2")
+        self.assertEqual(self.project.settings.mc_digits, 1)
+        self.assertContents([self.x1, self.x2], [self.r], [self.y])
+
+    def test_foreignInput(self):
+        # An input parameter of another project is not copied
+        x3 = sigma.InputParameter("X3")
+        sigma.Project().add(x3)
+        self.y.formula = self.x1 + x3
+        other = self.project.copy()
+        self.assertEqual(other.outputs[0]._foreign_inputs(), (x3,))
 
 
 class TestSettings(unittest.TestCase):
@@ -1213,6 +1265,25 @@ class TestFiles(SigmaTestCase):
         self.assertEqual(context.filename, __file__)
         output = sigma.Project.open(self.path).outputs["Y"]
         self.assertFalse(output.has_monte_carlo)
+
+    def test_copy(self):
+        # The copy has the results, but not the path
+        self.project.save(self.path)
+        self.y.run_monte_carlo(digits=1, batch_size=1_000)
+        other = self.project.copy()
+        self.assertIsNone(other.path)
+        self.assertEqual(self.project.path, self.path)
+        with self.assertRaises(ValueError):
+            other.save()
+        y = other.outputs["Y"]
+        self.assertEqual(y.result, self.y.result)
+        self.assertEqual(y.monte_carlo, self.y.monte_carlo)
+        other.inputs["X1"].estimate = 20
+        self.assertFalse(y.has_result)
+        self.assertFalse(y.has_monte_carlo)
+        self.assertEqual(y.calculate().estimate, 25)
+        self.assertEqual(self.y.result.estimate, 15)
+        self.assertTrue(self.y.has_monte_carlo)
 
     def test_exportCsv_digits(self):
         for digits, error in (

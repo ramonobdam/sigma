@@ -4,6 +4,7 @@
 
 """The project with its input parameters, correlations and output parameters"""
 
+import copy
 import json
 import pathlib
 import uuid
@@ -80,6 +81,26 @@ class Project:
         self._path = None
         self.settings = Settings() if settings is None else settings
 
+    def __copy__(self):
+        # copy.copy() gives the same as the method copy(). By default, both
+        # projects would share their objects.
+        return self.copy()
+
+    def __deepcopy__(self, memo):
+        # The input parameters in an expression that don't belong to the
+        # project are not copied: that would also copy the project they're in
+        for output in self._outputs:
+            for item in output._foreign_inputs():
+                memo[id(item)] = item
+        project = type(self).__new__(type(self))
+        # The objects refer to their project
+        memo[id(self)] = project
+        for name, value in vars(self).items():
+            setattr(project, name, copy.deepcopy(value, memo))
+        # save() must not replace the file of this project
+        project._path = None
+        return project
+
     def __repr__(self):
         return (
             f"<Project with {len(self._inputs)} input parameter(s), "
@@ -119,6 +140,14 @@ class Project:
     def path(self):
         """The file that was last opened or saved, a pathlib.Path or None"""
         return self._path
+
+    def copy(self):
+        """Returns an independent copy of the project
+
+        The copy has its own objects, with the same ids, settings and results.
+        Its path is None.
+        """
+        return copy.deepcopy(self)
 
     def add(self, *objects):
         """Adds one or more objects to the project
