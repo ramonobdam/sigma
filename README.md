@@ -23,12 +23,12 @@ Arbitrary measurement functions can be evaluated, and both independent and corre
   - [Calculation methods](#calculation-methods)
 - [Quick start guide](#quick-start-guide)
 - [Calculating input parameter properties](#calculating-input-parameter-properties)
-- [Project file changes outside of Sigma](#project-file-changes-outside-of-sigma)
 - [GUM uncertainty framework](#gum-uncertainty-framework)
 - [Monte Carlo simulation](#monte-carlo-simulation)
   - [Simultaneous simulations](#simultaneous-simulations)
   - [Locked objects](#locked-objects)
   - [Exporting Monte Carlo samples](#exporting-monte-carlo-samples)
+- [Project file changes outside of Sigma](#project-file-changes-outside-of-sigma)
 - [Demo projects](#demo-projects)
 - [Command-line interface](#command-line-interface)
   - [Usage](#usage)
@@ -179,14 +179,6 @@ Click 'Calculate properties…' below the degrees of freedom in the input parame
 - With fewer than 4 readings, a warning is shown: the standard deviation of the Student's t-distribution is infinite or undefined for 1 or 2 degrees of freedom, so a Monte Carlo simulation isn't reliable.
 - The entered data, such as the readings, is kept until the input parameter window is closed. It isn't stored in the project.
 
-## Project file changes outside of Sigma
-- While a project file is open, *Sigma* monitors it. When the project data that *Sigma* loads (the input parameters, correlations and output parameters with their Monte Carlo results) differs from the data *Sigma* last read or wrote, the dialog 'Project file changed' is shown with the options 'Reload project' (the unsaved changes are lost) and 'Cancel'. Other changes are ignored: the Sigma version, the formatting, unknown fields, items that are skipped when loading, and values that are corrected to the same value when loading. A file that can no longer be loaded counts as changed.
-- When the project file is removed (or renamed or moved), the dialog 'Project file has been removed' is shown with the options 'Save project' (at the same location), 'Save project as…' and 'Cancel'.
-- After 'Cancel' (or Escape), *Sigma* doesn't ask again for the same open project file, until a project is opened or the project is saved to another file.
-- The dialogs are postponed while the main window isn't active, any Monte Carlo simulation runs, or another window or dialog is open.
-- After a detected change or removal, the project has unsaved changes ('*' in the title), also after undo, until it's saved, (re)loaded or a new project is created. Auto Save is paused in the meantime: changes are not saved automatically, so the changed file isn't overwritten and a removed file isn't recreated without the user's consent. Auto Save resumes after saving explicitly ('Project > Save', 'Save As…' or the options of the dialogs), loading a project or creating a new project.
-- Switching on Auto Save ('Project > Auto Save' or in the settings window) saves any unsaved changes. Saving other settings in the settings window doesn't save the project.
-
 ## GUM uncertainty framework
 - The GUM uncertainty framework ([JCGM 100:2008](https://doi.org/10.59161/JCGM100-2008E)) uses the law of propagation of uncertainty, based on a first-order (linear) approximation of the measurement function `y = f(x1, ..., xN)` around the input estimates. The estimate of the output parameter is the measurement function evaluated at the input estimates. For strongly nonlinear measurement functions, this approximation may not be adequate; use the Monte Carlo simulation instead.
 - The sensitivity coefficient `ci` of each input parameter `xi` is the partial derivative of the measurement function at the input estimates. It is calculated numerically with the five-point central difference formula, with a step size of 1e-6 × the input estimate (or 1e-6 when the input estimate is 0). When the measurement function isn't finite near the input estimate (e.g. `sqrt(X)` at X = 0), the partial derivative doesn't exist: the sensitivity is shown as 'undefined at input estimate', and the combined standard uncertainty, effective degrees of freedom, coverage factor, expanded uncertainty and contributions are shown as '-'. Constants (the distribution none or a standard uncertainty of 0) don't contribute, so their undefined sensitivity doesn't affect the results.
@@ -242,6 +234,14 @@ Sigma --headless --open project.sig --run-all --export-samples-dir samples
 ```
 
 With `--export-samples-dir`, each file is named after its output parameter. Characters that are not allowed in file names are replaced by `_`. When two output parameters would get the same file name (compared case-insensitively), `_2`, `_3`, etc. is appended in the order of the output parameters, and the changed file name is reported. The header row of each file contains the actual output parameter name.
+
+## Project file changes outside of Sigma
+- While a project file is open, *Sigma* monitors it. When the project data that *Sigma* loads (the input parameters, correlations and output parameters with their Monte Carlo results) differs from the data *Sigma* last read or wrote, the dialog 'Project file changed' is shown with the options 'Reload project' (the unsaved changes are lost) and 'Cancel'. Other changes are ignored: the Sigma version, the formatting, unknown fields, items that are skipped when loading, and values that are corrected to the same value when loading. A file that can no longer be loaded counts as changed.
+- When the project file is removed (or renamed or moved), the dialog 'Project file has been removed' is shown with the options 'Save project' (at the same location), 'Save project as…' and 'Cancel'.
+- After 'Cancel' (or Escape), *Sigma* doesn't ask again for the same open project file, until a project is opened or the project is saved to another file.
+- The dialogs are postponed while the main window isn't active, any Monte Carlo simulation runs, or another window or dialog is open.
+- After a detected change or removal, the project has unsaved changes ('*' in the title), also after undo, until it's saved, (re)loaded or a new project is created. Auto Save is paused in the meantime: changes are not saved automatically, so the changed file isn't overwritten and a removed file isn't recreated without the user's consent. Auto Save resumes after saving explicitly ('Project > Save', 'Save As…' or the options of the dialogs), loading a project or creating a new project.
+- Switching on Auto Save ('Project > Auto Save' or in the settings window) saves any unsaved changes. Saving other settings in the settings window doesn't save the project.
 
 ## Demo projects
 The [demo projects](https://github.com/ramonobdam/sigma/tree/main/demo_projects) folder contains *Sigma* project files (`.sig`) and reference CSV exports for the calculation examples given in GUM parts [JCGM 100:2008](https://doi.org/10.59161/JCGM100-2008E) and [JCGM 101:2008](https://doi.org/10.59161/JCGM101-2008). Note that the demo projects are also added to the installation folder when you use the installer.
