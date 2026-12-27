@@ -317,6 +317,7 @@ add_custom_target( SigmaPythonFiles SOURCES
     demo_projects/python/GUM_JCGM_101_9.4.3_Comparison_loss.py
     demo_projects/python/GUM_JCGM_101_9.5_Gauge_block_calibration.py
     python/LICENSE
+    python/README.md
     python/pyproject.toml
     python/src/sigma_uncertainty/__init__.py
     python/src/sigma_uncertainty/_calculations.py

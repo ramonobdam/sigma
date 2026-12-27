@@ -32,6 +32,7 @@ Arbitrary measurement functions can be evaluated, and both independent and corre
   - [Notes](#notes)
   - [Exit codes](#exit-codes)
   - [Examples](#examples)
+- [Python module](#python-module)
 - [JSON format](#json-format)
   - [Structure](#structure)
   - [Input parameters](#input-parameters)
@@ -42,7 +43,10 @@ Arbitrary measurement functions can be evaluated, and both independent and corre
 - [Automated tests](#automated-tests)
   - [C++ tests](#c-tests)
   - [Qt Quick tests](#qt-quick-tests)
+  - [Python tests](#python-tests)
   - [Build integration](#build-integration)
+- [About](#about)
+- [License](#license)
 
 ## Demo video
 Watch a short demo video on [YouTube](https://youtu.be/E05iEmj3GHA)
@@ -61,7 +65,7 @@ Why a tool for interactive measurement uncertainty analysis?
 - Monte Carlo simulation is available for more complex models. The visualization of the simulation output values provides insight into the probability distribution of the output parameter.
 - All changes are undoable, including Monte Carlo simulation results
 - Calculation projects can easily be saved or exported
-- Uncertainty budget calculations can be integrated into an existing calculation pipeline using *Sigma*'s command-line interface
+- Uncertainty budget calculations can be integrated into an existing calculation pipeline using *Sigma*'s [command-line interface](#command-line-interface) or [Python module](#python-module)
 
 ## Architecture
 For maintainability and reusability, *Sigma* is structured into separate UI, Orchestration, and Core layers. The UI layer contains a graphical user interface (GUI) and a command-line interface (CLI). The GUI provides an interactive environment for defining parameters and immediate visualization of results. The Orchestration layer acts as the interface between the GUI/CLI and the Core systems. It orchestrates the execution of calculations, manages data flow between components, and handles file I/O. The Core layer handles the data storage and numerical computations.
@@ -208,6 +212,8 @@ With `--export-samples-dir`, each file is named after its output parameter. Char
 ## Demo projects
 The [demo projects](https://github.com/ramonobdam/sigma/tree/main/demo_projects) folder contains *Sigma* project files (`.sig`) and reference CSV exports for the calculation examples given in GUM parts [JCGM 100:2008](https://doi.org/10.59161/JCGM100-2008E) and [JCGM 101:2008](https://doi.org/10.59161/JCGM101-2008). Note that the demo projects are also added to the installation folder when you use the installer.
 
+The subfolder `python` contains a script for each demo project. It uses the [Python module](#python-module) to create the project and calculate the results, and saves the project file and CSV file in the working directory.
+
 *Sigma* projects can be opened using 'Project > Open…' (Ctrl+O) from the main menu or via `--open <file>` on the command line.
 
 ## Command-line interface
@@ -293,6 +299,44 @@ Create a project from a JSON file and save it as a *Sigma* project:
 ```bash
 Sigma -H --from-json --save project.sig < project.json
 ```
+
+## Python module
+The Python module `sigma_uncertainty` describes a project with Python objects and runs *Sigma* in the background for the calculations:
+
+```python
+import sigma_uncertainty as sigma
+
+# Define the input parameters, correlation and output parameter
+x1 = sigma.InputParameter("X1", 10, 0.1, unit="m")
+x2 = sigma.InputParameter("X2", 5, 0.2, unit="m", distribution="uniform")
+r = sigma.Correlation(x1, x2, 0.5)
+y = sigma.OutputParameter("Y", x1 + x2, unit="m", confidence=0.95)
+
+# Add them to a project
+project = sigma.Project()
+project.add(x1, x2, r, y)
+
+# GUM uncertainty framework
+result = y.calculate()
+print(result.estimate)                  # 15.0
+print(result.standard_uncertainty)      # 0.26457...
+print(result.expanded_uncertainty)      # 0.51855...
+for component in result.budget:
+    print(f"{component.name:<5} {component.total_contribution:7.1%}")
+    # X1      28.6%
+    # X2      71.4%
+
+# Monte Carlo simulation
+mc = y.run_monte_carlo()
+print(mc.estimate)                      # 14.99957...
+print(mc.interval)                      # (14.52603..., 15.47358...)
+
+# Save the project and export the results
+project.save("project.sig")
+project.export_csv("results.csv")
+```
+
+A saved project can be opened in the application. The module requires Python 3.10 or later and an installed *Sigma* 1.9.1 or later. See the [README of the Python module](python/README.md) for the installation and a description of all functions.
 
 ## JSON Format
 *Sigma* projects (.sig) are loaded and saved in JSON format and can also be imported and exported using the `--from-json` and `--to-json` command-line options. `--results-json` also exports the [GUM results](#gum-results). The JSON format can be used to create projects programmatically or integrate *Sigma* with other tools.
@@ -606,6 +650,31 @@ Each file is a separate test program that is registered with CTest.
 | `tst_textcursor.qml` | TextCursor, the cursor of the text field and the text area: visibility and blinking |
 | `tst_undohistorywindow.qml` | UndoHistoryWindow: selecting and restoring a state, undo and redo, keyboard navigation |
 
+### Python tests
+The tests of the [Python module](#python-module) are in `python/tests`, and use `unittest` from the Python standard library. CTest runs them as one test, `python_module`, with the *Sigma* executable of the build.
+
+| File | Focus |
+|---|---|
+| `test_calculations.py` | Values of an input parameter from readings, a half-width, limits or an expanded uncertainty |
+| `test_correlation.py` | Correlation: the input parameters and the coefficient |
+| `test_demoscripts.py` | The scripts of the demo projects give the same GUM results as the reference CSV files |
+| `test_errors.py` | The errors and the warning: messages and properties |
+| `test_executable.py` | Finding *Sigma* and checking its version |
+| `test_expression.py` | Expressions: operators, parentheses, renamed input parameters |
+| `test_functions.py` | The functions for expressions, such as `sqrt()` |
+| `test_inputparameter.py` | InputParameter and Distribution: properties, creating an input parameter from calculated values |
+| `test_json.py` | Conversion to and from the JSON format, skipped and changed objects |
+| `test_montecarloresult.py` | Monte Carlo results and the histogram |
+| `test_outputparameter.py` | OutputParameter: properties, no results without a project |
+| `test_package.py` | The version and the public names of the module |
+| `test_project.py` | Project: adding and removing objects, validating, calculating, simulations, outdated results, files |
+| `test_result.py` | GUM results and the uncertainty budget (validated against [JCGM 100](https://doi.org/10.59161/JCGM100-2008E) Annex H.1) |
+| `test_runner.py` | Running *Sigma*: input and output, exit codes, timeout |
+| `test_samplesexport.py` | Exporting Monte Carlo samples via a temporary folder |
+| `test_settings.py` | Settings: defaults, types and command-line options |
+
+The test is only added when CMake finds Python 3.10 or later. To use another Python installation, configure with `-DPython3_EXECUTABLE=<path>`.
+
 ### Build integration
 The main *Sigma* CMakeLists.txt contains a `SIGMA_BUILD_TESTS` option, which is enabled by default. When enabled, CMake adds the `tests` subdirectory and registers the test executables with CTest. The tests require the Qt Test and Qt Quick Test modules; disable the option with `-DSIGMA_BUILD_TESTS=OFF` if they are not available. The application code except `main.cpp` (the QML module `Sigma` with the QML files, all C++ sources and the resources) is the static library `SigmaLib`, which is used by both the application and the Qt Quick tests.
 
@@ -615,3 +684,9 @@ cmake -B build -S . -DSIGMA_BUILD_TESTS=ON
 cmake --build build
 ctest --test-dir build --output-on-failure
 ```
+
+## About
+*Sigma – Measurement Uncertainty Toolkit*, which consists of the application and the Python module, is designed and developed by Ramon Obdam. Most of the original application was written by hand. AI tools assisted with later development, such as new features, the automated tests and the Python module. The design decisions, reviews and releases are made by the author. The calculations are validated against the examples of the GUM, see [Automated tests](#automated-tests).
+
+## License
+*Sigma* is released under the [MIT license](LICENSE).

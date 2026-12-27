@@ -9,7 +9,8 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "sigma-uncertainty"
 dynamic = ["version"]
-description = "Measurement uncertainty calculations with Sigma"
+description = "Measurement uncertainty calculations using Sigma"
+readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE"]
