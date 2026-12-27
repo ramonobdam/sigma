@@ -874,6 +874,7 @@ class TestMonteCarlo(SigmaTestCase):
         self.assertNoResults(project.outputs["Y"])
 
     def test_json_duplicateId(self):
+        # X2 gets a new id, which the results do not depend on
         self.y.run_monte_carlo()
         data = json.loads(self.project.to_json())
         data["correlations"] = []
@@ -881,7 +882,7 @@ class TestMonteCarlo(SigmaTestCase):
         second["Id"] = first["Id"]
         with self.assertWarns(sigma.SigmaWarning):
             project = sigma.Project.from_json(json.dumps(data))
-        self.assertNoResults(project.outputs["Y"])
+        self.assertTrue(project.outputs["Y"].has_monte_carlo)
 
 
 @requires_sigma
@@ -938,12 +939,15 @@ class TestJson(SigmaTestCase):
         self.assertEqual(project.inputs[0].standard_uncertainty, 2)
 
     def test_warnings_duplicateId(self):
-        # Sigma gives no message for these
+        # One warning, with the message of Sigma
         data = json.loads(self.project.to_json())
         data["inputParameters"][1]["Id"] = data["inputParameters"][0]["Id"]
         data["correlations"] = []
-        with self.assertWarnsRegex(sigma.SigmaWarning, "same id"):
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always")
             project = sigma.Project.from_json(json.dumps(data))
+        self.assertEqual(len(caught), 1)
+        self.assertIn("'X2' has the same id", str(caught[0].message))
         self.assertEqual(project.inputs["X1"].id, self.x1.id)
         self.assertNotEqual(project.inputs["X2"].id, self.x1.id)
         # The GUM results are calculated with the new ids

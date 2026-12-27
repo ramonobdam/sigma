@@ -616,6 +616,7 @@ With `--results-json`, *Sigma* adds this `results` object to output parameter `Y
 ### Notes
 
 - Missing `Id` fields are generated automatically by *Sigma* when the project is loaded, and are included when the project is saved. When creating JSON manually, Ids can be omitted unless correlations are defined, in which case `Id` must be specified for the referenced input parameters. Ids without curly braces are also accepted.
+- When input parameters have the same `Id`, the first one keeps it and the others get a new one, which is reported on stderr. A correlation with that `Id` only applies to the first one. The same is done for correlations, and for output parameters.
 - Invalid values are reported on stderr. Values that are out of range are corrected as described above, and items that cannot be loaded are skipped.
 - The `formula` field supports standard mathematical operators (`+`, `-`, `*`, `/`, `%`, `^`) and functions (`sin()`, `cos()`, `sqrt()`, `exp()`, `abs()`, `log()`, `log10()` etc.) via the [ExprTk](https://www.partow.net/programming/exprtk/index.html) expression parser.
 - The mathematical constants `pi`, `epsilon` and `inf` are reserved and cannot be used as input parameter names.

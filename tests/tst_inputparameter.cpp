@@ -31,6 +31,7 @@ private slots:
     void jsonRoundTrip();
     void updateFromJson_invalidDOF_data();
     void updateFromJson_invalidDOF();
+    void acceptedFromJson_duplicateId_isLeftOut();
 
     void validName_rejectsReservedAndDuplicateNames();
     void appendToModel_addsToModelAndSymbolTable();
@@ -232,6 +233,40 @@ void tst_inputparameter::updateFromJson_invalidDOF() {
     QTest::ignoreMessage( QtCriticalMsg, qPrintable( message ) );
     parameter.updateFromJson( QJsonObject { { "DOF", dof } } );
     QCOMPARE( parameter.getDOF(), corrected );
+}
+
+
+void tst_inputparameter::acceptedFromJson_duplicateId_isLeftOut() {
+    // The first input parameter keeps its id. A new one is created for the
+    // others when they are loaded.
+    InputParameter parameter {};
+    parameter.setName( "X1" );
+    const QJsonObject first { parameter.toJson() };
+    QJsonObject second { first };
+    second[ "name" ] = "X2";
+    QJsonArray json {};
+    json.append( first );
+    json.append( second );
+
+    QTest::ignoreMessage(
+        QtCriticalMsg,
+        "Input parameter 'X2' has the same id as another one and got a new id"
+    );
+    QSet<QUuid> ids {};
+    const QJsonArray accepted (
+        InputParameter::acceptedFromJson( json, true, ids )
+    );
+    QCOMPARE( accepted.size(), 2 );
+    QCOMPARE( accepted[ 0 ].toObject(), first );
+    QVERIFY( !accepted[ 1 ].toObject().contains( "Id" ) );
+    QCOMPARE( ids, QSet<QUuid> { parameter.getId() } );
+
+    InputParameter::parametersFromJson( accepted );
+    QCOMPARE( InputParameter::getAll().size(), 2 );
+    QCOMPARE( InputParameter::getByName( "X1" )->getId(), parameter.getId() );
+    const QUuid newId { InputParameter::getByName( "X2" )->getId() };
+    QVERIFY( !newId.isNull() );
+    QVERIFY( newId != parameter.getId() );
 }
 
 

@@ -105,9 +105,9 @@ public:
     // Returns the JSON of the input parameters of jsonArray that the loader
     // accepts (in the same way as insertIntoModel(), after the corrections of
     // the setters), without changing the model or the global symbol table.
-    // The 'Id' is left out when an element has none (a random one is created
-    // when loading). The ids of the accepted parameters are added to
-    // acceptedIds.
+    // The 'Id' is left out when an element has none, or the same one as an
+    // earlier element (a random one is created when loading). The ids of the
+    // accepted parameters are added to acceptedIds.
     static QJsonArray acceptedFromJson(
         const QJsonArray &jsonArray,
         bool logErrors,
@@ -199,6 +199,9 @@ private:
     };
     static constexpr QLatin1StringView sInvalidDOFString {
         "Invalid degrees of freedom value of '%1' is set to '%2'"
+    };
+    static constexpr QLatin1StringView sDuplicateIdString {
+        "Input parameter '%1' has the same id as another one and got a new id"
     };
     static constexpr QLatin1StringView sInsertErrorString {
         "Invalid input parameter '%1' could not be inserted into the model"

@@ -386,10 +386,18 @@ QJsonArray InputParameter::acceptedFromJson(
             parameter.getNameStdWString(),
             symbolValues.back()
         );
+
+        // Without 'Id' in the accepted JSON, the object that is created from
+        // it gets a new id
+        const bool duplicateId { acceptedIds.contains( parameter.getId() ) };
+        if ( duplicateId && logErrors ) {
+            qCritical().noquote() <<
+                sDuplicateIdString.arg( parameter.getName() );
+        }
         acceptedIds.insert( parameter.getId() );
 
         QJsonObject acceptedJson { parameter.toJson() };
-        if ( !json[ sIdString ].isString() ) {
+        if ( duplicateId || !json[ sIdString ].isString() ) {
             acceptedJson.remove( sIdString );
         }
         accepted.append( acceptedJson );

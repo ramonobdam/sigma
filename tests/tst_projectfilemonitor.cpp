@@ -685,6 +685,13 @@ void tst_projectfilemonitor::detection_matchesLoadedData_data() {
             "Invalid input parameter 'sin' could not be inserted into the "
             "model"
         );
+    QTest::newRow( "added input with the id of X1" ) << Edit(
+        [ = ]( QJsonObject &p ) { append( p, in, input( sX1, "X3" ) ); }
+    )
+        << QString(
+            "Input parameter 'X3' has the same id as another one and got a "
+            "new id"
+        );
     QTest::newRow( "added input number element" ) << Edit(
         [ = ]( QJsonObject &p ) { append( p, in, 5 ); }
     )

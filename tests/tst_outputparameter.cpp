@@ -60,6 +60,7 @@ private slots:
     void resultsToJson_zeroUncertainty_contributionsAreNull();
     void resultsToJson_undefinedSensitivity_isNull();
     void parametersToJson_withResults_addsTheResults();
+    void acceptedFromJson_duplicateId_isLeftOut();
     void effectiveDOF_negativeCorrelation_truncation_data();
     void effectiveDOF_negativeCorrelation_truncation();
     void effectiveDOF_negativeDenominator_isLimitedToOne_data();
@@ -722,6 +723,31 @@ void tst_outputparameter::parametersToJson_withResults_addsTheResults() {
         withResults.at( 1 ).toObject()[ "results" ].toObject()[ "valid" ],
         QJsonValue( false )
     );
+}
+
+
+void tst_outputparameter::acceptedFromJson_duplicateId_isLeftOut() {
+    // The first output parameter keeps its id. A new one is created for the
+    // others when they are loaded.
+    OutputParameter parameter {};
+    parameter.setName( "Y1" );
+    const QJsonObject first { parameter.toJson() };
+    QJsonObject second { first };
+    second[ "name" ] = "Y2";
+    QJsonArray json {};
+    json.append( first );
+    json.append( second );
+
+    QTest::ignoreMessage(
+        QtCriticalMsg,
+        "Output parameter 'Y2' has the same id as another one and got a new id"
+    );
+    const QJsonArray accepted (
+        OutputParameter::acceptedFromJson( json, true )
+    );
+    QCOMPARE( accepted.size(), 2 );
+    QCOMPARE( accepted[ 0 ].toObject(), first );
+    QVERIFY( !accepted[ 1 ].toObject().contains( "Id" ) );
 }
 
 
