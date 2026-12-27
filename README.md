@@ -17,6 +17,10 @@ Arbitrary measurement functions can be evaluated, and both independent and corre
   - [Orchestration layer (C++)](#orchestration-layer-c)
   - [Core layer (C++)](#core-layer-c)
 - [Installation](#installation)
+- [Concepts](#concepts)
+  - [Properties of an input parameter](#properties-of-an-input-parameter)
+  - [Results of an output parameter](#results-of-an-output-parameter)
+  - [Calculation methods](#calculation-methods)
 - [Quick start guide](#quick-start-guide)
 - [Calculating input parameter properties](#calculating-input-parameter-properties)
 - [Project file changes outside of Sigma](#project-file-changes-outside-of-sigma)
@@ -114,6 +118,36 @@ cmake --build build
 The executable is created in the `build` directory (`build/Sigma.exe` on Windows, `build/Sigma.app` bundle on macOS, `build/bin/Sigma` on Linux). See [Automated tests](#automated-tests) for building and running the tests.
 
 For faster rebuilds during development, configure a separate build with `-DSIGMA_QML_BYTECODE_ONLY=ON` (e.g. with the build type `RelWithDebInfo`). The QML files are then compiled to bytecode only, without the C++ code of the QML script compiler. Keep the option off (the default) for release builds.
+
+## Concepts
+A measurement result is often calculated from other quantities, such as a density from a mass and a volume. *Sigma* calculates the uncertainty of the result from the uncertainties of these quantities.
+
+| Concept | Description |
+|:--|:--|
+| Input parameter | A quantity with a known estimate and uncertainty, such as the mass. See [Properties of an input parameter](#properties-of-an-input-parameter). |
+| Correlation | The relation between two input parameters whose uncertainties have a common source, for example because they were measured with the same instrument. The coefficient is between -1 and 1. |
+| Output parameter | The quantity to calculate, such as the density. Its formula is the measurement function: mass / volume. See [Results of an output parameter](#results-of-an-output-parameter). |
+| Project | A set of input parameters, correlations and output parameters that belong together. It's saved in a project file (`.sig`). |
+
+### Properties of an input parameter
+| Property | Description |
+|:--|:--|
+| Estimate | The best estimate of the value of the quantity, such as the mean of repeated readings or the value on a certificate |
+| Standard uncertainty | The spread of the values that the quantity could reasonably have, expressed as a standard deviation. It can also be calculated from readings, a half-width, limits or an expanded uncertainty, see [Calculating input parameter properties](#calculating-input-parameter-properties). |
+| Probability distribution | Which values are possible, and how likely each of them is. With a normal distribution, values near the estimate are the most likely. With a uniform distribution, all values between two limits are equally likely. |
+| Degrees of freedom | How reliable the standard uncertainty itself is. It's higher when it's based on more readings, for example 9 for the mean of 10 readings, and infinite when the standard uncertainty is considered to be exactly known. |
+
+### Results of an output parameter
+| Result | Description |
+|:--|:--|
+| Estimate and standard uncertainty | The same as for an input parameter |
+| Expanded uncertainty | The half-width of the coverage interval: the interval that is expected to contain most of the possible values of the output parameter, estimate ± expanded uncertainty |
+| Level of confidence | The fraction of the possible values that the coverage interval is expected to contain, such as 95%. You choose it for each output parameter. |
+| Coverage factor | The number by which the standard uncertainty is multiplied to get the expanded uncertainty. It follows from the level of confidence and the degrees of freedom, and is about 2 for 95% when the degrees of freedom are high. |
+
+### Calculation methods
+- The [GUM uncertainty framework](#gum-uncertainty-framework) combines the standard uncertainties, using the sensitivity of the output parameter to each input parameter. It's fast and gives an uncertainty budget, which shows how much each input parameter contributes.
+- A [Monte Carlo simulation](#monte-carlo-simulation) draws random values from the probability distributions of the input parameters and calculates the output parameter for each of them. It also works well when the formula is strongly nonlinear or the output values are not normally distributed. The coverage interval follows directly from the calculated values, without a coverage factor, and doesn't have to be symmetric around the estimate.
 
 ## Quick start guide
 1. Open *Sigma*
