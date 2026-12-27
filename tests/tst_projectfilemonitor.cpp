@@ -637,7 +637,9 @@ void tst_projectfilemonitor::detection_matchesLoadedData_data() {
     QTest::newRow( "DOF 10 -> 10.5" ) << Edit( [ = ]( QJsonObject &p ) {
         editElement( p, in, 0, "DOF", 10.5 );
     } )
-        << QString( "Invalid degrees of freedom value of '0' is set to '1'" );
+        << QString(
+            "Invalid degrees of freedom value of '10.5' is set to '10'"
+        );
     QTest::newRow( "DOF 10 -> 0 (corrected to 1)" ) << Edit(
         [ = ]( QJsonObject &p ) { editElement( p, in, 0, "DOF", 0 ); }
     )

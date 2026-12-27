@@ -67,7 +67,8 @@ public:
     Q_INVOKABLE bool getLocked() const override;
     Q_INVOKABLE double getStdUncertainty() const;
     Q_INVOKABLE int getDOF() const;
-    Q_INVOKABLE void setDOF( int DOF, bool logErrors = true );
+    // The value is limited to the valid range and truncated to an integer
+    Q_INVOKABLE void setDOF( double DOF, bool logErrors = true );
     Q_INVOKABLE void setDOFInfinite( bool DOFInfinite );
     Q_INVOKABLE void setDistribution(
         const QString &distributionString,
@@ -175,7 +176,7 @@ private:
         double stdUncertainty,
         bool &wasCorrected
     );
-    static int correctedDOF( int DOF, bool &wasCorrected );
+    static int correctedDOF( double DOF, bool &wasCorrected );
     static double getMinStdUncertainty();
     static int getMaxDOF();
     static int getMinDOF();
@@ -212,6 +213,7 @@ private:
         "Invalid input parameter '%1' could not be updated in the model"
     };
     static constexpr double sMinStdUncertainty { 0. };
+    static constexpr int sDOFMessagePrecision { 10 };
     static constexpr int sMaxDOF { 1000000 };
     static constexpr int sMinDOF { 1 };
 };

@@ -29,6 +29,8 @@ private slots:
     void getDOFAsString_infiniteVersusFinite();
 
     void jsonRoundTrip();
+    void updateFromJson_invalidDOF_data();
+    void updateFromJson_invalidDOF();
 
     void validName_rejectsReservedAndDuplicateNames();
     void appendToModel_addsToModelAndSymbolTable();
@@ -199,6 +201,37 @@ void tst_inputparameter::jsonRoundTrip() {
     QCOMPARE( restored.getDOF(), original.getDOF() );
     QCOMPARE( restored.getId(), original.getId() );
     QVERIFY( restored == original );
+}
+
+
+void tst_inputparameter::updateFromJson_invalidDOF_data() {
+    QTest::addColumn<double>( "dof" );
+    QTest::addColumn<QString>( "value" );
+    QTest::addColumn<int>( "corrected" );
+
+    QTest::newRow( "decimals" ) << 2.5 << "2.5" << 2;
+    QTest::newRow( "below 1" ) << 0.5 << "0.5" << 1;
+    QTest::newRow( "negative" ) << -3. << "-3" << 1;
+    QTest::newRow( "above maximum" ) << 1000000.5 << "1000000.5" << 1000000;
+    QTest::newRow( "too large for int" ) << 1e10 << "1e+10" << 1000000;
+}
+
+
+void tst_inputparameter::updateFromJson_invalidDOF() {
+    // The message has the value in the JSON data
+    QFETCH( double, dof );
+    QFETCH( QString, value );
+    QFETCH( int, corrected );
+
+    InputParameter parameter {};
+    const QString message {
+        QString( "Invalid degrees of freedom value of '%1' is set to '%2'" )
+            .arg( value )
+            .arg( corrected )
+    };
+    QTest::ignoreMessage( QtCriticalMsg, qPrintable( message ) );
+    parameter.updateFromJson( QJsonObject { { "DOF", dof } } );
+    QCOMPARE( parameter.getDOF(), corrected );
 }
 
 
