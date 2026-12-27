@@ -306,6 +306,16 @@ add_custom_target( SigmaFiles SOURCES
 # The files of the Python module, listed so they can be edited in IDEs (e.g. Qt
 # Creator). Nothing is built for this target.
 add_custom_target( SigmaPythonFiles SOURCES
+    demo_projects/python/GUM_JCGM_100_H1_End-gauge_calibration.py
+    demo_projects/python/GUM_JCGM_100_H2_Simultaneous_resistance_and_reactance_measurement.py
+    demo_projects/python/GUM_JCGM_100_H3_Calibration_of_a_thermometer.py
+    demo_projects/python/GUM_JCGM_100_H4_Measurement_of_activity.py
+    demo_projects/python/GUM_JCGM_100_H6_Hardness.py
+    demo_projects/python/GUM_JCGM_101_9.2_Additive_model.py
+    demo_projects/python/GUM_JCGM_101_9.3_Mass_calibration.py
+    demo_projects/python/GUM_JCGM_101_9.4.2_Comparison_loss.py
+    demo_projects/python/GUM_JCGM_101_9.4.3_Comparison_loss.py
+    demo_projects/python/GUM_JCGM_101_9.5_Gauge_block_calibration.py
     python/LICENSE
     python/pyproject.toml
     python/src/sigma_uncertainty/__init__.py
@@ -331,6 +341,7 @@ add_custom_target( SigmaPythonFiles SOURCES
     python/tests/_support.py
     python/tests/test_calculations.py
     python/tests/test_correlation.py
+    python/tests/test_demoscripts.py
     python/tests/test_errors.py
     python/tests/test_executable.py
     python/tests/test_expression.py

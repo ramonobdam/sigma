@@ -46,3 +46,7 @@
 /build
 /regression_tests
 __pycache__/
+*.egg-info/
+/python/build
+/demo_projects/python/*.sig
+/demo_projects/python/*.csv
