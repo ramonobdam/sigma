@@ -81,6 +81,8 @@ class Expression(Operand):
     or by a function such as sqrt(). It has no value: Sigma calculates the
     results of the output parameter that uses it. str() returns it as text in
     the syntax of Sigma, with the current names of the input parameters.
+
+    Output parameters and numbers that are nan or infinite can't be used.
     """
 
     __slots__ = ("_parts", "_precedence")

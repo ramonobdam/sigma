@@ -110,7 +110,10 @@ class Project:
 
     @property
     def inputs(self):
-        """The input parameters, by index or name"""
+        """The input parameters, by index or case-insensitive name
+
+        An unknown name raises a KeyError.
+        """
         return _NamedObjects(self._inputs)
 
     @property
@@ -120,7 +123,10 @@ class Project:
 
     @property
     def outputs(self):
-        """The output parameters, by index or name"""
+        """The output parameters, by index or case-insensitive name
+
+        An unknown name raises a KeyError.
+        """
         return _NamedObjects(self._outputs)
 
     @property
@@ -144,8 +150,9 @@ class Project:
     def copy(self):
         """Returns an independent copy of the project
 
-        The copy has its own objects, with the same ids, settings and results.
-        Its path is None.
+        The copy has its own objects and settings, and the same results. The id
+        property of each object is the same as in the original project. Its
+        path is None.
         """
         return copy.deepcopy(self)
 
@@ -182,8 +189,9 @@ class Project:
     def remove(self, *objects):
         """Removes one or more objects from the project
 
-        The correlations of an input parameter are removed as well. When an
-        error is raised, none of the objects are removed.
+        The correlations of an input parameter are removed as well, and don't
+        come back when it's added again. An output parameter loses its results.
+        When an error is raised, none of the objects are removed.
 
         Args:
             *objects: InputParameter, Correlation and OutputParameter objects,
@@ -275,8 +283,8 @@ class Project:
             SimulationError: All formulas are valid, but one or more
                 simulations failed.
             FileError: The samples can't be exported.
-            TimeoutError: The timeout is exceeded. The earlier Monte Carlo
-                results are kept.
+            TimeoutError: The timeout is exceeded. This call gives no Monte
+                Carlo results, but those of an earlier call are kept.
             SigmaError: Sigma can't be used.
         """
         deadline = Deadline(timeout)
@@ -296,8 +304,8 @@ class Project:
         The GUM results are calculated and the Monte Carlo results in the file
         are restored. An invalid formula doesn't raise an error. A SigmaWarning
         is given for each object that Sigma skips or corrects, or that has the
-        same id as another object. In the last case, the Monte Carlo results
-        are not restored.
+        same id as another object. No Monte Carlo results are restored if
+        objects have the same id.
 
         Args:
             path: Path of the project file (.sig).
@@ -415,8 +423,8 @@ class Project:
         The GUM results are calculated and the Monte Carlo results in the text
         are restored. An invalid formula doesn't raise an error. A SigmaWarning
         is given for each object that Sigma skips or corrects, or that has the
-        same id as another object. In the last case, the Monte Carlo results
-        are not restored.
+        same id as another object. No Monte Carlo results are restored if
+        objects have the same id.
 
         Args:
             text: The project data, e.g. of to_json().

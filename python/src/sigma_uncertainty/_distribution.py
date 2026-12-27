@@ -6,7 +6,10 @@
 
 
 class Distribution:
-    """The names of the probability distributions"""
+    """The names of the probability distributions
+
+    For example, Distribution.UNIFORM is the same as "uniform".
+    """
 
     NORMAL = "normal"
     UNIFORM = "uniform"

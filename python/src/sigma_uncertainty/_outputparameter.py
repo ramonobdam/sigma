@@ -198,8 +198,8 @@ class OutputParameter(ProjectObject):
             SimulationError: The simulation failed, e.g. because it didn't
                 converge.
             FileError: The samples can't be exported.
-            TimeoutError: The timeout is exceeded. The earlier Monte Carlo
-                results are kept.
+            TimeoutError: The timeout is exceeded. This call gives no Monte
+                Carlo results, but those of an earlier call are kept.
             SigmaError: Sigma can't be used.
         """
         self._check_project()
@@ -215,9 +215,10 @@ class OutputParameter(ProjectObject):
         return self._monte_carlo
 
     def copy(self):
-        """Returns a copy with a new id, without results and project
+        """Returns a copy with a new id that doesn't belong to a project
 
-        An expression still refers to the same input parameters.
+        The copy has no results. If its formula is an expression, it still
+        refers to the same input parameters.
         """
         return OutputParameter(
             self.name,

@@ -66,7 +66,10 @@ class Result:
 
     @property
     def interval(self):
-        """The lower and upper bound: estimate ± expanded_uncertainty"""
+        """The lower and upper bound of the coverage interval
+
+        The estimate ± expanded_uncertainty.
+        """
         return (
             self.estimate - self.expanded_uncertainty,
             self.estimate + self.expanded_uncertainty,

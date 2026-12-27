@@ -30,7 +30,9 @@ class InputParameter(ProjectObject, Operand):
     Args:
         name: Unique, case-insensitive name.
         estimate: Input estimate.
-        standard_uncertainty: Standard uncertainty (0 or higher).
+        standard_uncertainty: Standard uncertainty (0 or higher): the standard
+            deviation of the distribution, or the scale for the Student's
+            t-distribution.
         unit: Unit of measurement.
         distribution: Probability distribution, one of the names in
             Distribution.
@@ -89,7 +91,7 @@ class InputParameter(ProjectObject, Operand):
         Raises:
             TypeError: A value has the wrong type.
             ValueError: There are fewer than 2 readings, a reading is not
-                finite or the result is too large.
+                finite or a calculated value is too large for a float.
         """
         estimate, standard_uncertainty, dof = _calculations.from_readings(
             readings
@@ -132,7 +134,7 @@ class InputParameter(ProjectObject, Operand):
         Args:
             name: Unique, case-insensitive name.
             estimate: Input estimate.
-            half_width: Half of the width of the distribution (0 or higher).
+            half_width: Half-width of the distribution (0 or higher).
             distribution: Probability distribution: uniform, triangular or
                 arcsine.
             unit: Unit of measurement.
@@ -142,7 +144,8 @@ class InputParameter(ProjectObject, Operand):
         Raises:
             TypeError: A value has the wrong type.
             ValueError: The distribution has no limits, the half-width is
-                negative or nan, or the result is too large.
+                negative or nan, or a calculated value is too large for a
+                float.
         """
         return cls(
             name,
@@ -181,8 +184,8 @@ class InputParameter(ProjectObject, Operand):
         Raises:
             TypeError: A value has the wrong type.
             ValueError: The distribution has no limits, the upper limit is
-                lower than the lower limit, a limit is nan or the result is too
-                large.
+                lower than the lower limit, a limit is nan or a calculated
+                value is too large for a float.
         """
         estimate, standard_uncertainty = _calculations.from_limits(
             lower_limit, upper_limit, distribution
@@ -218,8 +221,8 @@ class InputParameter(ProjectObject, Operand):
         Args:
             name: Unique, case-insensitive name.
             estimate: Input estimate.
-            expanded_uncertainty: Half of the width of the interval, U for ± U
-                (0 or higher).
+            expanded_uncertainty: Half-width of the interval, U for ± U (0 or
+                higher).
             coverage_factor: Coverage factor (higher than 0).
             confidence: Level of confidence (higher than 0, at most 0.999).
             unit: Unit of measurement.
@@ -233,7 +236,7 @@ class InputParameter(ProjectObject, Operand):
             ValueError: Both coverage_factor and confidence are given, or
                 neither of them, a value is out of range, confidence is
                 combined with another distribution or finite degrees of
-                freedom, or the result is too large.
+                freedom, or a calculated value is too large for a float.
         """
         parameter = cls(
             name,

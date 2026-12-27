@@ -14,7 +14,7 @@ class Settings:
 
     Args:
         truncate_dof: Truncate the effective degrees of freedom to the next
-            lower integer.
+            lower integer, as in the examples of the GUM.
         mc_digits: Monte Carlo significant digits (1 to 3).
         mc_batch_size: Monte Carlo batch size (100 to 1,000,000).
         mc_max_batches: Monte Carlo maximum number of batches (10 to 100,000).

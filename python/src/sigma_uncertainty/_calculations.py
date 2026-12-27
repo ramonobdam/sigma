@@ -123,7 +123,7 @@ def from_expanded_uncertainty(
     """Calculates the standard uncertainty from an expanded uncertainty
 
     Args:
-        expanded_uncertainty: Half of the width of the interval (0 or higher).
+        expanded_uncertainty: Half-width of the interval (0 or higher).
         coverage_factor: Coverage factor (higher than 0), or None.
         confidence: Level of confidence of an interval of the normal
             distribution (higher than 0, at most 0.999), or None.

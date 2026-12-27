@@ -49,7 +49,7 @@ class MonteCarloResult:
 
     @property
     def expanded_uncertainty(self):
-        """The lower and upper bound of the interval minus the estimate
+        """The bounds of the coverage interval minus the estimate
 
         A tuple with two numbers, because the interval can be asymmetric. The
         first one is normally negative.
