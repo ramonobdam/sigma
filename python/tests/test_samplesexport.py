@@ -111,7 +111,7 @@ class TestSamplesExport(ExportTestCase):
             {"folder": self.folder / "file" / "b"},
         ):
             with self.subTest(arguments=arguments):
-                with self.assertRaises(sigma.ProjectFileError):
+                with self.assertRaises(sigma.FileError):
                     with SamplesExport(**arguments):
                         self.fail("The simulation would start")
                 self.assertFiles("file")
@@ -119,7 +119,7 @@ class TestSamplesExport(ExportTestCase):
     def test_moveFails(self):
         # The other files are still moved
         (self.folder / "b" / "Y.csv").mkdir(parents=True)
-        with self.assertRaises(sigma.ProjectFileError) as context:
+        with self.assertRaises(sigma.FileError) as context:
             with SamplesExport(folder=self.folder / "b") as samples:
                 folder = pathlib.Path(samples.options[0].split("=")[1])
                 for name in ("Y.csv", "Z.csv"):
@@ -209,7 +209,7 @@ class TestRunMonteCarlo(ExportTestCase):
     def test_invalidDestination(self):
         # Before the simulation
         with mock.patch.object(self.project, "_set_monte_carlo") as results:
-            with self.assertRaises(sigma.ProjectFileError):
+            with self.assertRaises(sigma.FileError):
                 self.y.run_monte_carlo(
                     samples_file=self.folder / "missing" / "a.csv"
                 )

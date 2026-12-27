@@ -2,7 +2,7 @@
 # Copyright (c) 2025–2026 Ramon Obdam
 # Licensed under the MIT License. See LICENSE file for details.
 
-"""Measurement uncertainty calculations with Sigma
+"""Measurement uncertainty calculations using Sigma
 
 The module describes a project with Python objects, runs the Sigma program in
 the background and puts the results in the objects.
@@ -11,8 +11,8 @@ the background and puts the results in the objects.
 from ._correlation import Correlation
 from ._distribution import Distribution
 from ._errors import (
+    FileError,
     FormulaError,
-    ProjectFileError,
     ResultsNotAvailableError,
     SigmaError,
     SigmaNotFoundError,
@@ -68,13 +68,13 @@ __all__ = [
     "Correlation",
     "Distribution",
     "Expression",
+    "FileError",
     "FormulaError",
     "Histogram",
     "InputParameter",
     "MonteCarloResult",
     "OutputParameter",
     "Project",
-    "ProjectFileError",
     "Result",
     "ResultsNotAvailableError",
     "Settings",

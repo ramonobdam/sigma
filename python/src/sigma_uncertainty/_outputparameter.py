@@ -197,7 +197,7 @@ class OutputParameter(ProjectObject):
             FormulaError: The formula is invalid.
             SimulationError: The simulation failed, e.g. because it didn't
                 converge.
-            ProjectFileError: The samples can't be exported.
+            FileError: The samples can't be exported.
             TimeoutError: The timeout is exceeded. The earlier Monte Carlo
                 results are kept.
             SigmaError: Sigma can't be used.

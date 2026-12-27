@@ -16,7 +16,7 @@ class TestErrors(unittest.TestCase):
         # All errors can be caught with SigmaError
         for error in (
             sigma.FormulaError,
-            sigma.ProjectFileError,
+            sigma.FileError,
             sigma.ResultsNotAvailableError,
             sigma.SigmaNotFoundError,
             sigma.SigmaVersionError,
@@ -39,7 +39,7 @@ class TestErrors(unittest.TestCase):
         # All errors can have the exit code and messages of Sigma
         for error_class in (
             sigma.SigmaError,
-            sigma.ProjectFileError,
+            sigma.FileError,
             sigma.SimulationError,
             sigma.ValidationError,
         ):

@@ -10,7 +10,7 @@ import shutil
 import uuid
 import warnings
 
-from ._errors import ProjectFileError, SigmaWarning
+from ._errors import FileError, SigmaWarning
 
 
 class SamplesExport:
@@ -33,7 +33,7 @@ class SamplesExport:
 
     Raises:
         TypeError: file or folder is not a path.
-        ProjectFileError: The destination can't be written. Raised at the start
+        FileError: The destination can't be written. Raised at the start
             of the with statement, so before the simulations.
     """
 
@@ -60,7 +60,7 @@ class SamplesExport:
             temporary = parent / f".sigma-{uuid.uuid4().hex}"
             temporary.mkdir()
         except OSError as error:
-            raise ProjectFileError(
+            raise FileError(
                 f"The Monte Carlo samples can't be exported: {error}"
             ) from error
         self._temporary = temporary
@@ -88,7 +88,7 @@ class SamplesExport:
         Sigma only writes the files of simulations that succeed.
 
         Raises:
-            ProjectFileError: One or more files can't be moved. The others are
+            FileError: One or more files can't be moved. The others are
                 still moved.
         """
         if self._temporary is None:
@@ -107,7 +107,7 @@ class SamplesExport:
                     f"The Monte Carlo samples can't be exported: {error}"
                 )
         if problems:
-            raise ProjectFileError("\n".join(problems))
+            raise FileError("\n".join(problems))
 
     def _check_file(self):
         # Raises an OSError if an existing file can't be replaced, e.g. because

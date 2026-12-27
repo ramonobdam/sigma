@@ -11,7 +11,7 @@ import time
 from . import _executable
 from ._checks import checked_number
 from ._errors import (
-    ProjectFileError,
+    FileError,
     SigmaError,
     SigmaNotFoundError,
     SimulationError,
@@ -145,7 +145,7 @@ def error_for(completed):
     """
     code = completed.exit_code
     if code in (EXIT_LOAD_ERROR, EXIT_SAVE_ERROR, EXIT_EXPORT_ERROR):
-        error_class = ProjectFileError
+        error_class = FileError
     elif code == EXIT_SIMULATION_ERROR:
         error_class = SimulationError
     else:

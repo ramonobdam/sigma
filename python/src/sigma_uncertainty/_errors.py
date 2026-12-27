@@ -108,8 +108,8 @@ class ResultsNotAvailableError(SigmaError):
     """Results are read that don't exist or are outdated"""
 
 
-class ProjectFileError(SigmaError):
-    """A file can't be read or written"""
+class FileError(SigmaError):
+    """A project, CSV or samples file can't be read or written"""
 
 
 class SigmaWarning(UserWarning):

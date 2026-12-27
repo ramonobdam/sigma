@@ -1210,7 +1210,7 @@ class TestFiles(SigmaTestCase):
         for method in (self.project.save, self.project.export_csv):
             for path in (missing, self.folder):
                 with self.subTest(method=method.__name__, path=path):
-                    with self.assertRaises(sigma.ProjectFileError):
+                    with self.assertRaises(sigma.FileError):
                         method(path)
         self.assertEqual(self.project.path, self.path)
         self.assertFiles(self.path.name)
@@ -1219,7 +1219,7 @@ class TestFiles(SigmaTestCase):
         self.path.write_text("text")
         for path in (self.path, self.folder, self.folder / "missing.sig"):
             with self.subTest(path=path):
-                with self.assertRaises(sigma.ProjectFileError) as context:
+                with self.assertRaises(sigma.FileError) as context:
                     sigma.Project.open(path)
                 self.assertTrue(context.exception.messages)
 

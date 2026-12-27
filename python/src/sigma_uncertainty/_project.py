@@ -274,7 +274,7 @@ class Project:
             FormulaError: One or more formulas are invalid.
             SimulationError: All formulas are valid, but one or more
                 simulations failed.
-            ProjectFileError: The samples can't be exported.
+            FileError: The samples can't be exported.
             TimeoutError: The timeout is exceeded. The earlier Monte Carlo
                 results are kept.
             SigmaError: Sigma can't be used.
@@ -307,7 +307,7 @@ class Project:
         Raises:
             TypeError: path is not a path, or settings not a Settings object.
             ValidationError: Sigma refused a setting.
-            ProjectFileError: The file can't be read or is not a project file.
+            FileError: The file can't be read or is not a project file.
             SigmaError: Sigma can't be used.
         """
         path = pathlib.Path(path).absolute()
@@ -344,7 +344,7 @@ class Project:
                 a setting.
             FormulaError: An expression uses an input parameter that is not in
                 the project, while another one has the same name.
-            ProjectFileError: The file can't be written.
+            FileError: The file can't be written.
             SigmaError: Sigma can't be used.
         """
         if path is not None:
@@ -379,7 +379,7 @@ class Project:
                 a setting or digits.
             FormulaError: An expression uses an input parameter that is not in
                 the project, while another one has the same name.
-            ProjectFileError: The file can't be written.
+            FileError: The file can't be written.
             SigmaError: Sigma can't be used.
         """
         path = pathlib.Path(path).absolute()

@@ -86,12 +86,12 @@ class TestRun(TestCase):
 
     def test_loadError(self):
         missing = str(self.folder / "missing.sig")
-        self.assertExitCode(sigma.ProjectFileError, 2, ["--open", missing])
+        self.assertExitCode(sigma.FileError, 2, ["--open", missing])
 
     def test_saveError(self):
         missing = str(self.folder / "missing" / "project.sig")
         self.assertExitCode(
-            sigma.ProjectFileError,
+            sigma.FileError,
             3,
             ["--from-json", "--save", missing],
             EMPTY_PROJECT,
@@ -100,7 +100,7 @@ class TestRun(TestCase):
     def test_exportError(self):
         missing = str(self.folder / "missing" / "results.csv")
         self.assertExitCode(
-            sigma.ProjectFileError,
+            sigma.FileError,
             5,
             ["--from-json", "--export", missing],
             EMPTY_PROJECT,
@@ -184,10 +184,10 @@ class TestErrorFor(unittest.TestCase):
     def test_errorClasses(self):
         for exit_code, error_class in (
             (1, sigma.SigmaError),
-            (2, sigma.ProjectFileError),
-            (3, sigma.ProjectFileError),
+            (2, sigma.FileError),
+            (3, sigma.FileError),
             (4, sigma.SimulationError),
-            (5, sigma.ProjectFileError),
+            (5, sigma.FileError),
             (130, sigma.SigmaError),
             (255, sigma.SigmaError),
             (-11, sigma.SigmaError),
