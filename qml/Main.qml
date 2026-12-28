@@ -405,8 +405,8 @@ ApplicationWindow {
                     text: "Settings…"
                     // StandardKey.Preferences gives Cmd+, on macOS, but on
                     // Windows it's the (rare) dedicated Settings key
-                    shortcut: Qt.platform.os === "osx" ? StandardKey.Preferences
-                                                       : "Ctrl+,"
+                    shortcut: Properties.macOS ? StandardKey.Preferences
+                                               : "Ctrl+,"
                     enabled: !Properties.windowOpen
                     onTriggered: { openSettings() }
                 }
