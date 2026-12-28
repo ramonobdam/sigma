@@ -93,7 +93,7 @@ class TestResult(TestCase):
             sigma.InputParameter(
                 "alpha_S", 1.15e-05, 1.2e-06, distribution="uniform"
             ),
-            sigma.InputParameter("theta", 0.1, 0.41),
+            sigma.InputParameter("theta", -0.1, 0.41),
             sigma.InputParameter(
                 "delta_alpha", 0, 5.8e-07, distribution="uniform", dof=50
             ),
@@ -125,6 +125,8 @@ class TestResult(TestCase):
             ("d", 1.000012307, 1e-6),
             ("delta_theta", -575.0060081, 1e-2),
             ("alpha_S", 0, 1e-6),
+            # Depends on the sign of theta: -l_S * theta
+            ("delta_alpha", 5000062.3, 1),
         ):
             with self.subTest(name=name):
                 self.assertAlmostEqual(

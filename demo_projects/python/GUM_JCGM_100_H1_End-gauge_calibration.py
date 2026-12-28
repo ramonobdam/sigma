@@ -25,7 +25,7 @@ d = sigma.InputParameter("d", 215, 9.7, unit="nm", dof=25)
 α_S = sigma.InputParameter(
     "α_S", 11.5e-6, 1.2e-6, unit="°C⁻¹", distribution="uniform"
 )
-θ = sigma.InputParameter("θ", 0.1, 0.41, unit="°C")
+θ = sigma.InputParameter("θ", -0.1, 0.41, unit="°C")
 
 # Differences in expansion coefficient and temperature between both gauges
 δα = sigma.InputParameter(

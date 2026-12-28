@@ -27,7 +27,7 @@ m_Rc = sigma.InputParameter("m_Rc", 100_000, 0.05, unit="mg")
     "ρ_w", 8000, 1000, distribution="uniform", unit="kg/m³"
 )
 ρ_R = sigma.InputParameter.from_half_width(
-    "ρ_R", 8000, 0.05, distribution="uniform", unit="kg/m³"
+    "ρ_R", 8000, 50, distribution="uniform", unit="kg/m³"
 )
 
 # Reference density of the air and nominal mass, both without uncertainty

@@ -904,7 +904,7 @@ void tst_outputparameter::compile_endGaugeCalibration_matchesGumReferenceValues(
     addInput(
         "alpha_S", 1.15e-05, 1.2e-06, Distribution::Type::uniform, true
     );
-    addInput( "theta", 0.1, 0.41, Distribution::Type::normal, true );
+    addInput( "theta", -0.1, 0.41, Distribution::Type::normal, true );
     addInput( "delta_alpha", 0., 5.8e-07, Distribution::Type::uniform, false,
                50 );
     addInput( "delta_theta", 0., 0.029, Distribution::Type::uniform, false,
@@ -953,6 +953,10 @@ void tst_outputparameter::compile_endGaugeCalibration_matchesGumReferenceValues(
 
     UncertaintyComponent deltaTheta { findComponent( output, "delta_theta" ) };
     QVERIFY( qAbs( deltaTheta.getSensitivity() - ( -575.0060081 ) ) < 1e-2 );
+
+    // Depends on the sign of theta: -l_S * theta
+    UncertaintyComponent deltaAlpha { findComponent( output, "delta_alpha" ) };
+    QVERIFY( qAbs( deltaAlpha.getSensitivity() - 5000062.3 ) < 1. );
 
     UncertaintyComponent alphaS { findComponent( output, "alpha_S" ) };
     QVERIFY( qAbs( alphaS.getSensitivity() ) < 1e-6 );  // ~0
