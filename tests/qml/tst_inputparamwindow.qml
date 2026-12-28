@@ -823,8 +823,11 @@ TestCase {
         const previous = helpers.item( w, data.previous )
         const button = helpers.item( w, "calculateButton" )
         const saveButton = helpers.item( w, "saveButton" )
-        tryVerify( () => checkBox.activeFocus )
+        // setActiveFocus(): focus on the checkbox or the stepper
+        tryVerify( () => previous.activeFocus )
         if ( !data.dofInfinite ) {
+            keyClick( Qt.Key_Backtab )
+            verify( checkBox.activeFocus )
             keyClick( Qt.Key_Tab )
             verify( previous.activeFocus )
         }
