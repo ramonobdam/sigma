@@ -417,7 +417,7 @@ void MonteCarlo::run() {
             );
         }
 
-        while ( !converged && !mRequestStop && mValid && h <= hMax ) {
+        while ( !converged && !mRequestStop && mValid && h < hMax ) {
             // Perform a batch of M function evaluations for random values
             // of the input parameters (i.e. components)
             statBatch.clearSamples();

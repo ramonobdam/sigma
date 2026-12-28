@@ -62,6 +62,8 @@ private slots:
 
 
 void tst_montecarlo::initTestCase() {
+    // The numbers in the status have the same format on each computer
+    StringUtils::setupLocale();
     OutputParameter::setCollectVariables( true );
 
     // Use small settings so the simulation converges quickly in a unit test
@@ -235,7 +237,14 @@ void tst_montecarlo::run_resultsDoNotDependOnThreadCount() {
 void tst_montecarlo::run_convergesAfterMinimumNumberOfBatches() {
     // With a constant input all batches give the same results, so the
     // numerical tolerance criterion is met immediately and only the minimum
-    // number of batches (10) determines the convergence
+    // number of batches (10) determines the convergence. This is also the
+    // lowest maximum number of batches.
+    const int maxBatches { Settings::getMonteCarloMaxNumOfBatches() };
+    const auto restoreSettings = qScopeGuard( [ = ]() {
+        Settings::setMonteCarloMaxNumOfBatches( maxBatches );
+    } );
+    QVERIFY( Settings::setMonteCarloMaxNumOfBatches( 10 ) );
+
     InputParameter parameter {};
     parameter.setName( "X1" );
     parameter.setNominalValue( 5. );
@@ -385,21 +394,17 @@ void tst_montecarlo::run_notConverged_reportsConvergenceFactor() {
     mc.run();
     QVERIFY( !mc.getValid() );
 
-    // The factor is in the status and in the JSON data
+    // The factor is in the status and in the JSON data. The simulation stops
+    // after exactly 10 batches (initTestCase() sets a batch size of 3000).
     const double factor { mc.getConvergenceFactor() };
     QVERIFY( factor > 0. && factor < 1. );
-    QVERIFY2(
-        mc.getStatus().startsWith( "Not converged after" ),
-        qPrintable( mc.getStatus() )
-    );
     const QString factorString {
         StringUtils::convergenceFactorToString( factor )
     };
-    QVERIFY2(
-        mc.getStatus().endsWith(
-            " function evaluations (convergence factor: " + factorString + ")"
-        ),
-        qPrintable( mc.getStatus() )
+    QCOMPARE(
+        mc.getStatus(),
+        "Not converged after 30,000 function evaluations "
+        "(convergence factor: " + factorString + ")"
     );
     QCOMPARE( mc.toJson()[ "convergenceFactor" ].toDouble(), factor );
 }
