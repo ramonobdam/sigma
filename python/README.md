@@ -76,7 +76,7 @@ The module has no other dependencies. It looks for the *Sigma* program in this o
 1. The path set with `sigma.set_executable(path)`
 2. The environment variable `SIGMA_EXECUTABLE`
 3. `Sigma` in the `PATH`
-4. The default installation folder: `C:\Program Files\Sigma\Sigma.exe` on Windows, `/Applications/Sigma.app/Contents/MacOS/Sigma` on macOS. There is no default folder on Linux.
+4. The default installation folder: `C:\Program Files\Sigma\Sigma.exe` on Windows, `/Applications/Sigma/Sigma.app/Contents/MacOS/Sigma` on macOS (or `Sigma.app` directly in `/Applications`). There is no default folder on Linux.
 
 | Function | Description |
 |:--|:--|
@@ -147,7 +147,7 @@ The results are calculated when you ask for them, with `calculate()` for the GUM
 project.calculate()             # All output parameters
 print(y.result.estimate)
 
-result = y.calculate()          # Returns the result of this output parameter
+result = y.calculate()          # Returns the result of Y
 print(result.estimate)
 ```
 
@@ -235,7 +235,13 @@ variant.calculate()
 ## InputParameter
 ```python
 sigma.InputParameter(
-    name, estimate=0, standard_uncertainty=1, *, unit="", distribution="normal", dof=math.inf
+    name,
+    estimate=0,
+    standard_uncertainty=1,
+    *,
+    unit="",
+    distribution="normal",
+    dof=math.inf,
 )
 ```
 All properties except `id` can be changed.
@@ -281,12 +287,16 @@ A distribution is set with its name or with the corresponding constant:
 
 ### From readings
 ```python
-sigma.InputParameter.from_readings(name, readings, *, unit="", distribution="student's t")
+sigma.InputParameter.from_readings(
+    name, readings, *, unit="", distribution="student's t"
+)
 ```
 Calculates the input estimate, standard uncertainty and degrees of freedom from repeated, independent readings of a quantity (Type A evaluation, [JCGM 100:2008](https://doi.org/10.59161/JCGM100-2008E) 4.2):
 
 ```python
-x1 = sigma.InputParameter.from_readings("X1", [10.1, 9.9, 10.0, 10.2, 9.8], unit="m")
+x1 = sigma.InputParameter.from_readings(
+    "X1", [10.1, 9.9, 10.0, 10.2, 9.8], unit="m"
+)
 
 print(x1.estimate)                  # 10.0
 print(x1.standard_uncertainty)      # 0.07071...
@@ -307,12 +317,22 @@ print(x1.dof)                       # 4.0
 
 ### From a half-width
 ```python
-sigma.InputParameter.from_half_width(name, estimate, half_width, *, distribution, unit="", dof=math.inf)
+sigma.InputParameter.from_half_width(
+    name,
+    estimate,
+    half_width,
+    *,
+    distribution,
+    unit="",
+    dof=math.inf,
+)
 ```
 Calculates the standard uncertainty from the half-width of a distribution with limits, for example from a specification of 5 ± 0.5:
 
 ```python
-x2 = sigma.InputParameter.from_half_width("X2", 5, 0.5, distribution="uniform", unit="m")
+x2 = sigma.InputParameter.from_half_width(
+    "X2", 5, 0.5, distribution="uniform", unit="m"
+)
 
 print(x2.standard_uncertainty)      # 0.28867...
 ```
@@ -329,12 +349,22 @@ print(x2.standard_uncertainty)      # 0.28867...
 
 ### From limits
 ```python
-sigma.InputParameter.from_limits(name, lower_limit, upper_limit, *, distribution, unit="", dof=math.inf)
+sigma.InputParameter.from_limits(
+    name,
+    lower_limit,
+    upper_limit,
+    *,
+    distribution,
+    unit="",
+    dof=math.inf,
+)
 ```
 Calculates the input estimate and standard uncertainty from the lower and upper limit of a distribution, for example from a range of 4.5 to 5.5:
 
 ```python
-x3 = sigma.InputParameter.from_limits("X3", 4.5, 5.5, distribution="uniform", unit="m")
+x3 = sigma.InputParameter.from_limits(
+    "X3", 4.5, 5.5, distribution="uniform", unit="m"
+)
 
 print(x3.estimate)                  # 5.0
 print(x3.standard_uncertainty)      # 0.28867...
@@ -361,8 +391,12 @@ sigma.InputParameter.from_expanded_uncertainty(
 Calculates the standard uncertainty from an expanded uncertainty and a coverage factor or level of confidence, for example from a calibration certificate ([JCGM 100:2008](https://doi.org/10.59161/JCGM100-2008E) 4.3.3 and 4.3.4). The expanded uncertainty is the half-width of the interval, `U` for `± U`:
 
 ```python
-x4 = sigma.InputParameter.from_expanded_uncertainty("X4", 10, 0.075, coverage_factor=3, unit="mm")
-x5 = sigma.InputParameter.from_expanded_uncertainty("X5", 10, 0.05, confidence=0.95, unit="mm")
+x4 = sigma.InputParameter.from_expanded_uncertainty(
+    "X4", 10, 0.075, coverage_factor=3, unit="mm"
+)
+x5 = sigma.InputParameter.from_expanded_uncertainty(
+    "X5", 10, 0.05, confidence=0.95, unit="mm"
+)
 
 print(x4.standard_uncertainty)      # 0.02499...
 print(x5.standard_uncertainty)      # 0.02551...
@@ -580,9 +614,9 @@ import pandas as pd
 y.run_monte_carlo(samples_file="samples.csv")
 samples = pd.read_csv("samples.csv")
 
-print(samples["Y"].mean())                              # 14.99957...
-print(samples["Y"].quantile([0.025, 0.975]))            # 14.52603..., 15.47358...
-print(samples.corr(method="spearman"))                  # X1-X2: 0.500..., as in the project
+print(samples["Y"].mean())                    # 14.99957...
+print(samples["Y"].quantile([0.025, 0.975]))  # 14.52603..., 15.47358...
+print(samples.corr(method="spearman"))        # X1-X2: 0.500...
 ```
 
 With the default settings, the file contains at least 1,000,000 rows.
@@ -600,7 +634,8 @@ plt.show()
 ## Settings
 ```python
 project.settings.mc_digits = 1
-project = sigma.Project(settings=sigma.Settings(mc_digits=1, mc_batch_size=10_000))
+settings = sigma.Settings(mc_digits=1, mc_batch_size=10_000)
+project = sigma.Project(settings=settings)
 ```
 
 | Property | Default | Range | Description |

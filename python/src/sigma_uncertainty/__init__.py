@@ -59,7 +59,7 @@ from ._project import Project
 from ._result import BudgetComponent, Result
 from ._settings import Settings
 
-__version__ = "1.0.0"
+__version__ = "1.0.1"
 
 # Without min() and max(), so that "from sigma_uncertainty import *" doesn't
 # replace these functions of Python
