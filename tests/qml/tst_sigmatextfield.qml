@@ -92,9 +92,11 @@ TestCase {
         verify( cursorIsVisible() )
         verify( !startIsVisible() )
         const endImage = drawnField()
-        keyClick( Qt.Key_Home )
+        // No Home and End: they don't move the cursor on macOS
+        field.cursorPosition = 0
         verify( startIsVisible() )
-        keyClick( Qt.Key_End )
+        field.cursorPosition = field.length
+        verify( cursorIsVisible() )
         tryVerify( () => grabImage( field ).equals( endImage ) )
 
         keyClick( "5" )
