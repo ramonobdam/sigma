@@ -1,5 +1,5 @@
 {
-    "Sigma version": "1.9.1",
+    "Sigma version": "2.0.0",
     "correlations": [
     ],
     "inputParameters": [
@@ -50,6 +50,7 @@
             "confidence": 0.95,
             "formula": "X10^2 + X2^2",
             "monteCarlo": {
+                "convergenceFactor": 1,
                 "higherBound": 0.000184395792335673,
                 "histogramHigherIndex": 15,
                 "histogramLowerIndex": 0,
@@ -144,6 +145,7 @@
             "confidence": 0.95,
             "formula": "X11^2 + X2^2",
             "monteCarlo": {
+                "convergenceFactor": 1,
                 "higherBound": 0.0004265398037300074,
                 "histogramHigherIndex": 25,
                 "histogramLowerIndex": 0,
@@ -238,6 +240,7 @@
             "confidence": 0.95,
             "formula": "X15^2 + X2^2",
             "monteCarlo": {
+                "convergenceFactor": 1,
                 "higherBound": 0.0036030114266648763,
                 "histogramHigherIndex": 44,
                 "histogramLowerIndex": 16,

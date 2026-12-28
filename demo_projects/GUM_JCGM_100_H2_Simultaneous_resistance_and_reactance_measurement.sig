@@ -1,5 +1,5 @@
 {
-    "Sigma version": "1.9.1",
+    "Sigma version": "2.0.0",
     "correlations": [
         {
             "Id": "{64f8fa4b-1151-495c-bd89-28ddf449672e}",
@@ -58,6 +58,7 @@
             "confidence": 0.95,
             "formula": "V / I * cos(Φ)",
             "monteCarlo": {
+                "convergenceFactor": 1,
                 "higherBound": 127.86909308086513,
                 "histogramHigherIndex": 49,
                 "histogramLowerIndex": 21,
@@ -152,6 +153,7 @@
             "confidence": 0.95,
             "formula": "V / I * sin(Φ)",
             "monteCarlo": {
+                "convergenceFactor": 1,
                 "higherBound": 220.42630746108,
                 "histogramHigherIndex": 49,
                 "histogramLowerIndex": 20,
@@ -246,6 +248,7 @@
             "confidence": 0.95,
             "formula": "V / I",
             "monteCarlo": {
+                "convergenceFactor": 1,
                 "higherBound": 254.72424093106693,
                 "histogramHigherIndex": 50,
                 "histogramLowerIndex": 21,

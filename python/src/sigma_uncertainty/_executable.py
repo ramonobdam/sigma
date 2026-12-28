@@ -18,7 +18,7 @@ from ._exitcodes import EXIT_SUCCESS
 ENVIRONMENT_VARIABLE = "SIGMA_EXECUTABLE"
 
 # The oldest version of Sigma that the module supports
-MINIMUM_VERSION = (1, 9, 1)
+MINIMUM_VERSION = (2, 0, 0)
 
 # The program in the default installation folder, for each platform
 _DEFAULT_PATHS = {
@@ -84,7 +84,7 @@ def get_executable():
 
 
 def sigma_version():
-    """Returns the version of the Sigma program that is used, e.g. 1.9.1
+    """Returns the version of the Sigma program that is used, e.g. 2.0.0
 
     Raises:
         SigmaNotFoundError: Sigma is not found.
@@ -182,7 +182,7 @@ def _read_version_output(path):
 
 def _parse_version(output):
     # Returns the version in the output of 'Sigma --version', e.g.
-    # "Sigma 1.9.1"
+    # "Sigma 2.0.0"
     match = re.search(r"\b(\d+\.\d+\.\d+)\b", output)
     if match is None:
         raise SigmaError(
@@ -192,5 +192,5 @@ def _parse_version(output):
 
 
 def _version_tuple(version):
-    # Compares the numbers, so that 1.10.0 is later than 1.9.1
+    # Compares the numbers, so that 10.0.0 is later than 2.0.0
     return tuple(int(number) for number in version.split("."))

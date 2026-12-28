@@ -64,7 +64,7 @@ project.export_csv("results.csv")
 See [Concepts](#concepts) for the terms that are used. The [scripts of the demo projects](https://github.com/ramonobdam/sigma/tree/main/demo_projects/python) are more examples: they calculate the examples in the GUM.
 
 ## Installation
-1. Install [*Sigma*](https://github.com/ramonobdam/sigma/releases) 1.9.1 or later.
+1. Install [*Sigma*](https://github.com/ramonobdam/sigma/releases) 2.0.0 or later.
 2. Install [Python](https://www.python.org/downloads/) 3.10 or later.
 3. Install the module from GitHub:
 
@@ -84,16 +84,14 @@ The module has no other dependencies. It looks for the *Sigma* program in this o
 |:--|:--|
 | `sigma.set_executable(path)` | Sets the path of the *Sigma* program |
 | `sigma.get_executable()` | Returns the path of the *Sigma* program that is used |
-| `sigma.sigma_version()` | Returns the version of that program, e.g. `"1.9.1"` |
+| `sigma.sigma_version()` | Returns the version of that program, e.g. `"2.0.0"` |
 
 ### Version numbers
 The Python module and *Sigma* have independent version numbers. `sigma.__version__` is the version of the module, and `sigma.sigma_version()` the version of the installed *Sigma*.
 
 | Python module | Requires *Sigma* |
 |:--|:--|
-| 0.1.x | 1.9.1 or later |
-
-Until version 1.0.0 of the module, its interface can still change.
+| 1.0.x | 2.0.0 or later |
 
 ## Basics
 

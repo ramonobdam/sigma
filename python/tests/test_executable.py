@@ -137,18 +137,17 @@ class TestVersionCheck(TestCase):
         return read
 
     def test_supported(self):
-        for output in ("Sigma 1.9.1\n", "Sigma 1.10.0\n", "Sigma 2.0.0\n"):
+        # Compared as numbers, so 10.0.0 is later than 2.0.0
+        for output in ("Sigma 2.0.0\n", "Sigma 2.1.0\n", "Sigma 10.0.0\n"):
             with self.subTest(output=output):
                 self.check(output)
 
     def test_tooOld(self):
-        # 1.10.0 is compared as numbers, so 1.9.0 is older than 1.9.1 and
-        # 1.10.0 is not
-        for output in ("Sigma 1.9.0\n", "Sigma 1.8.12\n", "Sigma 0.9.9\n"):
+        for output in ("Sigma 1.9.1\n", "Sigma 1.10.0\n", "Sigma 0.9.9\n"):
             with self.subTest(output=output):
                 with self.assertRaises(sigma.SigmaVersionError) as context:
                     self.check(output)
-                self.assertIn("1.9.1", str(context.exception))
+                self.assertIn("2.0.0", str(context.exception))
 
     def test_noVersion(self):
         # E.g. another program with the name Sigma
@@ -164,7 +163,7 @@ class TestVersionCheck(TestCase):
         # The version is read once for each program
         path = self.dummy_file("program")
         with mock.patch.object(
-            _executable, "_read_version_output", return_value="Sigma 1.9.1"
+            _executable, "_read_version_output", return_value="Sigma 2.0.0"
         ) as read:
             _executable.check_version(path)
             _executable.check_version(path)
@@ -175,7 +174,7 @@ class TestVersionCheck(TestCase):
         # a new build
         path = self.dummy_file("program")
         with mock.patch.object(
-            _executable, "_read_version_output", return_value="Sigma 1.9.1"
+            _executable, "_read_version_output", return_value="Sigma 2.0.0"
         ) as read:
             _executable.check_version(path)
             stat = path.stat()

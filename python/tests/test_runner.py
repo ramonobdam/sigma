@@ -126,7 +126,7 @@ class TestRun(TestCase):
     def test_tooOld(self):
         # The version is checked before Sigma is started with the arguments
         with mock.patch.object(
-            _executable, "_read_version_output", return_value="Sigma 1.9.0"
+            _executable, "_read_version_output", return_value="Sigma 1.9.1"
         ), mock.patch.object(_runner.subprocess, "run") as run:
             with self.assertRaises(sigma.SigmaVersionError):
                 _runner.run(["--version"])

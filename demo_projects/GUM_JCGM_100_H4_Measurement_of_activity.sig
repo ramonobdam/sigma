@@ -1,5 +1,5 @@
 {
-    "Sigma version": "1.9.1",
+    "Sigma version": "2.0.0",
     "correlations": [
         {
             "Id": "{b0638a3e-cde5-4794-8c06-6c2d0d6725db}",
@@ -66,6 +66,7 @@
             "confidence": 0.95,
             "formula": "A_S * (m_S / m_X) * (R_x/R_S)",
             "monteCarlo": {
+                "convergenceFactor": 1,
                 "higherBound": 0.4466362667553352,
                 "histogramHigherIndex": 47,
                 "histogramLowerIndex": 21,

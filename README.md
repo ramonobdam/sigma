@@ -379,7 +379,7 @@ project.save("project.sig")
 project.export_csv("results.csv")
 ```
 
-A saved project can be opened in the application. The module requires Python 3.10 or later and an installed *Sigma* 1.9.1 or later. See the [README of the Python module](python/README.md) for the installation and a description of all functions.
+A saved project can be opened in the application. The module requires Python 3.10 or later and an installed *Sigma* 2.0.0 or later. See the [README of the Python module](python/README.md) for the installation and a description of all functions.
 
 ## JSON Format
 *Sigma* projects (.sig) are loaded and saved in JSON format and can also be imported and exported using the `--from-json` and `--to-json` command-line options. `--results-json` also exports the [GUM results](#gum-results). The JSON format can be used to create projects programmatically or integrate *Sigma* with other tools.
