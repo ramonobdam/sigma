@@ -152,7 +152,8 @@ private:
         "Monte Carlo Simulation running"
     };
     static constexpr QLatin1StringView sNotConvergedString {
-        "Not converged after %L1 function evaluations"
+        "Not converged after %L1 function evaluations "
+        "(convergence factor: %2)"
     };
     static constexpr QLatin1StringView sStoppedString {
         "Stopped after %L1 function evaluations"
@@ -167,6 +168,9 @@ private:
         "The Monte Carlo samples could not be exported: %1"
     };
 
+    static constexpr QLatin1StringView sConvergenceFactorString {
+        "convergenceFactor"
+    };
     static constexpr QLatin1StringView sHigherBoundString { "higherBound" };
     static constexpr QLatin1StringView sHistogramHigherIndexString {
         "histogramHigherIndex"

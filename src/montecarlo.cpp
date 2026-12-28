@@ -131,6 +131,7 @@ QJsonObject MonteCarlo::toJson() const {
     json[ sHigherBoundString ] = getHigherBound();
     json[ sStatusString ] = getStatus();
     json[ sValidString ] = getValid();
+    json[ sConvergenceFactorString ] = getConvergenceFactor();
     json[ sHistogramXMinString ] = getHistogramXMin();
     json[ sHistogramXMaxString ] = getHistogramXMax();
     json[ sHistogramYMaxString ] = getHistogramYMax();
@@ -630,7 +631,10 @@ void MonteCarlo::run() {
                 mValid = false;
                 setStatus(
                     sNotConvergedString.arg(
-                        QLocale().toString( nSamples )
+                        QLocale().toString( nSamples ),
+                        StringUtils::convergenceFactorToString(
+                            getConvergenceFactor()
+                        )
                     )
                 );
             }
@@ -813,6 +817,16 @@ MonteCarlo MonteCarlo::fromJson( const QJsonObject &json ) {
     }
     if ( const QJsonValue v = json[ sValidString ]; v.isBool() ) {
         monteCarlo.setValid( v.toBool() );
+    }
+    // Older versions didn't save the convergence factor: valid results are
+    // from a simulation that converged
+    if (
+        const QJsonValue v = json[ sConvergenceFactorString ]; v.isDouble()
+    ) {
+        monteCarlo.setConvergenceFactor( v.toDouble() );
+    }
+    else if ( monteCarlo.getValid() ) {
+        monteCarlo.setConvergenceFactor( 1. );
     }
     if ( const QJsonValue v = json[ sHistogramXMinString ]; v.isDouble() ) {
         monteCarlo.setHistogramXMin( v.toDouble() );

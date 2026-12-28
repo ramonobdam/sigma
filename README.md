@@ -206,6 +206,7 @@ Click 'Calculate properties…' below the degrees of freedom in the input parame
 - The simulation runs in batches of function evaluations (see the batch size setting). Each batch is split into chunks of 10,000 samples, each with its own random seed based on the batch and chunk number. The chunks are evaluated in parallel on all available CPU cores and combined in a fixed order.
 - The batches are repeated until the results have stabilized, using the adaptive Monte Carlo procedure of [JCGM 101:2008](https://doi.org/10.59161/JCGM101-2008) section 7.9. After each batch, the estimate, the standard uncertainty and both endpoints of the coverage interval are determined for that batch, together with the standard deviations of the averages of these values over all batches so far. The simulation has converged when twice each of these standard deviations is within the numerical tolerance δ, which follows from the Monte Carlo significant digits setting (section 7.9.2). *Sigma* uses a tolerance of δ/5 for this criterion, as recommended in section 8.2 for Monte Carlo results that are used to validate the GUM uncertainty framework. This typically requires about 25 times as many function evaluations as a tolerance of δ. All batches are used for the results.
 - Convergence is checked from the 10th batch onwards, so a simulation runs at least 10 batches (10 × the batch size).
+- When a simulation doesn't converge within the maximum number of batches, the status shows the convergence factor: the fraction of the required convergence that was reached (1 means converged). It increases roughly with the square root of the number of function evaluations. With a convergence factor of 0.50, about 4 times as many (1 / 0.50²) are therefore needed.
 - Monte Carlo results are reproducible: the same project and settings give the same samples and results on every machine and platform (Windows, macOS and Linux), regardless of the number of CPU cores. Only the last digits of the full precision values stored in project files may differ between platforms, due to differences in the platforms' math libraries.
 
 ### Simultaneous simulations
@@ -533,6 +534,7 @@ When saving a project or using `--to-json` or `--results-json`, *Sigma* adds a `
 |------------------------|---------|-----------------------------------------------------------------|
 | `valid`                | boolean | `true` if the simulation converged and the results are valid    |
 | `status`               | string  | Simulation status message                                       |
+| `convergenceFactor`    | number  | Convergence factor: 1 if the simulation converged, 0 without a simulation (see [Monte Carlo simulation](#monte-carlo-simulation)) |
 | `mean`                 | number  | Output estimate (mean of the simulated output values)           |
 | `stdDeviation`         | number  | Standard uncertainty (standard deviation of the simulated output values) |
 | `lowerBound`           | number  | Lower bound of the coverage interval                            |

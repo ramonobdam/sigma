@@ -27,6 +27,8 @@ private slots:
     void contributionToPercentageString_formatsFraction();
     void contributionToPercentageString_nonFiniteYieldsDash();
     void contributionToPercentageString_respectsDecimals();
+    void convergenceFactorToString_data();
+    void convergenceFactorToString();
 
     void std_towlower_GreekSymbols();
 
@@ -119,6 +121,25 @@ void tst_stringutils::contributionToPercentageString_respectsDecimals() {
         StringUtils::contributionToPercentageString( 0.12345, 3 ),
         QString( "12.345%" )
     );
+}
+
+
+void tst_stringutils::convergenceFactorToString_data() {
+    QTest::addColumn<double>( "factor" );
+    QTest::addColumn<QString>( "expected" );
+
+    QTest::newRow( "no convergence" ) << 0. << "0.0";
+    QTest::newRow( "small" ) << 0.00724 << "0.0072";
+    QTest::newRow( "2 significant digits" ) << 0.1234 << "0.12";
+    QTest::newRow( "trailing zero" ) << 0.504 << "0.50";
+    QTest::newRow( "not rounded to 1" ) << 0.9999 << "0.99";
+}
+
+
+void tst_stringutils::convergenceFactorToString() {
+    QFETCH( double, factor );
+    QFETCH( QString, expected );
+    QCOMPARE( StringUtils::convergenceFactorToString( factor ), expected );
 }
 
 

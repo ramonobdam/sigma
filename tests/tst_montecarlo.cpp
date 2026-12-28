@@ -7,6 +7,7 @@
 #include "montecarlo.h"
 #include "outputparameter.h"
 #include "settings.h"
+#include "stringutils.h"
 #include <QFile>
 #include <QJsonObject>
 #include <QList>
@@ -45,6 +46,7 @@ private slots:
     void run_convergesAfterMinimumNumberOfBatches();
     void run_perfectCorrelation_matchesGumFramework();
     void run_inconsistentCorrelations_isNotPossible();
+    void run_notConverged_reportsConvergenceFactor();
     void run_inThread_stateCanBeRead();
     void destructor_stopsRunningSimulation();
 
@@ -54,6 +56,7 @@ private slots:
 
     void jsonRoundTrip();
     void fromJson_withoutStatus_hasDefaultStatus();
+    void fromJson_withoutConvergenceFactor_followsValid();
     void copyConstructor_copiesAllFields();
 };
 
@@ -363,6 +366,45 @@ namespace {
 }
 
 
+void tst_montecarlo::run_notConverged_reportsConvergenceFactor() {
+    // Not enough batches for 3 significant digits
+    const int digits { Settings::getMonteCarloDigits() };
+    const int maxBatches { Settings::getMonteCarloMaxNumOfBatches() };
+    const auto restoreSettings = qScopeGuard( [ = ]() {
+        Settings::setMonteCarloDigits( digits );
+        Settings::setMonteCarloMaxNumOfBatches( maxBatches );
+    } );
+    QVERIFY( Settings::setMonteCarloDigits( 3 ) );
+    QVERIFY( Settings::setMonteCarloMaxNumOfBatches( 10 ) );
+
+    OutputParameter output {};
+    createSumModel( output );
+    QVERIFY( output.getValid() );
+
+    MonteCarlo mc { &output };
+    mc.run();
+    QVERIFY( !mc.getValid() );
+
+    // The factor is in the status and in the JSON data
+    const double factor { mc.getConvergenceFactor() };
+    QVERIFY( factor > 0. && factor < 1. );
+    QVERIFY2(
+        mc.getStatus().startsWith( "Not converged after" ),
+        qPrintable( mc.getStatus() )
+    );
+    const QString factorString {
+        StringUtils::convergenceFactorToString( factor )
+    };
+    QVERIFY2(
+        mc.getStatus().endsWith(
+            " function evaluations (convergence factor: " + factorString + ")"
+        ),
+        qPrintable( mc.getStatus() )
+    );
+    QCOMPARE( mc.toJson()[ "convergenceFactor" ].toDouble(), factor );
+}
+
+
 void tst_montecarlo::run_inThread_stateCanBeRead() {
     // Read the state that the GUI shows while the simulation runs in its own
     // thread. Run with ThreadSanitizer, this also detects data races.
@@ -578,6 +620,7 @@ void tst_montecarlo::jsonRoundTrip() {
     mc.setHigherBound( 14. );
     mc.setStatus( "Converged after 100 function evaluations" );
     mc.setValid( true );
+    mc.setConvergenceFactor( 0.25 );
     mc.setHistogramXMin( -5. );
     mc.setHistogramXMax( 5. );
     mc.setHistogramYMax( 0.4 );
@@ -598,6 +641,7 @@ void tst_montecarlo::jsonRoundTrip() {
         QString( "Converged after 100 function evaluations" )
     );
     QVERIFY( restored.getValid() );
+    QCOMPARE( restored.getConvergenceFactor(), 0.25 );
     QCOMPARE( restored.getHistogramXMin(), -5. );
     QCOMPARE( restored.getHistogramXMax(), 5. );
     QCOMPARE( restored.getHistogramYMax(), 0.4 );
@@ -619,6 +663,16 @@ void tst_montecarlo::fromJson_withoutStatus_hasDefaultStatus() {
 }
 
 
+void tst_montecarlo::fromJson_withoutConvergenceFactor_followsValid() {
+    // Projects of older versions: valid results are from a simulation that
+    // converged
+    const QJsonObject valid { { "valid", true } };
+    QCOMPARE( MonteCarlo::fromJson( valid ).getConvergenceFactor(), 1. );
+    const QJsonObject invalid { { "valid", false } };
+    QCOMPARE( MonteCarlo::fromJson( invalid ).getConvergenceFactor(), 0. );
+}
+
+
 void tst_montecarlo::copyConstructor_copiesAllFields() {
     MonteCarlo original {};
     original.setNumericalTolerance( 0.05 );
@@ -628,6 +682,7 @@ void tst_montecarlo::copyConstructor_copiesAllFields() {
     original.setHigherBound( 14. );
     original.setStatus( "Converged after 100 function evaluations" );
     original.setValid( true );
+    original.setConvergenceFactor( 0.25 );
     original.setHistogramXMin( -5. );
     original.setHistogramXMax( 5. );
     original.setHistogramYMax( 0.4 );
@@ -643,6 +698,7 @@ void tst_montecarlo::copyConstructor_copiesAllFields() {
     QCOMPARE( copy.getHigherBound(), 14. );
     QCOMPARE( copy.getStatus(), "Converged after 100 function evaluations" );
     QVERIFY( copy.getValid() );
+    QCOMPARE( copy.getConvergenceFactor(), 0.25 );
     QCOMPARE( copy.getHistogramXMin(), -5. );
     QCOMPARE( copy.getHistogramXMax(), 5. );
     QCOMPARE( copy.getHistogramYMax(), 0.4 );
@@ -665,6 +721,7 @@ void tst_montecarlo::copyConstructor_copiesAllFields() {
         "Converged after 100 function evaluations"
     );
     QVERIFY( assigned.getValid() );
+    QCOMPARE( assigned.getConvergenceFactor(), 0.25 );
     QCOMPARE( assigned.getHistogramXMin(), -5. );
     QCOMPARE( assigned.getHistogramXMax(), 5. );
     QCOMPARE( assigned.getHistogramYMax(), 0.4 );
