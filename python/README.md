@@ -657,6 +657,16 @@ except (sigma.FormulaError, sigma.SimulationError) as error:
         print(output.name, message)
 ```
 
+When a simulation didn't converge within the maximum number of batches, the property `convergence_factors` contains its convergence factor: the fraction of the required convergence that was reached. The number of batches needed is roughly the maximum number of batches divided by the square of this factor. For example, with a factor of 0.50 after 1,000 batches, about 4,000 batches are needed:
+
+```python
+try:
+    y.run_monte_carlo(max_batches=1_000)
+except sigma.SimulationError as error:
+    for output, factor in error.convergence_factors.items():
+        print(output.name, round(1_000 / factor**2))
+```
+
 A `SigmaWarning` is given for a problem that doesn't stop the method, for example when a file contains an object that *Sigma* can't load. It's a Python warning, so it can be shown, hidden or turned into an error with the `warnings` module.
 
 For all arguments and errors of a method, use `help()`, for example `help(sigma.Project.open)`.
@@ -669,7 +679,7 @@ A project must not be used by several threads at the same time. Different projec
 ### Timeout
 `run_monte_carlo()` has an optional `timeout` in seconds for the whole call. When it's exceeded, *Sigma* is stopped and Python's `TimeoutError` is raised. The output parameters then keep the Monte Carlo results of an earlier call, if they have any. The call itself gives no results, not even for output parameters whose simulation had already finished. To get those results, call `run_monte_carlo()` of each output parameter with its own `timeout`.
 
-To limit a simulation without losing the information on its progress, use `max_batches` instead: the message of the `SimulationError` then contains the number of function evaluations.
+To limit a simulation without losing the information on its progress, use `max_batches` instead. If the simulation doesn't converge, the message of the `SimulationError` contains the number of function evaluations and the convergence factor. The property `convergence_factors` contains this factor for each output parameter, see [Errors and warnings](#errors-and-warnings).
 
 ## Automated tests
 The tests are part of the [automated tests](https://github.com/ramonobdam/sigma/blob/main/README.md#python-tests) of *Sigma*.

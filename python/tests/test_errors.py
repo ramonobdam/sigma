@@ -87,6 +87,20 @@ class TestErrors(unittest.TestCase):
 
                 self.assertEqual(error_class("Failed").errors, {})
 
+    def test_convergenceFactors(self):
+        # Without a convergence factor, and as a copy
+        for error_class in (sigma.FormulaError, sigma.SimulationError):
+            with self.subTest(error=error_class.__name__):
+                output = object()
+                errors = {output: "Not converged"}
+                error = error_class("Failed", errors)
+                self.assertEqual(error.convergence_factors, {})
+
+                factors = {output: 0.5}
+                error = error_class("Failed", errors, factors)
+                factors.clear()
+                self.assertEqual(error.convergence_factors, {output: 0.5})
+
     def test_formulaError_forOutputs(self):
         # The message has a line for each output parameter
         errors = {
@@ -107,6 +121,7 @@ class TestErrors(unittest.TestCase):
         error = sigma.FormulaError.for_outputs(
             {invalid: "Undefined symbol"},
             {failed: "Not converged"},
+            {failed: 0.5},
             exit_code=4,
             messages=["message"],
         )
@@ -114,6 +129,7 @@ class TestErrors(unittest.TestCase):
             error.errors,
             {invalid: "Undefined symbol", failed: "Not converged"},
         )
+        self.assertEqual(error.convergence_factors, {failed: 0.5})
         self.assertIn("'Y2' failed: Not converged", str(error))
         self.assertEqual(error.exit_code, 4)
         self.assertEqual(error.messages, ("message",))

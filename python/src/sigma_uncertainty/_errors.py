@@ -45,15 +45,25 @@ class ValidationError(SigmaError):
 class _OutputParameterError(SigmaError):
     """Base class of the errors with a message for each output parameter"""
 
-    def __init__(self, message, errors=None, *, exit_code=None, messages=()):
+    def __init__(
+        self,
+        message,
+        errors=None,
+        convergence_factors=None,
+        *,
+        exit_code=None,
+        messages=(),
+    ):
         super().__init__(message, exit_code=exit_code, messages=messages)
         self.errors = dict(errors or {})
+        self.convergence_factors = dict(convergence_factors or {})
 
     @classmethod
     def for_outputs(
         cls,
         formula_errors,
         simulation_errors=None,
+        convergence_factors=None,
         *,
         exit_code=None,
         messages=(),
@@ -65,6 +75,8 @@ class _OutputParameterError(SigmaError):
                 parameter with an invalid formula.
             simulation_errors: Dictionary with the message for each output
                 parameter with a failed simulation.
+            convergence_factors: Dictionary with the convergence factor for
+                each output parameter with a simulation that didn't converge.
             exit_code: Exit code of Sigma.
             messages: The messages of Sigma.
         """
@@ -82,6 +94,7 @@ class _OutputParameterError(SigmaError):
         return cls(
             "\n".join(lines),
             {**formula_errors, **simulation_errors},
+            convergence_factors,
             exit_code=exit_code,
             messages=messages,
         )
@@ -93,6 +106,8 @@ class FormulaError(_OutputParameterError):
     Attributes:
         errors: Dictionary with the message for each output parameter. It also
             contains the simulations that failed for another reason.
+        convergence_factors: Dictionary with the convergence factor for each
+            output parameter with a simulation that didn't converge.
     """
 
 
@@ -101,6 +116,10 @@ class SimulationError(_OutputParameterError):
 
     Attributes:
         errors: Dictionary with the message for each output parameter.
+        convergence_factors: Dictionary with the convergence factor for each
+            output parameter with a simulation that didn't converge: the
+            fraction of the required convergence that was reached (below 1).
+            Output parameters that failed for another reason are not included.
     """
 
 

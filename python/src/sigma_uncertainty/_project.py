@@ -32,6 +32,9 @@ from ._runner import Deadline
 from ._samplesexport import SamplesExport
 from ._settings import Settings, monte_carlo_settings, setting_options
 
+# Start of the status of a simulation that didn't converge
+_NOT_CONVERGED = "Not converged"
+
 
 class _NamedObjects(tuple):
     """The input or output parameters of a project
@@ -573,6 +576,7 @@ class Project:
             foreign_errors = self._foreign_errors()
             formula_errors = {}
             simulation_errors = {}
+            convergence_factors = {}
             for output in outputs:
                 item = items[output.id]
                 if not item["results"]["valid"]:
@@ -580,7 +584,15 @@ class Project:
                         output, item["results"]["error"]
                     )
                 elif not item["monteCarlo"]["valid"]:
-                    simulation_errors[output] = item["monteCarlo"]["status"]
+                    status = item["monteCarlo"]["status"]
+                    simulation_errors[output] = status
+                    # Older versions of Sigma don't have the factor. It has no
+                    # meaning when the simulation failed for another reason.
+                    factor = item["monteCarlo"].get("convergenceFactor")
+                    if factor is not None and status.startswith(
+                        _NOT_CONVERGED
+                    ):
+                        convergence_factors[output] = factor
                 else:
                     self._set_monte_carlo(output, item, states[output])
                     continue
@@ -592,6 +604,7 @@ class Project:
             raise error_class.for_outputs(
                 formula_errors,
                 simulation_errors,
+                convergence_factors,
                 exit_code=completed.exit_code,
                 messages=completed.messages,
             )

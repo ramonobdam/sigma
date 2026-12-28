@@ -716,6 +716,7 @@ class TestMonteCarlo(SigmaTestCase):
         error = context.exception
         self.assertEqual(set(error.errors), {root})
         self.assertIn("X3", error.errors[root])
+        self.assertEqual(error.convergence_factors, {})
         self.assertIn("'Root'", str(error))
         self.assertEqual(error.exit_code, 4)
         self.assertNoResults(root)
@@ -728,15 +729,33 @@ class TestMonteCarlo(SigmaTestCase):
         self.assertEqual(set(context.exception.errors), {root})
 
     def test_notConverged(self):
-        # The message has the number of evaluations, and the earlier results
-        # are removed, as in Sigma
+        # The message has the number of evaluations and the convergence factor,
+        # and the earlier results are removed, as in Sigma
         self.y.run_monte_carlo()
         with self.assertRaises(sigma.SimulationError) as context:
             self.y.run_monte_carlo(digits=3, batch_size=100, max_batches=10)
-        self.assertRegex(
-            context.exception.errors[self.y], "Not converged after [0-9,]+"
-        )
+        error = context.exception
+        self.assertEqual(set(error.convergence_factors), {self.y})
+        factor = error.convergence_factors[self.y]
+        self.assertGreater(factor, 0)
+        self.assertLess(factor, 1)
+        message = error.errors[self.y]
+        self.assertRegex(message, "Not converged after [0-9,]+")
+        self.assertIn(f"convergence factor: {factor:#.2g}", message)
         self.assertNoResults(self.y)
+
+    def test_failed_afterSomeBatches(self):
+        # Sigma reports the convergence that was reached before the failure,
+        # which has no meaning: more batches don't help
+        self.x1.estimate = 4.5
+        self.x1.standard_uncertainty = 1
+        self.x1.distribution = "normal"
+        self.y.formula = "sqrt( X1 )"
+        with self.assertRaises(sigma.SimulationError) as context:
+            self.y.run_monte_carlo(digits=3)
+        error = context.exception
+        self.assertIn("X1", error.errors[self.y])
+        self.assertEqual(error.convergence_factors, {})
 
     def test_invalidFormula(self):
         # The error contains the invalid formulas and the failed simulations,
