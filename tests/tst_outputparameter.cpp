@@ -1256,7 +1256,10 @@ void tst_outputparameter::copy_ofRunningSimulation_hasNoResults() {
         QCOMPARE( parameter->getFormula(), output.getFormula() );
         QVERIFY( !parameter->getLocked() );
         QVERIFY( !parameter->getMonteCarloValid() );
-        QCOMPARE( parameter->getMonteCarlo().getStatus(), QString() );
+        QCOMPARE(
+            parameter->getMonteCarlo().getStatus(),
+            QString( "Click 'Start' to run Monte Carlo simulation" )
+        );
     }
 
     // The simulation itself isn't affected

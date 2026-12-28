@@ -53,6 +53,7 @@ private slots:
     void run_exportSamples_invalidFile_reportsError();
 
     void jsonRoundTrip();
+    void fromJson_withoutStatus_hasDefaultStatus();
     void copyConstructor_copiesAllFields();
 };
 
@@ -80,6 +81,10 @@ void tst_montecarlo::defaultConstructed_hasEmptyResults() {
     QCOMPARE( mc.getStdDeviation(), 0. );
     QVERIFY( !mc.getValid() );
     QCOMPARE( mc.getOutputParameter(), nullptr );
+    QCOMPARE(
+        mc.getStatus(),
+        QString( "Click 'Start' to run Monte Carlo simulation" )
+    );
 }
 
 
@@ -602,6 +607,15 @@ void tst_montecarlo::jsonRoundTrip() {
         restored.getHistogramValues(),
         QList<double>( { 0.1, 0.2, 0.3, 0.4 } )
     );
+}
+
+
+void tst_montecarlo::fromJson_withoutStatus_hasDefaultStatus() {
+    // Also with the empty status that older versions saved
+    const QString expected { "Click 'Start' to run Monte Carlo simulation" };
+    QCOMPARE( MonteCarlo::fromJson( {} ).getStatus(), expected );
+    const QJsonObject json { { "status", "" } };
+    QCOMPARE( MonteCarlo::fromJson( json ).getStatus(), expected );
 }
 
 

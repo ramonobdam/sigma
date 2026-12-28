@@ -33,7 +33,7 @@ MonteCarlo::MonteCarlo( OutputParameter *outputParameter, QObject *parent )
         mStdDeviation {},
         mLowerBound {},
         mHigherBound {},
-        mStatus {},
+        mStatus { sMonteNotCarloStarted },
         mValid { false },
         mOutputStat {},
         mConvergenceFactor { 0. },
@@ -804,8 +804,12 @@ MonteCarlo MonteCarlo::fromJson( const QJsonObject &json ) {
     if ( const QJsonValue v = json[ sHigherBoundString ]; v.isDouble() ) {
         monteCarlo.setHigherBound( v.toDouble() );
     }
-    if ( const QJsonValue v = json[ sStatusString ]; v.isString() ) {
-        monteCarlo.setStatus( v.toString() );
+    // When the status is not defined in json the default status is kept
+    if (
+        const QString status { json[ sStatusString ].toString() };
+        !status.isEmpty()
+    ) {
+        monteCarlo.setStatus( status );
     }
     if ( const QJsonValue v = json[ sValidString ]; v.isBool() ) {
         monteCarlo.setValid( v.toBool() );
