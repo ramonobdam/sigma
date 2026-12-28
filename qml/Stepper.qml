@@ -46,11 +46,14 @@ SpinBox {
 
     function commitText() {
         // Set the value to the typed text, like the SpinBox does itself when
-        // the key is released
-        const previous = control.value
-        control.value = control.valueFromText( textField.text, control.locale )
-        if ( control.value !== previous ) {
-            control.valueModified()
+        // the key is released. It's set with one step: assigning the value
+        // would remove a binding to it, e.g. to the stored setting.
+        const typed = control.valueFromText( textField.text, control.locale )
+        if ( typed !== control.value ) {
+            const previousStepSize = control.stepSize
+            control.stepSize = Math.abs( typed - control.value )
+            control.step( typed > control.value )
+            control.stepSize = previousStepSize
         }
     }
 

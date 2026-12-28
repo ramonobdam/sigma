@@ -688,7 +688,7 @@ Each file is a separate test program that is registered with CTest.
 | `tst_sigmatabbar.qml` | SigmaTabBar and SigmaTabButton: choosing a tab, keyboard navigation, colours and separators |
 | `tst_sigmatextarea.qml` | SigmaTextArea: typing several lines, keyboard navigation, scrolling, selecting, error message and colours |
 | `tst_sigmatextfield.qml` | SigmaTextField: scrolling of a text that is longer than the field |
-| `tst_stepper.qml` | Stepper: the default width, and the alignment of a value that is longer than the field |
+| `tst_stepper.qml` | Stepper: the default width, the alignment of a value that is longer than the field, and a value with a binding |
 | `tst_symbolcombobox.qml` | SymbolComboBox: the symbols for units, keyboard navigation of the field and the symbol button |
 | `tst_symbolfield.qml` | SymbolField: the Greek letters and their buttons, colours of the pressed buttons |
 | `tst_tables.qml` | The tables: keyboard navigation, selection, context menu, icons and colours of the cells, opening the edit window |

@@ -254,6 +254,62 @@ TestCase {
         }
     }
 
+    // Return in a stepper saves the typed value and hides the window
+    function test_acceptedByKey_data() {
+        return [
+            { tag: "displayPrecision", field: "displayPrecisionField",
+              setting: "displayPrecision", text: "3" },
+            { tag: "csvPrecision", field: "csvPrecisionField",
+              setting: "csvPrecision", text: "3" },
+            { tag: "monteCarloDigits", field: "monteCarloDigitsField",
+              setting: "monteCarloDigits", text: "1" },
+            { tag: "monteCarloBatchSize", field: "monteCarloBatchSizeField",
+              setting: "monteCarloBatchSize", text: "" },
+            { tag: "monteCarloMaxNumOfBatches",
+              field: "monteCarloMaxBatchesField",
+              setting: "monteCarloMaxNumOfBatches", text: "" },
+            { tag: "monteCarloMaxSimulations",
+              field: "monteCarloMaxSimulationsField",
+              setting: "monteCarloMaxSimulations", text: "1" }
+        ]
+    }
+
+    function test_acceptedByKey( data ) {
+        const w = openWindow()
+        const field = pageItem( w, data.field )
+        const initial = appSettings[ data.setting ]
+        if ( data.text === "" ) {
+            // Not editable: no typed value
+            field.forceActiveFocus()
+            tryVerify( () => field.activeFocus )
+        }
+        else {
+            verify( Number( data.text ) !== initial )
+            helpers.replaceText( field, data.text )
+        }
+        keyClick( Qt.Key_Return )
+        tryVerify( () => !w.visible )
+        compare( appSettings[ data.setting ],
+                 data.text === "" ? initial : Number( data.text ) )
+
+        // The field still follows the setting
+        if ( data.text !== "" ) {
+            appSettings.setToDefaults()
+            compare( field.value, initial )
+        }
+    }
+
+    // Return doesn't save an unacceptable value
+    function test_unacceptableNotAcceptedByKey() {
+        const w = openWindow()
+        const field = pageItem( w, "displayPrecisionField" )
+        helpers.replaceText( field, "0" )
+        verify( !field.acceptableInput )
+        keyClick( Qt.Key_Return )
+        wait( 50 )
+        verify( w.visible )
+    }
+
     // save(): !autoSaveCheckBox.initial && autoSaveCheckBox.checked &&
     // Properties.unsavedChanges (masking MC/DC: all true, initial true,
     // checked false). Switching Auto Save on in the window saves the unsaved
