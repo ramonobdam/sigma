@@ -66,13 +66,11 @@ See [Concepts](#concepts) for the terms that are used. The [scripts of the demo 
 ## Installation
 1. Install [*Sigma*](https://github.com/ramonobdam/sigma/releases) 2.0.0 or later.
 2. Install [Python](https://www.python.org/downloads/) 3.10 or later.
-3. Install the module from GitHub:
+3. Install the module from [PyPI](https://pypi.org/project/sigma-uncertainty/):
 
 ```bash
-pip install "git+https://github.com/ramonobdam/sigma.git#subdirectory=python"
+pip install sigma-uncertainty
 ```
-
-This needs Git. With a copy of the *Sigma* repository, run `pip install ./python` in its folder instead.
 
 The module has no other dependencies. It looks for the *Sigma* program in this order:
 1. The path set with `sigma.set_executable(path)`
@@ -686,4 +684,4 @@ The tests are part of the [automated tests](https://github.com/ramonobdam/sigma/
 *Sigma – Measurement Uncertainty Toolkit*, which consists of the application and the Python module, is designed and developed by Ramon Obdam. Most of the original application was written by hand. AI tools assisted with later development, such as new features, the automated tests and the Python module. The design decisions, reviews and releases are made by the author. The calculations are validated against the examples of the GUM, see [Automated tests](https://github.com/ramonobdam/sigma/blob/main/README.md#automated-tests).
 
 ## License
-The module has the same [MIT license](LICENSE) as *Sigma*.
+The module has the same [MIT license](https://github.com/ramonobdam/sigma/blob/main/python/LICENSE) as *Sigma*.
