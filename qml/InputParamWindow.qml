@@ -206,7 +206,7 @@ BaseWindow {
                                       )
     }
 
-    width: 800
+    width: 840
     height: container.childrenRect.height +
             titleBar.height +
             container.anchors.margins * 2
@@ -588,7 +588,8 @@ BaseWindow {
                     left: dofCheckBox.right
                     leftMargin: Properties.spacingL
                 }
-                inputFieldWidth: 50
+                // Wide enough for the largest value: 1,000,000
+                inputFieldWidth: 80
 
                 visible: !control.dofInfinite
 

@@ -481,6 +481,18 @@ TestCase {
         verify( !stdField.acceptableInput )
     }
 
+    // The largest value of the degrees of freedom fits in the field
+    function test_dofStepperWidth() {
+        addParameter( "A1", "m", 2, 0.5, "normal", false, 1000000 )
+        select( 0, 0 )
+        const w = createWindow()
+        helpers.openWindow( w, true )
+        const field = helpers.item( w, "dofStepper" ).contentItem
+        compare( w.dof, 1000000 )
+        verify( field.contentWidth <=
+                field.width - field.leftPadding - field.rightPadding )
+    }
+
     // The stepper is only visible for a specified (finite) number of degrees
     // of freedom, its value is saved
     function test_dofStepperVisible() {
@@ -858,13 +870,13 @@ TestCase {
         verify( bottom < saveButton.mapToItem( null, 0, 0 ).y )
     }
 
-    // The unacceptable input message of a field fits in its column: left of
-    // the separator or inside the window
+    // The unacceptable input message of a field fits in its column
     function test_messageFits_data() {
         return [
             { tag: "nameField", text: "A1", left: true },
             { tag: "nominalField", text: "1e", left: false },
-            { tag: "stdUncertaintyField", text: "1e", left: false }
+            { tag: "stdUncertaintyField", text: "1e", left: false },
+            { tag: "dofStepper", text: "0", left: false }
         ]
     }
 
@@ -873,18 +885,22 @@ TestCase {
         const w = createWindow()
         helpers.openWindow( w, false )
         const field = helpers.item( w, data.tag )
+        const isStepper = data.tag === "dofStepper"
+        if ( isStepper ) {
+            mouseClick( helpers.item( w, "dofCheckBox" ) )
+            verify( field.visible )
+        }
         helpers.replaceText( field.textField ?? field, data.text )
-        const message = findChild( field, "unacceptableInputMessage" )
+        // The text field of the stepper has its own (hidden) message
+        const message = findChild( field, isStepper ?
+                                             "stepperMessage" :
+                                             "unacceptableInputMessage" )
         verify( message.visible )
         verify( message.width > 0 )
         const right = message.mapToItem( null, message.width, 0 ).x
-        const separator = helpers.item( w, "columnSeparator" )
-        if ( data.left ) {
-            verify( right < separator.mapToItem( null, 0, 0 ).x )
-        }
-        else {
-            verify( right <= w.width )
-        }
+        const column = helpers.item( w, data.left ? "leftColumn" :
+                                                    "rightColumn" )
+        verify( right <= column.mapToItem( null, column.width, 0 ).x )
     }
 
     // --------------------------------------------------------- density graph

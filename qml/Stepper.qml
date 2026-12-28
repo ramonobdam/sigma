@@ -11,7 +11,8 @@ import Sigma
 SpinBox {
     id: control
 
-    property int inputFieldWidth: 30
+    // Two digits fit in the default width
+    property int inputFieldWidth: 34
     property string unacceptableInputMessage:
         Properties.unacceptableInputValueText
     property bool showUnacceptableInputMessage: true   
@@ -77,7 +78,10 @@ SpinBox {
         text: control.valueText()
         radius: 0
         dropShadow: false
-        horizontalAlignment: Qt.AlignHCenter
+        // Centered text that is longer than the field is cut off on both sides
+        horizontalAlignment: contentWidth > width - leftPadding - rightPadding ?
+                                 Qt.AlignLeft :
+                                 Qt.AlignHCenter
         verticalAlignment: Qt.AlignVCenter
         readOnly: !control.editable
         validator: control.validator
@@ -198,6 +202,7 @@ SpinBox {
 
     Item {
         // Unacceptable input message
+        objectName: "stepperMessage"
         anchors {
             top: control.top
             topMargin: ( control.height - icon.height ) / 2
@@ -205,6 +210,7 @@ SpinBox {
             leftMargin: Properties.spacingM
         }
 
+        width: childrenRect.width
         visible: control.showUnacceptableInputMessage &&
                  !control.acceptableInput
 

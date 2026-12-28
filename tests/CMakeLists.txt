@@ -149,6 +149,8 @@ add_executable( tst_qml
     qml/tst_setup.qml
     qml/tst_sigmatabbar.qml
     qml/tst_sigmatextarea.qml
+    qml/tst_sigmatextfield.qml
+    qml/tst_stepper.qml
     qml/tst_symbolcombobox.qml
     qml/tst_symbolfield.qml
     qml/tst_tables.qml
