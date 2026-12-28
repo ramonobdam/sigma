@@ -13,7 +13,7 @@ import Sigma
 // comment of a test names the decision and the conditions it covers. The
 // points and ranges of the curve are tested in tst_densitycurve.cpp.
 //
-// Not covered: the colours and fonts (the axis isn't drawn offscreen).
+// Not covered: the colors and fonts (the axis isn't drawn offscreen).
 TestCase {
     id: testCase
 

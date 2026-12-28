@@ -151,7 +151,7 @@ ValueAxis {
 
     function significantDigits( min, max, interval ) {
         // The digits from the largest label down to the first digit of the
-        // interval: the labels of neighbouring ticks differ. At least
+        // interval: the labels of neighboring ticks differ. At least
         // minDigits, at most maxDigits.
         const largest = Math.max( Math.abs( min ), Math.abs( max ) )
         if ( !( interval > 0 ) || !isFinite( largest ) ) {

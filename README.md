@@ -658,7 +658,7 @@ Each file is a separate test program that is registered with CTest.
 | `tst_samplebatch.cpp` | Generating sample batches: reproducibility, correlations, invalid output values |
 | `tst_samplewriter.cpp` | CSV export of Monte Carlo samples, sample file names |
 | `tst_statistics.cpp` | Mean, standard deviation, coverage interval and histogram |
-| `tst_stringutils.cpp` | Number and CSV formatting, locale behaviour, file path conversion |
+| `tst_stringutils.cpp` | Number and CSV formatting, locale behavior, file path conversion |
 | `tst_uncertaintycalculation.cpp` | Adding, changing and removing parameters and correlations, undo/redo, loading and saving projects, unsaved changes and Auto Save, simultaneous and waiting simulations, locked objects |
 | `tst_uncertaintycomponent.cpp` | Sensitivity, component and correlation contributions, Welch-Satterthwaite |
 
@@ -669,7 +669,7 @@ Each file is a separate test program that is registered with CTest.
 |---|---|
 | `tst_setup.qml` | Test setup: context properties, singletons, showing a window and a dialog |
 | `tst_basewindow.qml` | BaseWindow, the base type of the windows: title and window position |
-| `tst_colorbehavior.qml` | ColorBehavior: fading a colour, or changing it at once when disabled |
+| `tst_colorbehavior.qml` | ColorBehavior: fading a color, or changing it at once when disabled |
 | `tst_comboboxlistmodel.qml` | ComboBoxListModel: keeping the case of the edit text |
 | `tst_contextmenus.qml` | The context menus: visible and enabled items, texts and actions |
 | `tst_correlationeditwindow.qml` | CorrelationEditWindow: opening, validating and saving a correlation |
@@ -677,7 +677,7 @@ Each file is a separate test program that is registered with CTest.
 | `tst_densitygraph.qml` | DensityGraph: the graph or the message, the series and the axes |
 | `tst_graphaxisx.qml` | GraphAxisX: the digits of the labels, the number of intervals and the shifts of the labels at the ends |
 | `tst_graphticklabel.qml` | GraphTickLabel: the label of a tick, without rounding errors at 0, and the shift of a label at an end |
-| `tst_iconmessage.qml` | IconMessage: the icon, colour and wrapping of a warning or an error |
+| `tst_iconmessage.qml` | IconMessage: the icon, color and wrapping of a warning or an error |
 | `tst_inputcalculatorwindow.qml` | InputCalculatorWindow: the tabs, calculating and applying the values of an input parameter, keyboard navigation |
 | `tst_inputparamwindow.qml` | InputParamWindow: opening, validating, calculating and saving an input parameter, the columns and the density graph |
 | `tst_main.qml` | The main window: menus, shortcuts, context menus, opening and saving projects, starting and stopping simulations, sample export results |
@@ -686,14 +686,14 @@ Each file is a separate test program that is registered with CTest.
 | `tst_projectfilechanged.qml` | ProjectFileChanged dialog: texts, actions and keyboard navigation |
 | `tst_projectfilemonitor.qml` | ProjectFileMonitor: showing and postponing the ProjectFileChanged dialog |
 | `tst_properties.qml` | The Properties singleton: the availability of undo and redo |
-| `tst_settingswindow.qml` | SettingsWindow: the tabs, validating, saving, cancelling and resetting the settings |
-| `tst_sigmatabbar.qml` | SigmaTabBar and SigmaTabButton: choosing a tab, keyboard navigation, colours and separators |
-| `tst_sigmatextarea.qml` | SigmaTextArea: typing several lines, keyboard navigation, scrolling, selecting, error message and colours |
+| `tst_settingswindow.qml` | SettingsWindow: the tabs, validating, saving, canceling and resetting the settings |
+| `tst_sigmatabbar.qml` | SigmaTabBar and SigmaTabButton: choosing a tab, keyboard navigation, colors and separators |
+| `tst_sigmatextarea.qml` | SigmaTextArea: typing several lines, keyboard navigation, scrolling, selecting, error message and colors |
 | `tst_sigmatextfield.qml` | SigmaTextField: scrolling of a text that is longer than the field |
 | `tst_stepper.qml` | Stepper: the default width, the alignment of a value that is longer than the field, and a value with a binding |
 | `tst_symbolcombobox.qml` | SymbolComboBox: the symbols for units, keyboard navigation of the field and the symbol button |
-| `tst_symbolfield.qml` | SymbolField: the Greek letters and their buttons, colours of the pressed buttons |
-| `tst_tables.qml` | The tables: keyboard navigation, selection, context menu, icons and colours of the cells, opening the edit window |
+| `tst_symbolfield.qml` | SymbolField: the Greek letters and their buttons, colors of the pressed buttons |
+| `tst_tables.qml` | The tables: keyboard navigation, selection, context menu, icons and colors of the cells, opening the edit window |
 | `tst_textcursor.qml` | TextCursor, the cursor of the text field and the text area: visibility and blinking |
 | `tst_undohistorywindow.qml` | UndoHistoryWindow: selecting and restoring a state, undo and redo, keyboard navigation |
 

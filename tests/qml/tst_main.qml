@@ -1355,7 +1355,7 @@ TestCase {
     }
 
     // Regression test: the arrow keys work again after editing a parameter,
-    // opened with Return or a double-click, saved (Return) or cancelled
+    // opened with Return or a double-click, saved (Return) or canceled
     // (Escape). On Windows, the table ignored them because its editor wasn't
     // closed.
     function test_navigationAfterEdit_data() {

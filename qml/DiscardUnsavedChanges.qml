@@ -24,7 +24,7 @@ BaseDialog {
     function save() {
         // Save project and hide the dialog. The next step (closing the window,
         // opening a project or creating a new project) is only taken when the
-        // project has been saved successfully: when saving is cancelled or
+        // project has been saved successfully: when saving is canceled or
         // fails, the unsaved changes are kept and the user is asked again.
         control.hide()
         const mainWindow = control.transientParent

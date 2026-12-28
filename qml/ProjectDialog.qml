@@ -14,7 +14,7 @@ FileDialog {
     property bool success: false
     // Optional function called after the project has been saved successfully
     // (e.g. closing the window or opening a project). It's dropped when saving
-    // is cancelled, and passed on to the save-failed dialog when saving fails
+    // is canceled, and passed on to the save-failed dialog when saving fails
     // (to be taken after saving to another file).
     property var afterSave: null
 

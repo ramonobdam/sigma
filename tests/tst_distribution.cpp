@@ -642,7 +642,7 @@ void tst_distribution::coverageFactor_limits() {
 
 void tst_distribution::coverageFactor_nonIntegerDOF_isBetweenIntegerDOF() {
     // For non-integer DOF, the coverage factor lies between the values for
-    // the neighbouring integer DOF, and the central probability of [-k, k]
+    // the neighboring integer DOF, and the central probability of [-k, k]
     // equals the confidence
     for ( double confidence : { 0.6827, 0.95, 0.99 } ) {
         for ( double dof : { 0.5, 0.85, 1.6, 2.5, 16.7, 100.5 } ) {

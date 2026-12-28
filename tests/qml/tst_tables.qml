@@ -20,7 +20,7 @@ import Sigma
 // item !== null && item.hovered in determineHoveredRow() on its own (only the
 // resulting hovered row is checked).
 //
-// Not covered: the purely visual bindings (border colours, animations), the
+// Not covered: the purely visual bindings (border colors, animations), the
 // scroll bars, resizing the columns and the column widths (columnWidthProvider,
 // covered by the windows that store them).
 TestCase {
@@ -753,7 +753,7 @@ TestCase {
         compare( cell( plainView, 0, 0 ).queued, false )
     }
 
-    // The colour of the text: currentRow ? backgroundColor : colorTextWeak
+    // The color of the text: currentRow ? backgroundColor : colorTextWeak
     function test_textColor_data() {
         return [
             { tag: "current", current: true },
@@ -773,7 +773,7 @@ TestCase {
                                               Properties.colorTextWeak ) )
     }
 
-    // The colour scale: useScale && display != "-" && decoration >= 0 &&
+    // The color scale: useScale && display != "-" && decoration >= 0 &&
     // decoration < Properties.colorScale.length (all true, and each false:
     // this guards the index into colorScale), and the scale and its separator:
     // useScale ? ... (shown or not)

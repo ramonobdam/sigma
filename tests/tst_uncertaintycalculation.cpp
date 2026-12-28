@@ -283,7 +283,7 @@ namespace {
     }
 
 
-    // Settings for simulations that take long enough to test the behaviour
+    // Settings for simulations that take long enough to test the behavior
     // while they run. The original settings are restored by the destructor.
     class LongSimulations {
     public:
