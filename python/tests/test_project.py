@@ -969,7 +969,6 @@ class TestJson(SigmaTestCase):
         self.assertIn("'X2' has the same id", str(caught[0].message))
         self.assertEqual(project.inputs["X1"].id, self.x1.id)
         self.assertNotEqual(project.inputs["X2"].id, self.x1.id)
-        # The GUM results are calculated with the new ids
         self.assertEqual(
             project.outputs["Y"].result.estimate,
             self.x1.estimate + self.x2.estimate,

@@ -12,9 +12,6 @@ from ._errors import ValidationError
 from ._inputparameter import InputParameter
 from ._outputparameter import OutputParameter
 
-# The status of Sigma before a simulation (sMonteNotCarloStarted)
-_NOT_STARTED = "Click 'Start' to run Monte Carlo simulation"
-
 # The properties that Sigma can correct, for each class
 _PROPERTIES = {
     InputParameter: (
@@ -86,19 +83,11 @@ def to_data(objects, formulas=None):
 def from_data(data):
     """Returns new objects that have the ids in the data
 
-    Sigma also loads objects with the same id, and then applies a correlation
-    to all input parameters with that id. Here each object needs its own id:
-    the first one keeps it, and the correlation only applies to that one.
-
     Args:
-        data: Dictionary in the JSON format, as printed by Sigma.
-
-    Returns:
-        A list with the objects, and a list with a message for each object
-        that got a new id.
+        data: Dictionary in the JSON format, as printed by Sigma: each object
+            has a unique id.
     """
     objects = []
-    messages = []
     inputs = {}
     for item in data["inputParameters"]:
         parameter = InputParameter(
@@ -109,20 +98,19 @@ def from_data(data):
             distribution=item["distribution"],
             dof=math.inf if item["DOFInfinite"] else item["DOF"],
         )
-        messages += _restore_id(parameter, item, inputs)
+        parameter._id = uuid.UUID(item["Id"])
+        inputs[parameter.id] = parameter
         objects.append(parameter)
 
-    correlations = {}
     for item in data["correlations"]:
         correlation = Correlation(
             inputs[uuid.UUID(item["IdInputParameterA"])],
             inputs[uuid.UUID(item["IdInputParameterB"])],
             item["correlation"],
         )
-        messages += _restore_id(correlation, item, correlations)
+        correlation._id = uuid.UUID(item["Id"])
         objects.append(correlation)
 
-    outputs = {}
     for item in data["outputParameters"]:
         output = OutputParameter(
             item["name"],
@@ -130,9 +118,9 @@ def from_data(data):
             unit=item["unit"],
             confidence=item["confidence"],
         )
-        messages += _restore_id(output, item, outputs)
+        output._id = uuid.UUID(item["Id"])
         objects.append(output)
-    return objects, messages
+    return objects
 
 
 def compare(objects, data, messages=(), formulas=None):
@@ -148,8 +136,7 @@ def compare(objects, data, messages=(), formulas=None):
         ValidationError: An object was skipped or corrected.
     """
     formulas = formulas or {}
-    returned_objects, _ = from_data(data)
-    returned = {(type(item), item.id): item for item in returned_objects}
+    returned = {(type(item), item.id): item for item in from_data(data)}
     problems = []
     invalid = []
     for item in objects:
@@ -209,23 +196,8 @@ def _id_text(item):
 
 
 def _monte_carlo_data(output):
-    # Returns a dictionary with the Monte Carlo results. If they don't exist or
-    # are outdated, it only has the status, which Sigma shows in its window.
+    # Returns a dictionary with the Monte Carlo results. It's empty if they
+    # don't exist or are outdated.
     if output.has_monte_carlo:
         return {"monteCarlo": output._monte_carlo_data}
-    return {"monteCarlo": {"status": _NOT_STARTED}}
-
-
-def _restore_id(item, data, items):
-    # Sets the id in the data and adds the object to items, a dictionary with
-    # the objects by id. When another object has the id already, the object
-    # keeps its new id. Returns a list with the message for that, or an empty
-    # list.
-    item_id = uuid.UUID(data["Id"])
-    if item_id in items:
-        return [
-            f"{item!r} has the same id as {items[item_id]!r} and got a new id"
-        ]
-    item._id = item_id
-    items[item_id] = item
-    return []
+    return {}

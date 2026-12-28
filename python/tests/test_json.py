@@ -4,7 +4,6 @@
 
 """Tests of the JSON conversion and the comparison, without Sigma"""
 
-import copy
 import json
 import math
 import unittest
@@ -70,10 +69,6 @@ class TestToData(JsonTestCase):
                         "unit": "mm",
                         "formula": "X1 + X2",
                         "confidence": 0.9,
-                        "monteCarlo": {
-                            "status": "Click 'Start' to run Monte Carlo "
-                            "simulation"
-                        },
                     }
                 ],
             },
@@ -127,8 +122,7 @@ class TestFromData(JsonTestCase):
 
     def test_roundTrip(self):
         data = _json.to_data(self.objects)
-        objects, messages = _json.from_data(json.loads(json.dumps(data)))
-        self.assertEqual(messages, [])
+        objects = _json.from_data(json.loads(json.dumps(data)))
         self.assertEqual(_json.to_data(objects), data)
         x1, x2, r, y = objects
         self.assertEqual(x1.dof, math.inf)
@@ -136,25 +130,6 @@ class TestFromData(JsonTestCase):
         self.assertIs(r.input_a, x1)
         self.assertIs(r.input_b, x2)
         self.assertEqual(y.id, self.y.id)
-
-    def test_duplicateIds(self):
-        # Each object gets its own id, with a message. The correlations use
-        # the first input parameter with the id.
-        data = _json.to_data(self.objects)
-        x3 = copy.deepcopy(data["inputParameters"][0])
-        x3["name"] = "X3"
-        data["inputParameters"].append(x3)
-        for name in ("correlations", "outputParameters"):
-            data[name].append(copy.deepcopy(data[name][0]))
-        objects, messages = _json.from_data(data)
-        self.assertEqual(len(messages), 3)
-        self.assertIn("'X3'", messages[0])
-        self.assertIn("'X1'", messages[0])
-        self.assertEqual(len(objects), 7)
-        self.assertEqual(len({item.id for item in objects}), 7)
-        self.assertEqual(objects[0].id, self.x1.id)
-        for correlation in objects[3:5]:
-            self.assertIs(correlation.input_a, objects[0])
 
 
 class TestCompare(JsonTestCase):

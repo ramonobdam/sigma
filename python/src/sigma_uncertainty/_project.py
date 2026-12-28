@@ -306,9 +306,8 @@ class Project:
 
         The GUM results are calculated and the Monte Carlo results in the file
         are restored. An invalid formula doesn't raise an error. A SigmaWarning
-        is given for each object that Sigma skips or corrects, or that has the
-        same id as another object. No Monte Carlo results are restored if
-        objects have the same id.
+        is given for each object that Sigma skips or corrects, or that gets a
+        new id because another object has the same one.
 
         Args:
             path: Path of the project file (.sig).
@@ -425,9 +424,8 @@ class Project:
 
         The GUM results are calculated and the Monte Carlo results in the text
         are restored. An invalid formula doesn't raise an error. A SigmaWarning
-        is given for each object that Sigma skips or corrects, or that has the
-        same id as another object. No Monte Carlo results are restored if
-        objects have the same id.
+        is given for each object that Sigma skips or corrects, or that gets a
+        new id because another object has the same one.
 
         Args:
             text: The project data, e.g. of to_json().
@@ -458,19 +456,12 @@ class Project:
 
     def _load(self, completed):
         # Adds the objects in the output of --results-json, sets their GUM
-        # results and restores their Monte Carlo results. When objects have the
-        # same id, the ids don't tell which input parameters are used in the
-        # results: the GUM results are then calculated again with the new ids,
-        # and the Monte Carlo results are ignored.
+        # results and restores their Monte Carlo results
         data = json.loads(completed.stdout)
-        objects, messages = _json.from_data(data)
-        for message in (*completed.messages, *messages):
+        for message in completed.messages:
             # The line that calls open() or from_json()
             warnings.warn(message, SigmaWarning, stacklevel=3)
-        self.add(*objects)
-        if messages:
-            self._calculate()
-            return
+        self.add(*_json.from_data(data))
         self._set_results(data)
         for output, item in zip(self._outputs, data["outputParameters"]):
             self._restore_monte_carlo(output, item)
@@ -586,13 +577,12 @@ class Project:
                 elif not item["monteCarlo"]["valid"]:
                     status = item["monteCarlo"]["status"]
                     simulation_errors[output] = status
-                    # Older versions of Sigma don't have the factor. It has no
-                    # meaning when the simulation failed for another reason.
-                    factor = item["monteCarlo"].get("convergenceFactor")
-                    if factor is not None and status.startswith(
-                        _NOT_CONVERGED
-                    ):
-                        convergence_factors[output] = factor
+                    # The factor has no meaning when the simulation failed for
+                    # another reason
+                    if status.startswith(_NOT_CONVERGED):
+                        convergence_factors[output] = item["monteCarlo"][
+                            "convergenceFactor"
+                        ]
                 else:
                     self._set_monte_carlo(output, item, states[output])
                     continue
