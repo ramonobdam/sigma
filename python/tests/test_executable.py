@@ -36,9 +36,10 @@ class TestSearchOrder(TestCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         self.default = self.folder / "default" / program_name()
+        self.second_default = self.folder / "second" / program_name()
         patcher = mock.patch.dict(
             _executable._DEFAULT_PATHS,
-            {_executable.sys.platform: self.default},
+            {_executable.sys.platform: (self.default, self.second_default)},
         )
         patcher.start()
         self.addCleanup(patcher.stop)
@@ -54,6 +55,14 @@ class TestSearchOrder(TestCase):
         self.assertIn(VARIABLE, str(context.exception))
 
     def test_defaultFolder(self):
+        default = self.create_default()
+        self.assertEqual(sigma.get_executable(), default)
+
+    def test_defaultFolder_second(self):
+        # The second folder is only used when Sigma isn't in the first one
+        self.second_default.parent.mkdir()
+        self.second_default.write_bytes(b"")
+        self.assertEqual(sigma.get_executable(), self.second_default)
         default = self.create_default()
         self.assertEqual(sigma.get_executable(), default)
 
@@ -122,6 +131,20 @@ class TestSearchOrder(TestCase):
         sigma.set_executable(self.folder)
         with self.assertRaises(sigma.SigmaNotFoundError):
             sigma.get_executable()
+
+
+class TestDefaultPaths(unittest.TestCase):
+
+    def test_macOS(self):
+        # The folder of the installer comes first, followed by Sigma.app
+        # directly in the applications folder
+        self.assertEqual(
+            [path.as_posix() for path in _executable._DEFAULT_PATHS["darwin"]],
+            [
+                "/Applications/Sigma/Sigma.app/Contents/MacOS/Sigma",
+                "/Applications/Sigma.app/Contents/MacOS/Sigma",
+            ],
+        )
 
 
 class TestVersionCheck(TestCase):

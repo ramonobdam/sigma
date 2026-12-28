@@ -20,10 +20,14 @@ ENVIRONMENT_VARIABLE = "SIGMA_EXECUTABLE"
 # The oldest version of Sigma that the module supports
 MINIMUM_VERSION = (2, 0, 0)
 
-# The program in the default installation folder, for each platform
+# The program in the default installation folders, for each platform. On macOS,
+# the installer creates a folder for Sigma.app.
 _DEFAULT_PATHS = {
-    "win32": pathlib.Path(r"C:\Program Files\Sigma\Sigma.exe"),
-    "darwin": pathlib.Path("/Applications/Sigma.app/Contents/MacOS/Sigma"),
+    "win32": (pathlib.Path(r"C:\Program Files\Sigma\Sigma.exe"),),
+    "darwin": (
+        pathlib.Path("/Applications/Sigma/Sigma.app/Contents/MacOS/Sigma"),
+        pathlib.Path("/Applications/Sigma.app/Contents/MacOS/Sigma"),
+    ),
 }
 
 # Time in seconds for 'Sigma --version'
@@ -51,7 +55,7 @@ def get_executable():
 
     The search order is the path set with set_executable(), the environment
     variable SIGMA_EXECUTABLE, Sigma in the PATH and the default installation
-    folder. When a path is set but doesn't exist, the next places are not
+    folders. When a path is set but doesn't exist, the next places are not
     searched.
 
     Raises:
@@ -72,9 +76,9 @@ def get_executable():
     if found is not None:
         return pathlib.Path(found)
 
-    default = _DEFAULT_PATHS.get(sys.platform)
-    if default is not None and default.is_file():
-        return default
+    for default in _DEFAULT_PATHS.get(sys.platform, ()):
+        if default.is_file():
+            return default
 
     raise SigmaNotFoundError(
         "The Sigma program can't be found. Install Sigma, or set its path "
