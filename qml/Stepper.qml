@@ -20,6 +20,10 @@ SpinBox {
     property alias acceptableInput: textField.acceptableInput
     property alias text: textField.text
 
+    // Return or Enter is pressed and the text is acceptable, like the signal of
+    // a TextField. The value is updated before it's emitted.
+    signal accepted()
+
     function valueText() {
         // The text of the current value
         return control.textFromValue( control.value, control.locale )
@@ -35,6 +39,16 @@ SpinBox {
         else {
             control.decrease()
         }
+        if ( control.value !== previous ) {
+            control.valueModified()
+        }
+    }
+
+    function commitText() {
+        // Set the value to the typed text, like the SpinBox does itself when
+        // the key is released
+        const previous = control.value
+        control.value = control.valueFromText( textField.text, control.locale )
         if ( control.value !== previous ) {
             control.valueModified()
         }
@@ -92,7 +106,12 @@ SpinBox {
         KeyNavigation.right: KeyNavigation.tab
         Keys.onDownPressed: control.step( false )
         Keys.onUpPressed: control.step( true )
-        Keys.onEnterPressed: control.Keys.onEnterPressed
+        onAccepted: {
+            if ( control.editable ) {
+                control.commitText()
+            }
+            control.accepted()
+        }
     }
 
     up.indicator: RoundedRectangle {

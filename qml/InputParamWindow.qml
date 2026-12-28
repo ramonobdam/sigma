@@ -177,7 +177,13 @@ BaseWindow {
                     distributionCombo.forceActiveFocus( focusReason )
                     break
                 case 5:
-                    dofCheckBox.forceActiveFocus( focusReason )
+                    // The stepper is only visible for finite degrees of freedom
+                    if ( control.dofInfinite ) {
+                        dofCheckBox.forceActiveFocus( focusReason )
+                    }
+                    else {
+                        dofStepper.forceActiveFocus( focusReason )
+                    }
                     break
                 default:
                     nameField.forceActiveFocus( focusReason )
@@ -616,6 +622,7 @@ BaseWindow {
                         return dofStepper.value
                     }
                 }
+                onAccepted: { control.saveAndReturn( 5 ) }
 
                 KeyNavigation.backtab: dofCheckBox
                 KeyNavigation.tab: calculateButton

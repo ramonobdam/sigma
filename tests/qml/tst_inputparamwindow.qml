@@ -311,6 +311,8 @@ TestCase {
               item: "distributionCombo" },
             { tag: "edit_column5", edit: true, column: 5,
               item: "dofCheckBox" },
+            { tag: "edit_column5Finite", edit: true, column: 5,
+              item: "dofStepper", dofInfinite: false },
             // No current index: currentColumn -1
             { tag: "edit_noCurrentIndex", edit: true, column: -1,
               item: "nameField" },
@@ -319,7 +321,7 @@ TestCase {
     }
 
     function test_setActiveFocus( data ) {
-        addParameter( "A1" )
+        addParameter( "A1", "m", 2, 0.5, "uniform", data.dofInfinite ?? true )
         if ( data.column >= 0 ) {
             select( 0, data.column )
         }
@@ -332,6 +334,10 @@ TestCase {
         compare( w.tableView.currentColumn, data.column )
         const target = helpers.item( w, data.item )
         tryVerify( () => target.activeFocus )
+        if ( data.item === "dofStepper" ) {
+            // A new value can be typed
+            verify( target.contentItem.activeFocus )
+        }
     }
 
     // --------------------------------------------------- allAcceptableInputs
@@ -596,20 +602,42 @@ TestCase {
             { tag: "unit", column: 1 },
             { tag: "nominal", column: 2 },
             { tag: "stdUncertainty", column: 3 },
-            { tag: "distribution", column: 4 }
+            { tag: "distribution", column: 4 },
+            { tag: "dof", column: 5 }
         ]
     }
 
     function test_acceptedByKey( data ) {
-        addParameter( "A1" )
+        // Finite degrees of freedom: the stepper has the focus in column 5
+        addParameter( "A1", "m", 2, 0.5, "uniform", false, 7 )
         select( 0, data.column )   // setActiveFocus(): focus on the field
         const w = createWindow()
         helpers.openWindow( w, true )
-        select( 0, 5 )
+        select( 0, data.column === 5 ? 0 : 5 )
         keyClick( Qt.Key_Return )
         tryVerify( () => !w.visible )
         compare( inputTable.currentRow, 0 )
         compare( inputTable.currentColumn, data.column )
+    }
+
+    // Return, and Enter of the numeric keypad, save the degrees of freedom that
+    // were just typed (not the previous value)
+    function test_dofAcceptedByKey_data() {
+        return [
+            { tag: "return", key: Qt.Key_Return },
+            { tag: "enter", key: Qt.Key_Enter }
+        ]
+    }
+
+    function test_dofAcceptedByKey( data ) {
+        addParameter( "A1", "m", 2, 0.5, "uniform", false, 7 )
+        select( 0, 5 )
+        const w = createWindow()
+        helpers.openWindow( w, true )
+        helpers.replaceText( helpers.item( w, "dofStepper" ), "1e3" )
+        keyClick( data.key )
+        tryVerify( () => !w.visible )
+        compare( selectedParameter().getDOF(), 1000 )
     }
 
     // returnFocus(): only changes the current column in edit mode
