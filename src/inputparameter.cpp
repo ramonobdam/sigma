@@ -249,7 +249,8 @@ void InputParameter::updateFromJson( const QJsonObject &json, bool logErrors ) {
         setDOFInfinite( v.toBool() );
     }
     if ( const QJsonValue v = json[ sDOFString ]; v.isDouble() ) {
-        setDOF( v.toInt(), logErrors );
+        // toInt() gives 0 for a value that isn't an integer
+        setDOF( v.toDouble(), logErrors );
     }
     if ( const QJsonValue v = json[ sDistributionString ]; v.isString() ) {
         setDistribution( v.toString(), logErrors );
@@ -277,13 +278,13 @@ int InputParameter::getDOF() const {
 }
 
 
-void InputParameter::setDOF( int DOF, bool logErrors ) {
+void InputParameter::setDOF( double DOF, bool logErrors ) {
     bool wasCorrected { false };
     mDOF = correctedDOF( DOF, wasCorrected );
     if ( wasCorrected && logErrors ) {
         qCritical().noquote() << sInvalidDOFString.arg(
-            QString::number( DOF, 'f', 0 ),
-            QString::number( mDOF, 'f', 0 )
+            StringUtils::doubleToString( DOF, sDOFMessagePrecision ),
+            QString::number( mDOF )
         );
     }
 }
@@ -385,10 +386,18 @@ QJsonArray InputParameter::acceptedFromJson(
             parameter.getNameStdWString(),
             symbolValues.back()
         );
+
+        // Without 'Id' in the accepted JSON, the object that is created from
+        // it gets a new id
+        const bool duplicateId { acceptedIds.contains( parameter.getId() ) };
+        if ( duplicateId && logErrors ) {
+            qCritical().noquote() <<
+                sDuplicateIdString.arg( parameter.getName() );
+        }
         acceptedIds.insert( parameter.getId() );
 
         QJsonObject acceptedJson { parameter.toJson() };
-        if ( !json[ sIdString ].isString() ) {
+        if ( duplicateId || !json[ sIdString ].isString() ) {
             acceptedJson.remove( sIdString );
         }
         accepted.append( acceptedJson );
@@ -722,10 +731,15 @@ double InputParameter::correctedStdUncertainty(
 }
 
 
-int InputParameter::correctedDOF( int DOF, bool &wasCorrected ) {
-    // The degrees of freedom are limited to [sMinDOF, sMaxDOF]
-    wasCorrected = DOF < sMinDOF || DOF > sMaxDOF;
-    return qBound( sMinDOF, DOF, sMaxDOF );
+int InputParameter::correctedDOF( double DOF, bool &wasCorrected ) {
+    // The degrees of freedom are limited to [sMinDOF, sMaxDOF] and truncated
+    // to the next lower integer, as the GUM does for the effective degrees of
+    // freedom
+    const int corrected {
+        static_cast<int>( qBound<double>( sMinDOF, DOF, sMaxDOF ) )
+    };
+    wasCorrected = corrected != DOF;
+    return corrected;
 }
 
 

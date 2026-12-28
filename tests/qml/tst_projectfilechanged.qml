@@ -33,7 +33,7 @@ TestCase {
     }
 
     // Cancel is recorded for Properties.projectFilePath, which is empty in
-    // the tests. Both modes start with this file as cancelled, so recording
+    // the tests. Both modes start with this file as canceled, so recording
     // Cancel (replacing it) can be told apart from not recording it.
     readonly property url marker: "file:///sigma/marker.sigma"
 

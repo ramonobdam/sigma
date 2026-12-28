@@ -93,6 +93,7 @@ TestCase {
     readonly property var windowNames: [
         "editCorrelation",
         "deleteCorrelation",
+        "inputCalculator",
         "inputParamWindow",
         "outputParamWindow",
         "correlationsWindow",
@@ -617,6 +618,33 @@ TestCase {
         }
         keyClick( Qt.Key_Comma, Qt.ControlModifier )
         waitShown( "settingsWindow" )
+    }
+
+    // Regression test: Ctrl+Tab and Ctrl+Shift+Tab didn't switch the tabs of
+    // the settings and calculation windows on Windows, because both tab bars
+    // have these shortcuts. Each window is also opened after the other one.
+    function test_ctrlTabShortcuts() {
+        const ctrl = Properties.macOS ? Qt.MetaModifier : Qt.ControlModifier
+        const settingsWindow = item( "settingsWindow" )
+        const inputParamWindow = item( "inputParamWindow" )
+        const inputCalculator = item( "inputCalculator" )
+        for ( let w of [ settingsWindow, inputCalculator,
+                         settingsWindow, inputCalculator ] ) {
+            if ( w === inputCalculator ) {
+                helpers.openWindow( inputParamWindow, false )
+            }
+            helpers.openWindow( w )
+            const tabBar = helpers.item( w, "tabBar" )
+            tabBar.setCurrentIndex( 0 )
+            keyClick( Qt.Key_Tab, ctrl )
+            compare( tabBar.currentIndex, 1 )
+            keyClick( Qt.Key_Backtab, ctrl | Qt.ShiftModifier )
+            compare( tabBar.currentIndex, 0 )
+            helpers.closeWindow( w )
+            if ( w === inputCalculator ) {
+                helpers.closeWindow( inputParamWindow )
+            }
+        }
     }
 
     // The Clear… menu item (Ctrl+Delete) opens the clear dialog. The
@@ -1327,7 +1355,7 @@ TestCase {
     }
 
     // Regression test: the arrow keys work again after editing a parameter,
-    // opened with Return or a double-click, saved (Return) or cancelled
+    // opened with Return or a double-click, saved (Return) or canceled
     // (Escape). On Windows, the table ignored them because its editor wasn't
     // closed.
     function test_navigationAfterEdit_data() {

@@ -1,5 +1,5 @@
 {
-    "Sigma version": "1.9.1",
+    "Sigma version": "2.0.0",
     "correlations": [
     ],
     "inputParameters": [
@@ -110,6 +110,7 @@
             "confidence": 0.99,
             "formula": "L_S + D + d1 + d2 - L_S (δα * (θ0 + Δ)+ α_S * δθ) - L_nom",
             "monteCarlo": {
+                "convergenceFactor": 1,
                 "higherBound": 930.5312257856131,
                 "histogramHigherIndex": 49,
                 "histogramLowerIndex": 21,

@@ -996,6 +996,7 @@ QJsonArray OutputParameter::acceptedFromJson(
     // Uses the same check as insertIntoModel(), with the names of the
     // accepted output parameters instead of the names in the model
     QSet<QString> acceptedNames {};     // Lower case
+    QSet<QUuid> acceptedIds {};
     QJsonArray accepted {};
     for ( const QJsonValue &value : jsonArray ) {
         const QJsonObject json { value.toObject() };
@@ -1011,8 +1012,17 @@ QJsonArray OutputParameter::acceptedFromJson(
         }
         acceptedNames.insert( name.toLower() );
 
+        // Without 'Id' in the accepted JSON, the object that is created from
+        // it gets a new id
+        const bool duplicateId { acceptedIds.contains( parameter.getId() ) };
+        if ( duplicateId && logErrors ) {
+            qCritical().noquote() <<
+                sDuplicateIdString.arg( parameter.getName() );
+        }
+        acceptedIds.insert( parameter.getId() );
+
         QJsonObject acceptedJson { parameter.toJson() };
-        if ( !json[ sIdString ].isString() ) {
+        if ( duplicateId || !json[ sIdString ].isString() ) {
             acceptedJson.remove( sIdString );
         }
         accepted.append( acceptedJson );

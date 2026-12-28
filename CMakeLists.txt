@@ -4,7 +4,7 @@
 
 cmake_minimum_required( VERSION 3.16 )
 
-project( Sigma VERSION 1.9.1 LANGUAGES CXX )
+project( Sigma VERSION 2.0.0 LANGUAGES CXX )
 
 set( CMAKE_CXX_STANDARD 17 )
 
@@ -301,6 +301,62 @@ add_custom_target( SigmaFiles SOURCES
     third_party_licenses/LGPL-3.0.txt
     third_party_licenses/SIL_Open_Font_License.txt
     third_party_licenses/THIRD_PARTY_NOTICES.txt
+)
+
+# The files of the Python module, listed so they can be edited in IDEs (e.g. Qt
+# Creator). Nothing is built for this target.
+add_custom_target( SigmaPythonFiles SOURCES
+    demo_projects/python/GUM_JCGM_100_H1_End-gauge_calibration.py
+    demo_projects/python/GUM_JCGM_100_H2_Simultaneous_resistance_and_reactance_measurement.py
+    demo_projects/python/GUM_JCGM_100_H3_Calibration_of_a_thermometer.py
+    demo_projects/python/GUM_JCGM_100_H4_Measurement_of_activity.py
+    demo_projects/python/GUM_JCGM_100_H6_Hardness.py
+    demo_projects/python/GUM_JCGM_101_9.2_Additive_model.py
+    demo_projects/python/GUM_JCGM_101_9.3_Mass_calibration.py
+    demo_projects/python/GUM_JCGM_101_9.4.2_Comparison_loss.py
+    demo_projects/python/GUM_JCGM_101_9.4.3_Comparison_loss.py
+    demo_projects/python/GUM_JCGM_101_9.5_Gauge_block_calibration.py
+    python/LICENSE
+    python/README.md
+    python/pyproject.toml
+    python/src/sigma_uncertainty/__init__.py
+    python/src/sigma_uncertainty/_calculations.py
+    python/src/sigma_uncertainty/_checks.py
+    python/src/sigma_uncertainty/_correlation.py
+    python/src/sigma_uncertainty/_distribution.py
+    python/src/sigma_uncertainty/_errors.py
+    python/src/sigma_uncertainty/_executable.py
+    python/src/sigma_uncertainty/_exitcodes.py
+    python/src/sigma_uncertainty/_expression.py
+    python/src/sigma_uncertainty/_functions.py
+    python/src/sigma_uncertainty/_inputparameter.py
+    python/src/sigma_uncertainty/_json.py
+    python/src/sigma_uncertainty/_montecarloresult.py
+    python/src/sigma_uncertainty/_outputparameter.py
+    python/src/sigma_uncertainty/_project.py
+    python/src/sigma_uncertainty/_projectobject.py
+    python/src/sigma_uncertainty/_result.py
+    python/src/sigma_uncertainty/_runner.py
+    python/src/sigma_uncertainty/_samplesexport.py
+    python/src/sigma_uncertainty/_settings.py
+    python/tests/_support.py
+    python/tests/test_calculations.py
+    python/tests/test_correlation.py
+    python/tests/test_demoscripts.py
+    python/tests/test_errors.py
+    python/tests/test_executable.py
+    python/tests/test_expression.py
+    python/tests/test_functions.py
+    python/tests/test_inputparameter.py
+    python/tests/test_json.py
+    python/tests/test_montecarloresult.py
+    python/tests/test_outputparameter.py
+    python/tests/test_package.py
+    python/tests/test_project.py
+    python/tests/test_result.py
+    python/tests/test_runner.py
+    python/tests/test_samplesexport.py
+    python/tests/test_settings.py
 )
 
 # Qt Test based unit tests for the Core and Orchestration layers, and regression

@@ -22,6 +22,7 @@ private slots:
     void getValid_requiresCorrelationInRange();
 
     void jsonRoundTrip();
+    void acceptedFromJson_duplicateId_isLeftOut();
 
     void appendToModel_rejectsNonUniqueCorrelation();
     void getCorrelation_isOrderIndependent();
@@ -108,6 +109,34 @@ void tst_correlation::jsonRoundTrip() {
     QCOMPARE( restored.getInputParameterBId(), mParamB->getId() );
     QCOMPARE( restored.getCorrelation(), original.getCorrelation() );
     QCOMPARE( restored.getId(), original.getId() );
+}
+
+
+void tst_correlation::acceptedFromJson_duplicateId_isLeftOut() {
+    // The first correlation keeps its id. A new one is created for the others
+    // when they are loaded.
+    const Correlation first {
+        nullptr, mParamA->getId(), mParamB->getId(), 0.3
+    };
+    Correlation second { nullptr, mParamA->getId(), mParamC->getId(), 0.3 };
+    second.setId( first.getId() );
+    QJsonArray json {};
+    json.append( first.toJson() );
+    json.append( second.toJson() );
+
+    QTest::ignoreMessage(
+        QtCriticalMsg,
+        "Correlation has the same id as another one and got a new id"
+    );
+    const QSet<QUuid> inputIds {
+        mParamA->getId(), mParamB->getId(), mParamC->getId()
+    };
+    const QJsonArray accepted (
+        Correlation::acceptedFromJson( json, inputIds, true )
+    );
+    QCOMPARE( accepted.size(), 2 );
+    QCOMPARE( accepted[ 0 ].toObject(), first.toJson() );
+    QVERIFY( !accepted[ 1 ].toObject().contains( "Id" ) );
 }
 
 

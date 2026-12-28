@@ -637,7 +637,9 @@ void tst_projectfilemonitor::detection_matchesLoadedData_data() {
     QTest::newRow( "DOF 10 -> 10.5" ) << Edit( [ = ]( QJsonObject &p ) {
         editElement( p, in, 0, "DOF", 10.5 );
     } )
-        << QString( "Invalid degrees of freedom value of '0' is set to '1'" );
+        << QString(
+            "Invalid degrees of freedom value of '10.5' is set to '10'"
+        );
     QTest::newRow( "DOF 10 -> 0 (corrected to 1)" ) << Edit(
         [ = ]( QJsonObject &p ) { editElement( p, in, 0, "DOF", 0 ); }
     )
@@ -682,6 +684,13 @@ void tst_projectfilemonitor::detection_matchesLoadedData_data() {
         << QString(
             "Invalid input parameter 'sin' could not be inserted into the "
             "model"
+        );
+    QTest::newRow( "added input with the id of X1" ) << Edit(
+        [ = ]( QJsonObject &p ) { append( p, in, input( sX1, "X3" ) ); }
+    )
+        << QString(
+            "Input parameter 'X3' has the same id as another one and got a "
+            "new id"
         );
     QTest::newRow( "added input number element" ) << Edit(
         [ = ]( QJsonObject &p ) { append( p, in, 5 ); }

@@ -16,15 +16,20 @@ Arbitrary measurement functions can be evaluated, and both independent and corre
   - [UI layer](#ui-layer)
   - [Orchestration layer (C++)](#orchestration-layer-c)
   - [Core layer (C++)](#core-layer-c)
+  - [Python module (sigma_uncertainty)](#python-module-sigma_uncertainty)
 - [Installation](#installation)
+- [Concepts](#concepts)
+  - [Properties of an input parameter](#properties-of-an-input-parameter)
+  - [Results of an output parameter](#results-of-an-output-parameter)
+  - [Calculation methods](#calculation-methods)
 - [Quick start guide](#quick-start-guide)
 - [Calculating input parameter properties](#calculating-input-parameter-properties)
-- [Project file changes outside of Sigma](#project-file-changes-outside-of-sigma)
 - [GUM uncertainty framework](#gum-uncertainty-framework)
 - [Monte Carlo simulation](#monte-carlo-simulation)
   - [Simultaneous simulations](#simultaneous-simulations)
   - [Locked objects](#locked-objects)
   - [Exporting Monte Carlo samples](#exporting-monte-carlo-samples)
+- [Project file changes outside of Sigma](#project-file-changes-outside-of-sigma)
 - [Demo projects](#demo-projects)
 - [Command-line interface](#command-line-interface)
   - [Usage](#usage)
@@ -32,6 +37,7 @@ Arbitrary measurement functions can be evaluated, and both independent and corre
   - [Notes](#notes)
   - [Exit codes](#exit-codes)
   - [Examples](#examples)
+- [Python module](#python-module)
 - [JSON format](#json-format)
   - [Structure](#structure)
   - [Input parameters](#input-parameters)
@@ -42,7 +48,10 @@ Arbitrary measurement functions can be evaluated, and both independent and corre
 - [Automated tests](#automated-tests)
   - [C++ tests](#c-tests)
   - [Qt Quick tests](#qt-quick-tests)
+  - [Python tests](#python-tests)
   - [Build integration](#build-integration)
+- [About](#about)
+- [License](#license)
 
 ## Demo video
 Watch a short demo video on [YouTube](https://youtu.be/E05iEmj3GHA)
@@ -61,10 +70,10 @@ Why a tool for interactive measurement uncertainty analysis?
 - Monte Carlo simulation is available for more complex models. The visualization of the simulation output values provides insight into the probability distribution of the output parameter.
 - All changes are undoable, including Monte Carlo simulation results
 - Calculation projects can easily be saved or exported
-- Uncertainty budget calculations can be integrated into an existing calculation pipeline using *Sigma*'s command-line interface
+- Uncertainty budget calculations can be integrated into an existing calculation pipeline using *Sigma*'s [command-line interface](#command-line-interface) or [Python module](#python-module)
 
 ## Architecture
-For maintainability and reusability, *Sigma* is structured into separate UI, Orchestration, and Core layers. The UI layer contains a graphical user interface (GUI) and a command-line interface (CLI). The GUI provides an interactive environment for defining parameters and immediate visualization of results. The Orchestration layer acts as the interface between the GUI/CLI and the Core systems. It orchestrates the execution of calculations, manages data flow between components, and handles file I/O. The Core layer handles the data storage and numerical computations.
+For maintainability and reusability, *Sigma* is structured into separate UI, Orchestration, and Core layers. The UI layer contains a graphical user interface (GUI) and a command-line interface (CLI). The GUI provides an interactive environment for defining parameters and immediate visualization of results. The Orchestration layer acts as the interface between the GUI/CLI and the Core systems. It orchestrates the execution of calculations, manages data flow between components, and handles file I/O. The Core layer handles the data storage and numerical computations. The Python module is a separate package that uses *Sigma* through the CLI.
 
 ### UI layer
 - #### GUI (Qt Quick)
@@ -91,6 +100,13 @@ For maintainability and reusability, *Sigma* is structured into separate UI, Orc
 - Monte Carlo simulation
 - Statistics
 
+### Python module (sigma_uncertainty)
+- Python objects for the parameters, correlations and results
+- Measurement functions as Python expressions or as text
+- Runs *Sigma* in the background via the CLI
+- Data exchange in the JSON format
+- All results come from the Core layer and are equal to those of the application
+
 ## Installation 
 Installers for Windows and macOS are bundled with the release. See the [latest release](https://github.com/ramonobdam/sigma/releases) on GitHub. 
 
@@ -110,6 +126,36 @@ cmake --build build
 The executable is created in the `build` directory (`build/Sigma.exe` on Windows, `build/Sigma.app` bundle on macOS, `build/bin/Sigma` on Linux). See [Automated tests](#automated-tests) for building and running the tests.
 
 For faster rebuilds during development, configure a separate build with `-DSIGMA_QML_BYTECODE_ONLY=ON` (e.g. with the build type `RelWithDebInfo`). The QML files are then compiled to bytecode only, without the C++ code of the QML script compiler. Keep the option off (the default) for release builds.
+
+## Concepts
+A measurement result is often calculated from other quantities, such as a density from a mass and a volume. *Sigma* calculates the uncertainty of the result from the uncertainties of these quantities.
+
+| Concept | Description |
+|:--|:--|
+| Input parameter | A quantity with a known estimate and uncertainty, such as the mass. See [Properties of an input parameter](#properties-of-an-input-parameter). |
+| Correlation | The relation between two input parameters whose uncertainties have a common source, for example because they were measured with the same instrument. The coefficient is between -1 and 1. |
+| Output parameter | The quantity to calculate, such as the density. Its formula is the measurement function: mass / volume. See [Results of an output parameter](#results-of-an-output-parameter). |
+| Project | A set of input parameters, correlations and output parameters that belong together. It's saved in a project file (`.sig`). |
+
+### Properties of an input parameter
+| Property | Description |
+|:--|:--|
+| Estimate | The best estimate of the value of the quantity, such as the mean of repeated readings or the value on a certificate |
+| Standard uncertainty | The spread of the values that the quantity could reasonably have, expressed as a standard deviation. It can also be calculated from readings, a half-width, limits or an expanded uncertainty, see [Calculating input parameter properties](#calculating-input-parameter-properties). |
+| Probability distribution | Which values are possible, and how likely each of them is. With a normal distribution, values near the estimate are the most likely. With a uniform distribution, all values between two limits are equally likely. |
+| Degrees of freedom | How reliable the standard uncertainty itself is. It's higher when it's based on more readings, for example 9 for the mean of 10 readings, and infinite when the standard uncertainty is considered to be exactly known. |
+
+### Results of an output parameter
+| Result | Description |
+|:--|:--|
+| Estimate and standard uncertainty | The same as for an input parameter |
+| Expanded uncertainty | The half-width of the coverage interval: the interval that is expected to contain most of the possible values of the output parameter, estimate ± expanded uncertainty |
+| Level of confidence | The fraction of the possible values that the coverage interval is expected to contain, such as 95%. You choose it for each output parameter. |
+| Coverage factor | The number by which the standard uncertainty is multiplied to get the expanded uncertainty. It follows from the level of confidence and the degrees of freedom, and is about 2 for 95% when the degrees of freedom are high. |
+
+### Calculation methods
+- The [GUM uncertainty framework](#gum-uncertainty-framework) combines the standard uncertainties, using the sensitivity of the output parameter to each input parameter. It's fast and gives an uncertainty budget, which shows how much each input parameter contributes.
+- A [Monte Carlo simulation](#monte-carlo-simulation) draws random values from the probability distributions of the input parameters and calculates the output parameter for each of them. It also works well when the formula is strongly nonlinear or the output values are not normally distributed. The coverage interval follows directly from the calculated values, without a coverage factor, and doesn't have to be symmetric around the estimate.
 
 ## Quick start guide
 1. Open *Sigma*
@@ -141,14 +187,6 @@ Click 'Calculate properties…' below the degrees of freedom in the input parame
 - With fewer than 4 readings, a warning is shown: the standard deviation of the Student's t-distribution is infinite or undefined for 1 or 2 degrees of freedom, so a Monte Carlo simulation isn't reliable.
 - The entered data, such as the readings, is kept until the input parameter window is closed. It isn't stored in the project.
 
-## Project file changes outside of Sigma
-- While a project file is open, *Sigma* monitors it. When the project data that *Sigma* loads (the input parameters, correlations and output parameters with their Monte Carlo results) differs from the data *Sigma* last read or wrote, the dialog 'Project file changed' is shown with the options 'Reload project' (the unsaved changes are lost) and 'Cancel'. Other changes are ignored: the Sigma version, the formatting, unknown fields, items that are skipped when loading, and values that are corrected to the same value when loading. A file that can no longer be loaded counts as changed.
-- When the project file is removed (or renamed or moved), the dialog 'Project file has been removed' is shown with the options 'Save project' (at the same location), 'Save project as…' and 'Cancel'.
-- After 'Cancel' (or Escape), *Sigma* doesn't ask again for the same open project file, until a project is opened or the project is saved to another file.
-- The dialogs are postponed while the main window isn't active, any Monte Carlo simulation runs, or another window or dialog is open.
-- After a detected change or removal, the project has unsaved changes ('*' in the title), also after undo, until it's saved, (re)loaded or a new project is created. Auto Save is paused in the meantime: changes are not saved automatically, so the changed file isn't overwritten and a removed file isn't recreated without the user's consent. Auto Save resumes after saving explicitly ('Project > Save', 'Save As…' or the options of the dialogs), loading a project or creating a new project.
-- Switching on Auto Save ('Project > Auto Save' or in the settings window) saves any unsaved changes. Saving other settings in the settings window doesn't save the project.
-
 ## GUM uncertainty framework
 - The GUM uncertainty framework ([JCGM 100:2008](https://doi.org/10.59161/JCGM100-2008E)) uses the law of propagation of uncertainty, based on a first-order (linear) approximation of the measurement function `y = f(x1, ..., xN)` around the input estimates. The estimate of the output parameter is the measurement function evaluated at the input estimates. For strongly nonlinear measurement functions, this approximation may not be adequate; use the Monte Carlo simulation instead.
 - The sensitivity coefficient `ci` of each input parameter `xi` is the partial derivative of the measurement function at the input estimates. It is calculated numerically with the five-point central difference formula, with a step size of 1e-6 × the input estimate (or 1e-6 when the input estimate is 0). When the measurement function isn't finite near the input estimate (e.g. `sqrt(X)` at X = 0), the partial derivative doesn't exist: the sensitivity is shown as 'undefined at input estimate', and the combined standard uncertainty, effective degrees of freedom, coverage factor, expanded uncertainty and contributions are shown as '-'. Constants (the distribution none or a standard uncertainty of 0) don't contribute, so their undefined sensitivity doesn't affect the results.
@@ -168,6 +206,7 @@ Click 'Calculate properties…' below the degrees of freedom in the input parame
 - The simulation runs in batches of function evaluations (see the batch size setting). Each batch is split into chunks of 10,000 samples, each with its own random seed based on the batch and chunk number. The chunks are evaluated in parallel on all available CPU cores and combined in a fixed order.
 - The batches are repeated until the results have stabilized, using the adaptive Monte Carlo procedure of [JCGM 101:2008](https://doi.org/10.59161/JCGM101-2008) section 7.9. After each batch, the estimate, the standard uncertainty and both endpoints of the coverage interval are determined for that batch, together with the standard deviations of the averages of these values over all batches so far. The simulation has converged when twice each of these standard deviations is within the numerical tolerance δ, which follows from the Monte Carlo significant digits setting (section 7.9.2). *Sigma* uses a tolerance of δ/5 for this criterion, as recommended in section 8.2 for Monte Carlo results that are used to validate the GUM uncertainty framework. This typically requires about 25 times as many function evaluations as a tolerance of δ. All batches are used for the results.
 - Convergence is checked from the 10th batch onwards, so a simulation runs at least 10 batches (10 × the batch size).
+- When a simulation doesn't converge within the maximum number of batches, the status shows the convergence factor: the fraction of the required convergence that was reached (1 means converged). It increases roughly with the square root of the number of function evaluations. With a convergence factor of 0.50, about 4 times as many (1 / 0.50²) are therefore needed.
 - Monte Carlo results are reproducible: the same project and settings give the same samples and results on every machine and platform (Windows, macOS and Linux), regardless of the number of CPU cores. Only the last digits of the full precision values stored in project files may differ between platforms, due to differences in the platforms' math libraries.
 
 ### Simultaneous simulations
@@ -205,8 +244,18 @@ Sigma --headless --open project.sig --run-all --export-samples-dir samples
 
 With `--export-samples-dir`, each file is named after its output parameter. Characters that are not allowed in file names are replaced by `_`. When two output parameters would get the same file name (compared case-insensitively), `_2`, `_3`, etc. is appended in the order of the output parameters, and the changed file name is reported. The header row of each file contains the actual output parameter name.
 
+## Project file changes outside of Sigma
+- While a project file is open, *Sigma* monitors it. When the project data that *Sigma* loads (the input parameters, correlations and output parameters with their Monte Carlo results) differs from the data *Sigma* last read or wrote, the dialog 'Project file changed' is shown with the options 'Reload project' (the unsaved changes are lost) and 'Cancel'. Other changes are ignored: the Sigma version, the formatting, unknown fields, items that are skipped when loading, and values that are corrected to the same value when loading. A file that can no longer be loaded counts as changed.
+- When the project file is removed (or renamed or moved), the dialog 'Project file has been removed' is shown with the options 'Save project' (at the same location), 'Save project as…' and 'Cancel'.
+- After 'Cancel' (or Escape), *Sigma* doesn't ask again for the same open project file, until a project is opened or the project is saved to another file.
+- The dialogs are postponed while the main window isn't active, any Monte Carlo simulation runs, or another window or dialog is open.
+- After a detected change or removal, the project has unsaved changes ('*' in the title), also after undo, until it's saved, (re)loaded or a new project is created. Auto Save is paused in the meantime: changes are not saved automatically, so the changed file isn't overwritten and a removed file isn't recreated without the user's consent. Auto Save resumes after saving explicitly ('Project > Save', 'Save As…' or the options of the dialogs), loading a project or creating a new project.
+- Switching on Auto Save ('Project > Auto Save' or in the settings window) saves any unsaved changes. Saving other settings in the settings window doesn't save the project.
+
 ## Demo projects
 The [demo projects](https://github.com/ramonobdam/sigma/tree/main/demo_projects) folder contains *Sigma* project files (`.sig`) and reference CSV exports for the calculation examples given in GUM parts [JCGM 100:2008](https://doi.org/10.59161/JCGM100-2008E) and [JCGM 101:2008](https://doi.org/10.59161/JCGM101-2008). Note that the demo projects are also added to the installation folder when you use the installer.
+
+The subfolder `python` contains a script for each demo project. It uses the [Python module](#python-module) to create the project and calculate the results, and saves the project file and CSV file in the working directory.
 
 *Sigma* projects can be opened using 'Project > Open…' (Ctrl+O) from the main menu or via `--open <file>` on the command line.
 
@@ -294,6 +343,44 @@ Create a project from a JSON file and save it as a *Sigma* project:
 Sigma -H --from-json --save project.sig < project.json
 ```
 
+## Python module
+The Python module `sigma_uncertainty` describes a project with Python objects and runs *Sigma* in the background for the calculations:
+
+```python
+import sigma_uncertainty as sigma
+
+# Define the input parameters, correlation and output parameter
+x1 = sigma.InputParameter("X1", 10, 0.1, unit="m")
+x2 = sigma.InputParameter("X2", 5, 0.2, unit="m", distribution="uniform")
+r = sigma.Correlation(x1, x2, 0.5)
+y = sigma.OutputParameter("Y", x1 + x2, unit="m", confidence=0.95)
+
+# Add them to a project
+project = sigma.Project()
+project.add(x1, x2, r, y)
+
+# GUM uncertainty framework
+result = y.calculate()
+print(result.estimate)                  # 15.0
+print(result.standard_uncertainty)      # 0.26457...
+print(result.expanded_uncertainty)      # 0.51855...
+for component in result.budget:
+    print(f"{component.name:<5} {component.total_contribution:7.1%}")
+    # X1      28.6%
+    # X2      71.4%
+
+# Monte Carlo simulation
+mc = y.run_monte_carlo()
+print(mc.estimate)                      # 14.99957...
+print(mc.interval)                      # (14.52603..., 15.47358...)
+
+# Save the project and export the results
+project.save("project.sig")
+project.export_csv("results.csv")
+```
+
+A saved project can be opened in the application. The module requires Python 3.10 or later and an installed *Sigma* 2.0.0 or later. See the [README of the Python module](python/README.md) for the installation and a description of all functions.
+
 ## JSON Format
 *Sigma* projects (.sig) are loaded and saved in JSON format and can also be imported and exported using the `--from-json` and `--to-json` command-line options. `--results-json` also exports the [GUM results](#gum-results). The JSON format can be used to create projects programmatically or integrate *Sigma* with other tools.
 
@@ -350,7 +437,7 @@ Each input parameter defines a quantity with an associated probability distribut
 | `stdUncertainty` | number  | no       | `1`        | Standard uncertainty (≥0). A negative value is replaced by its absolute value. |
 | `distribution`   | string  | no       | `"normal"` | Probability distribution (see below). An unrecognized value is replaced by `"normal"`. |
 | `DOFInfinite`    | boolean | no       | `true`     | `true` if the degrees of freedom are infinite.    |
-| `DOF`            | integer | no       | `1`        | Degrees of freedom in the range `[1, 1e6]`, used when `DOFInfinite` is `false`. Values outside the range are limited to the range. |
+| `DOF`            | integer | no       | `1`        | Degrees of freedom in the range `[1, 1e6]`, used when `DOFInfinite` is `false`. Values outside the range are limited to the range, and decimals are removed. |
 
 Input parameters with an invalid or duplicate name are skipped.
 
@@ -447,6 +534,7 @@ When saving a project or using `--to-json` or `--results-json`, *Sigma* adds a `
 |------------------------|---------|-----------------------------------------------------------------|
 | `valid`                | boolean | `true` if the simulation converged and the results are valid    |
 | `status`               | string  | Simulation status message                                       |
+| `convergenceFactor`    | number  | Convergence factor: 1 if the simulation converged, 0 without a simulation (see [Monte Carlo simulation](#monte-carlo-simulation)) |
 | `mean`                 | number  | Output estimate (mean of the simulated output values)           |
 | `stdDeviation`         | number  | Standard uncertainty (standard deviation of the simulated output values) |
 | `lowerBound`           | number  | Lower bound of the coverage interval                            |
@@ -538,6 +626,7 @@ With `--results-json`, *Sigma* adds this `results` object to output parameter `Y
 ### Notes
 
 - Missing `Id` fields are generated automatically by *Sigma* when the project is loaded, and are included when the project is saved. When creating JSON manually, Ids can be omitted unless correlations are defined, in which case `Id` must be specified for the referenced input parameters. Ids without curly braces are also accepted.
+- When input parameters have the same `Id`, the first one keeps it and the others get a new one, which is reported on stderr. A correlation with that `Id` only applies to the first one. The same is done for correlations, and for output parameters.
 - Invalid values are reported on stderr. Values that are out of range are corrected as described above, and items that cannot be loaded are skipped.
 - The `formula` field supports standard mathematical operators (`+`, `-`, `*`, `/`, `%`, `^`) and functions (`sin()`, `cos()`, `sqrt()`, `exp()`, `abs()`, `log()`, `log10()` etc.) via the [ExprTk](https://www.partow.net/programming/exprtk/index.html) expression parser.
 - The mathematical constants `pi`, `epsilon` and `inf` are reserved and cannot be used as input parameter names.
@@ -569,7 +658,7 @@ Each file is a separate test program that is registered with CTest.
 | `tst_samplebatch.cpp` | Generating sample batches: reproducibility, correlations, invalid output values |
 | `tst_samplewriter.cpp` | CSV export of Monte Carlo samples, sample file names |
 | `tst_statistics.cpp` | Mean, standard deviation, coverage interval and histogram |
-| `tst_stringutils.cpp` | Number and CSV formatting, locale behaviour, file path conversion |
+| `tst_stringutils.cpp` | Number and CSV formatting, locale behavior, file path conversion |
 | `tst_uncertaintycalculation.cpp` | Adding, changing and removing parameters and correlations, undo/redo, loading and saving projects, unsaved changes and Auto Save, simultaneous and waiting simulations, locked objects |
 | `tst_uncertaintycomponent.cpp` | Sensitivity, component and correlation contributions, Welch-Satterthwaite |
 
@@ -580,7 +669,7 @@ Each file is a separate test program that is registered with CTest.
 |---|---|
 | `tst_setup.qml` | Test setup: context properties, singletons, showing a window and a dialog |
 | `tst_basewindow.qml` | BaseWindow, the base type of the windows: title and window position |
-| `tst_colorbehavior.qml` | ColorBehavior: fading a colour, or changing it at once when disabled |
+| `tst_colorbehavior.qml` | ColorBehavior: fading a color, or changing it at once when disabled |
 | `tst_comboboxlistmodel.qml` | ComboBoxListModel: keeping the case of the edit text |
 | `tst_contextmenus.qml` | The context menus: visible and enabled items, texts and actions |
 | `tst_correlationeditwindow.qml` | CorrelationEditWindow: opening, validating and saving a correlation |
@@ -588,7 +677,7 @@ Each file is a separate test program that is registered with CTest.
 | `tst_densitygraph.qml` | DensityGraph: the graph or the message, the series and the axes |
 | `tst_graphaxisx.qml` | GraphAxisX: the digits of the labels, the number of intervals and the shifts of the labels at the ends |
 | `tst_graphticklabel.qml` | GraphTickLabel: the label of a tick, without rounding errors at 0, and the shift of a label at an end |
-| `tst_iconmessage.qml` | IconMessage: the icon, colour and wrapping of a warning or an error |
+| `tst_iconmessage.qml` | IconMessage: the icon, color and wrapping of a warning or an error |
 | `tst_inputcalculatorwindow.qml` | InputCalculatorWindow: the tabs, calculating and applying the values of an input parameter, keyboard navigation |
 | `tst_inputparamwindow.qml` | InputParamWindow: opening, validating, calculating and saving an input parameter, the columns and the density graph |
 | `tst_main.qml` | The main window: menus, shortcuts, context menus, opening and saving projects, starting and stopping simulations, sample export results |
@@ -597,14 +686,41 @@ Each file is a separate test program that is registered with CTest.
 | `tst_projectfilechanged.qml` | ProjectFileChanged dialog: texts, actions and keyboard navigation |
 | `tst_projectfilemonitor.qml` | ProjectFileMonitor: showing and postponing the ProjectFileChanged dialog |
 | `tst_properties.qml` | The Properties singleton: the availability of undo and redo |
-| `tst_settingswindow.qml` | SettingsWindow: the tabs, validating, saving, cancelling and resetting the settings |
-| `tst_sigmatabbar.qml` | SigmaTabBar and SigmaTabButton: choosing a tab, keyboard navigation, colours and separators |
-| `tst_sigmatextarea.qml` | SigmaTextArea: typing several lines, keyboard navigation, scrolling, selecting, error message and colours |
+| `tst_settingswindow.qml` | SettingsWindow: the tabs, validating, saving, canceling and resetting the settings |
+| `tst_sigmatabbar.qml` | SigmaTabBar and SigmaTabButton: choosing a tab, keyboard navigation, colors and separators |
+| `tst_sigmatextarea.qml` | SigmaTextArea: typing several lines, keyboard navigation, scrolling, selecting, error message and colors |
+| `tst_sigmatextfield.qml` | SigmaTextField: scrolling of a text that is longer than the field |
+| `tst_stepper.qml` | Stepper: the default width, the alignment of a value that is longer than the field, and a value with a binding |
 | `tst_symbolcombobox.qml` | SymbolComboBox: the symbols for units, keyboard navigation of the field and the symbol button |
-| `tst_symbolfield.qml` | SymbolField: the Greek letters and their buttons, colours of the pressed buttons |
-| `tst_tables.qml` | The tables: keyboard navigation, selection, context menu, icons and colours of the cells, opening the edit window |
+| `tst_symbolfield.qml` | SymbolField: the Greek letters and their buttons, colors of the pressed buttons |
+| `tst_tables.qml` | The tables: keyboard navigation, selection, context menu, icons and colors of the cells, opening the edit window |
 | `tst_textcursor.qml` | TextCursor, the cursor of the text field and the text area: visibility and blinking |
 | `tst_undohistorywindow.qml` | UndoHistoryWindow: selecting and restoring a state, undo and redo, keyboard navigation |
+
+### Python tests
+The tests of the [Python module](#python-module) are in `python/tests`, and use `unittest` from the Python standard library. CTest runs them as one test, `python_module`, with the *Sigma* executable of the build.
+
+| File | Focus |
+|---|---|
+| `test_calculations.py` | Values of an input parameter from readings, a half-width, limits or an expanded uncertainty |
+| `test_correlation.py` | Correlation: the input parameters and the coefficient |
+| `test_demoscripts.py` | The scripts of the demo projects give the same GUM results as the reference CSV files |
+| `test_errors.py` | The errors and the warning: messages and properties |
+| `test_executable.py` | Finding *Sigma* and checking its version |
+| `test_expression.py` | Expressions: operators, parentheses, renamed input parameters |
+| `test_functions.py` | The functions for expressions, such as `sqrt()` |
+| `test_inputparameter.py` | InputParameter and Distribution: properties, creating an input parameter from calculated values |
+| `test_json.py` | Conversion to and from the JSON format, skipped and changed objects |
+| `test_montecarloresult.py` | Monte Carlo results and the histogram |
+| `test_outputparameter.py` | OutputParameter: properties, no results without a project |
+| `test_package.py` | The version and the public names of the module |
+| `test_project.py` | Project: adding and removing objects, validating, calculating, simulations, outdated results, files |
+| `test_result.py` | GUM results and the uncertainty budget (validated against [JCGM 100](https://doi.org/10.59161/JCGM100-2008E) Annex H.1) |
+| `test_runner.py` | Running *Sigma*: input and output, exit codes, timeout |
+| `test_samplesexport.py` | Exporting Monte Carlo samples via a temporary folder |
+| `test_settings.py` | Settings: defaults, types and command-line options |
+
+The test is only added when CMake finds Python 3.10 or later. To use another Python installation, configure with `-DPython3_EXECUTABLE=<path>`.
 
 ### Build integration
 The main *Sigma* CMakeLists.txt contains a `SIGMA_BUILD_TESTS` option, which is enabled by default. When enabled, CMake adds the `tests` subdirectory and registers the test executables with CTest. The tests require the Qt Test and Qt Quick Test modules; disable the option with `-DSIGMA_BUILD_TESTS=OFF` if they are not available. The application code except `main.cpp` (the QML module `Sigma` with the QML files, all C++ sources and the resources) is the static library `SigmaLib`, which is used by both the application and the Qt Quick tests.
@@ -615,3 +731,9 @@ cmake -B build -S . -DSIGMA_BUILD_TESTS=ON
 cmake --build build
 ctest --test-dir build --output-on-failure
 ```
+
+## About
+*Sigma – Measurement Uncertainty Toolkit*, which consists of the application and the Python module, is designed and developed by Ramon Obdam. Most of the original application was written by hand. AI tools assisted with later development, such as new features, the automated tests and the Python module. The design decisions, reviews and releases are made by the author. The calculations are validated against the examples of the GUM, see [Automated tests](#automated-tests).
+
+## License
+*Sigma* is released under the [MIT license](LICENSE).

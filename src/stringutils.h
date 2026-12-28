@@ -14,6 +14,9 @@ namespace StringUtils {
     QString doubleToString( double value, int precision, char format = 'g' );
     QString addQuotes( const QString &string );
     QString contributionToPercentageString( double contri, int decimals = 1 );
+    // Convergence factor (below 1) of a simulation that didn't converge, with 2
+    // significant digits. At most 0.99: it's not rounded to 1.
+    QString convergenceFactorToString( double factor );
     void setupLocale();
 
     // Cleaned absolute path of a file URL, to compare files. Empty when the URL

@@ -27,7 +27,7 @@ import Sigma
 //
 // Not covered: "Start and export samples…" of TableContextMenu and
 // MonteCarloContextMenu (it opens samplesDialog, an id of the main window that
-// doesn't exist here) and the purely visual bindings (colours, animations).
+// doesn't exist here) and the purely visual bindings (colors, animations).
 // Copy uses the real clipboard of the system.
 TestCase {
     id: testCase

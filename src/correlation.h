@@ -96,8 +96,8 @@ public:
     // Returns the JSON of the correlations of jsonArray that the loader
     // accepts (in the same way as insertIntoModel()) when the input
     // parameters with inputIds are present, without changing the model. The
-    // 'Id' is left out when an element has none (a random one is created when
-    // loading).
+    // 'Id' is left out when an element has none, or the same one as an earlier
+    // element (a random one is created when loading).
     static QJsonArray acceptedFromJson(
         const QJsonArray &jsonArray,
         const QSet<QUuid> &inputIds,
@@ -170,6 +170,9 @@ private:
         "Correlations:"
     };
     static constexpr QLatin1StringView sCorrelationString { "correlation" };
+    static constexpr QLatin1StringView sDuplicateIdString {
+        "Correlation has the same id as another one and got a new id"
+    };
     static constexpr QLatin1StringView sIdInputAString { "IdInputParameterA" };
     static constexpr QLatin1StringView sIdInputBString { "IdInputParameterB" };
     static constexpr QLatin1StringView sInvalidCorrelationString {

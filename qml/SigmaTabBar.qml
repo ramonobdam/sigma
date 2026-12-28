@@ -24,6 +24,11 @@ TabBar {
     // The width of each tab, and the total width of their texts
     property list<int> tabWidths: []
     property int textWidth: 0
+    // The shortcuts of a tab bar in a hidden window are disabled. Otherwise the
+    // same shortcut exists more than once, and none of them is activated (on
+    // Windows). Not Window.active: it can be true for a hidden window.
+    readonly property bool shortcutsEnabled:
+        control.Window.visibility !== Window.Hidden
 
     function highlighted( index ) {
         // Does the tab have a background that hides its separators?
@@ -82,11 +87,13 @@ TabBar {
     // The Ctrl key is called Meta on macOS (Ctrl is the Command key)
     Shortcut {
         sequence: Properties.macOS ? "Meta+Tab" : "Ctrl+Tab"
+        enabled: control.shortcutsEnabled
         onActivated: { control.step( 1 ) }
     }
 
     Shortcut {
         sequence: Properties.macOS ? "Meta+Shift+Tab" : "Ctrl+Shift+Tab"
+        enabled: control.shortcutsEnabled
         onActivated: { control.step( -1 ) }
     }
 

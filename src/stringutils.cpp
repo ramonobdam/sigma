@@ -6,6 +6,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QLocale>
+#include <algorithm>
 #include <cmath>
 #ifdef Q_OS_WINDOWS
 #include <clocale>
@@ -32,6 +33,12 @@ namespace StringUtils {
             percentage = QString::number( contri * 100., 'f', decimals ) + "%";
         }
         return percentage;
+    }
+
+
+    QString convergenceFactorToString( double factor ) {
+        // '#' keeps the trailing zeros (e.g. 0.50)
+        return QString::asprintf( "%#.2g", std::min( factor, 0.99 ) );
     }
 
 

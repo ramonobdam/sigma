@@ -111,7 +111,7 @@ SplitView {
             id: mCRE3
 
             text: calculation.monteCarloResultsList[ 2 ]
-            maximumLineCount: 3
+            maximumLineCount: 5
             table: control
         }
 

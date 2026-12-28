@@ -67,7 +67,8 @@ public:
     Q_INVOKABLE bool getLocked() const override;
     Q_INVOKABLE double getStdUncertainty() const;
     Q_INVOKABLE int getDOF() const;
-    Q_INVOKABLE void setDOF( int DOF, bool logErrors = true );
+    // The value is limited to the valid range and truncated to an integer
+    Q_INVOKABLE void setDOF( double DOF, bool logErrors = true );
     Q_INVOKABLE void setDOFInfinite( bool DOFInfinite );
     Q_INVOKABLE void setDistribution(
         const QString &distributionString,
@@ -104,9 +105,9 @@ public:
     // Returns the JSON of the input parameters of jsonArray that the loader
     // accepts (in the same way as insertIntoModel(), after the corrections of
     // the setters), without changing the model or the global symbol table.
-    // The 'Id' is left out when an element has none (a random one is created
-    // when loading). The ids of the accepted parameters are added to
-    // acceptedIds.
+    // The 'Id' is left out when an element has none, or the same one as an
+    // earlier element (a random one is created when loading). The ids of the
+    // accepted parameters are added to acceptedIds.
     static QJsonArray acceptedFromJson(
         const QJsonArray &jsonArray,
         bool logErrors,
@@ -175,7 +176,7 @@ private:
         double stdUncertainty,
         bool &wasCorrected
     );
-    static int correctedDOF( int DOF, bool &wasCorrected );
+    static int correctedDOF( double DOF, bool &wasCorrected );
     static double getMinStdUncertainty();
     static int getMaxDOF();
     static int getMinDOF();
@@ -199,6 +200,9 @@ private:
     static constexpr QLatin1StringView sInvalidDOFString {
         "Invalid degrees of freedom value of '%1' is set to '%2'"
     };
+    static constexpr QLatin1StringView sDuplicateIdString {
+        "Input parameter '%1' has the same id as another one and got a new id"
+    };
     static constexpr QLatin1StringView sInsertErrorString {
         "Invalid input parameter '%1' could not be inserted into the model"
     };
@@ -212,6 +216,7 @@ private:
         "Invalid input parameter '%1' could not be updated in the model"
     };
     static constexpr double sMinStdUncertainty { 0. };
+    static constexpr int sDOFMessagePrecision { 10 };
     static constexpr int sMaxDOF { 1000000 };
     static constexpr int sMinDOF { 1 };
 };

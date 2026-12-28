@@ -60,6 +60,7 @@ private slots:
     void resultsToJson_zeroUncertainty_contributionsAreNull();
     void resultsToJson_undefinedSensitivity_isNull();
     void parametersToJson_withResults_addsTheResults();
+    void acceptedFromJson_duplicateId_isLeftOut();
     void effectiveDOF_negativeCorrelation_truncation_data();
     void effectiveDOF_negativeCorrelation_truncation();
     void effectiveDOF_negativeDenominator_isLimitedToOne_data();
@@ -725,6 +726,31 @@ void tst_outputparameter::parametersToJson_withResults_addsTheResults() {
 }
 
 
+void tst_outputparameter::acceptedFromJson_duplicateId_isLeftOut() {
+    // The first output parameter keeps its id. A new one is created for the
+    // others when they are loaded.
+    OutputParameter parameter {};
+    parameter.setName( "Y1" );
+    const QJsonObject first { parameter.toJson() };
+    QJsonObject second { first };
+    second[ "name" ] = "Y2";
+    QJsonArray json {};
+    json.append( first );
+    json.append( second );
+
+    QTest::ignoreMessage(
+        QtCriticalMsg,
+        "Output parameter 'Y2' has the same id as another one and got a new id"
+    );
+    const QJsonArray accepted (
+        OutputParameter::acceptedFromJson( json, true )
+    );
+    QCOMPARE( accepted.size(), 2 );
+    QCOMPARE( accepted[ 0 ].toObject(), first );
+    QVERIFY( !accepted[ 1 ].toObject().contains( "Id" ) );
+}
+
+
 void tst_outputparameter::effectiveDOF_negativeCorrelation_truncation_data(
 ) {
     // Y = X1 + X2 with u = 1 and DOF = 1 for both inputs and correlation r.
@@ -878,7 +904,7 @@ void tst_outputparameter::compile_endGaugeCalibration_matchesGumReferenceValues(
     addInput(
         "alpha_S", 1.15e-05, 1.2e-06, Distribution::Type::uniform, true
     );
-    addInput( "theta", 0.1, 0.41, Distribution::Type::normal, true );
+    addInput( "theta", -0.1, 0.41, Distribution::Type::normal, true );
     addInput( "delta_alpha", 0., 5.8e-07, Distribution::Type::uniform, false,
                50 );
     addInput( "delta_theta", 0., 0.029, Distribution::Type::uniform, false,
@@ -927,6 +953,10 @@ void tst_outputparameter::compile_endGaugeCalibration_matchesGumReferenceValues(
 
     UncertaintyComponent deltaTheta { findComponent( output, "delta_theta" ) };
     QVERIFY( qAbs( deltaTheta.getSensitivity() - ( -575.0060081 ) ) < 1e-2 );
+
+    // Depends on the sign of theta: -l_S * theta
+    UncertaintyComponent deltaAlpha { findComponent( output, "delta_alpha" ) };
+    QVERIFY( qAbs( deltaAlpha.getSensitivity() - 5000062.3 ) < 1. );
 
     UncertaintyComponent alphaS { findComponent( output, "alpha_S" ) };
     QVERIFY( qAbs( alphaS.getSensitivity() ) < 1e-6 );  // ~0
@@ -1230,7 +1260,10 @@ void tst_outputparameter::copy_ofRunningSimulation_hasNoResults() {
         QCOMPARE( parameter->getFormula(), output.getFormula() );
         QVERIFY( !parameter->getLocked() );
         QVERIFY( !parameter->getMonteCarloValid() );
-        QCOMPARE( parameter->getMonteCarlo().getStatus(), QString() );
+        QCOMPARE(
+            parameter->getMonteCarlo().getStatus(),
+            QString( "Click 'Start' to run Monte Carlo simulation" )
+        );
     }
 
     // The simulation itself isn't affected

@@ -311,6 +311,8 @@ TestCase {
               item: "distributionCombo" },
             { tag: "edit_column5", edit: true, column: 5,
               item: "dofCheckBox" },
+            { tag: "edit_column5Finite", edit: true, column: 5,
+              item: "dofStepper", dofInfinite: false },
             // No current index: currentColumn -1
             { tag: "edit_noCurrentIndex", edit: true, column: -1,
               item: "nameField" },
@@ -319,7 +321,7 @@ TestCase {
     }
 
     function test_setActiveFocus( data ) {
-        addParameter( "A1" )
+        addParameter( "A1", "m", 2, 0.5, "uniform", data.dofInfinite ?? true )
         if ( data.column >= 0 ) {
             select( 0, data.column )
         }
@@ -332,6 +334,10 @@ TestCase {
         compare( w.tableView.currentColumn, data.column )
         const target = helpers.item( w, data.item )
         tryVerify( () => target.activeFocus )
+        if ( data.item === "dofStepper" ) {
+            // A new value can be typed
+            verify( target.contentItem.activeFocus )
+        }
     }
 
     // --------------------------------------------------- allAcceptableInputs
@@ -481,6 +487,18 @@ TestCase {
         verify( !stdField.acceptableInput )
     }
 
+    // The largest value of the degrees of freedom fits in the field
+    function test_dofStepperWidth() {
+        addParameter( "A1", "m", 2, 0.5, "normal", false, 1000000 )
+        select( 0, 0 )
+        const w = createWindow()
+        helpers.openWindow( w, true )
+        const field = helpers.item( w, "dofStepper" ).contentItem
+        compare( w.dof, 1000000 )
+        verify( field.contentWidth <=
+                field.width - field.leftPadding - field.rightPadding )
+    }
+
     // The stepper is only visible for a specified (finite) number of degrees
     // of freedom, its value is saved
     function test_dofStepperVisible() {
@@ -584,20 +602,42 @@ TestCase {
             { tag: "unit", column: 1 },
             { tag: "nominal", column: 2 },
             { tag: "stdUncertainty", column: 3 },
-            { tag: "distribution", column: 4 }
+            { tag: "distribution", column: 4 },
+            { tag: "dof", column: 5 }
         ]
     }
 
     function test_acceptedByKey( data ) {
-        addParameter( "A1" )
+        // Finite degrees of freedom: the stepper has the focus in column 5
+        addParameter( "A1", "m", 2, 0.5, "uniform", false, 7 )
         select( 0, data.column )   // setActiveFocus(): focus on the field
         const w = createWindow()
         helpers.openWindow( w, true )
-        select( 0, 5 )
+        select( 0, data.column === 5 ? 0 : 5 )
         keyClick( Qt.Key_Return )
         tryVerify( () => !w.visible )
         compare( inputTable.currentRow, 0 )
         compare( inputTable.currentColumn, data.column )
+    }
+
+    // Return, and Enter of the numeric keypad, save the degrees of freedom that
+    // were just typed (not the previous value)
+    function test_dofAcceptedByKey_data() {
+        return [
+            { tag: "return", key: Qt.Key_Return },
+            { tag: "enter", key: Qt.Key_Enter }
+        ]
+    }
+
+    function test_dofAcceptedByKey( data ) {
+        addParameter( "A1", "m", 2, 0.5, "uniform", false, 7 )
+        select( 0, 5 )
+        const w = createWindow()
+        helpers.openWindow( w, true )
+        helpers.replaceText( helpers.item( w, "dofStepper" ), "1e3" )
+        keyClick( data.key )
+        tryVerify( () => !w.visible )
+        compare( selectedParameter().getDOF(), 1000 )
     }
 
     // returnFocus(): only changes the current column in edit mode
@@ -783,8 +823,11 @@ TestCase {
         const previous = helpers.item( w, data.previous )
         const button = helpers.item( w, "calculateButton" )
         const saveButton = helpers.item( w, "saveButton" )
-        tryVerify( () => checkBox.activeFocus )
+        // setActiveFocus(): focus on the checkbox or the stepper
+        tryVerify( () => previous.activeFocus )
         if ( !data.dofInfinite ) {
+            keyClick( Qt.Key_Backtab )
+            verify( checkBox.activeFocus )
             keyClick( Qt.Key_Tab )
             verify( previous.activeFocus )
         }
@@ -858,13 +901,13 @@ TestCase {
         verify( bottom < saveButton.mapToItem( null, 0, 0 ).y )
     }
 
-    // The unacceptable input message of a field fits in its column: left of
-    // the separator or inside the window
+    // The unacceptable input message of a field fits in its column
     function test_messageFits_data() {
         return [
             { tag: "nameField", text: "A1", left: true },
             { tag: "nominalField", text: "1e", left: false },
-            { tag: "stdUncertaintyField", text: "1e", left: false }
+            { tag: "stdUncertaintyField", text: "1e", left: false },
+            { tag: "dofStepper", text: "0", left: false }
         ]
     }
 
@@ -873,18 +916,22 @@ TestCase {
         const w = createWindow()
         helpers.openWindow( w, false )
         const field = helpers.item( w, data.tag )
+        const isStepper = data.tag === "dofStepper"
+        if ( isStepper ) {
+            mouseClick( helpers.item( w, "dofCheckBox" ) )
+            verify( field.visible )
+        }
         helpers.replaceText( field.textField ?? field, data.text )
-        const message = findChild( field, "unacceptableInputMessage" )
+        // The text field of the stepper has its own (hidden) message
+        const message = findChild( field, isStepper ?
+                                             "stepperMessage" :
+                                             "unacceptableInputMessage" )
         verify( message.visible )
         verify( message.width > 0 )
         const right = message.mapToItem( null, message.width, 0 ).x
-        const separator = helpers.item( w, "columnSeparator" )
-        if ( data.left ) {
-            verify( right < separator.mapToItem( null, 0, 0 ).x )
-        }
-        else {
-            verify( right <= w.width )
-        }
+        const column = helpers.item( w, data.left ? "leftColumn" :
+                                                    "rightColumn" )
+        verify( right <= column.mapToItem( null, column.width, 0 ).x )
     }
 
     // --------------------------------------------------------- density graph

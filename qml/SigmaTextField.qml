@@ -42,9 +42,24 @@ TextField {
     color: enabled ? Properties.colorTextStrong : Properties.colorStrokeWeak
     selectionColor: Properties.colorBrand
     selectByMouse: !readOnly
+    autoScroll: false
     selectedTextColor: backgroundColor
     placeholderTextColor: enabled ? Properties.colorStrokeStrong :
                                     Properties.colorStrokeWeak
+
+    onActiveFocusChanged: {
+        // Only scroll to the cursor with the focus. Without the focus, the
+        // start of a text that is longer than the field is shown. Changing
+        // autoScroll doesn't redraw the text, ensureVisible() does.
+        if ( activeFocus ) {
+            autoScroll = true
+            ensureVisible( cursorPosition )
+        }
+        else {
+            ensureVisible( 0 )
+            autoScroll = false
+        }
+    }
 
     ContextMenu.onRequested: position => {
         if ( showContextMenu ) {

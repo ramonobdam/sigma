@@ -407,6 +407,7 @@ BaseWindow {
                             appSettings.setDisplayPrecision( value )
                         }
                     }
+                    onAccepted: { control.save() }
 
                     KeyNavigation.backtab: tabBar
                     KeyNavigation.tab: csvPrecisionField
@@ -456,6 +457,7 @@ BaseWindow {
                             appSettings.setCSVPrecision( value )
                         }
                     }
+                    onAccepted: { control.save() }
 
                     KeyNavigation.backtab: displayPrecisionField
                     KeyNavigation.tab: saveButton
@@ -555,6 +557,7 @@ BaseWindow {
                             appSettings.setMonteCarloDigits( value )
                         }
                     }
+                    onAccepted: { control.save() }
 
                     KeyNavigation.backtab: tabBar
                     KeyNavigation.tab: monteCarloBatchSizeField
@@ -604,6 +607,7 @@ BaseWindow {
                             appSettings.setMonteCarloBatchSize( number )
                         }
                     }
+                    onAccepted: { control.save() }
 
                     KeyNavigation.backtab: monteCarloDigitsField
                     KeyNavigation.tab: monteCarloMaxBatchesField
@@ -654,6 +658,7 @@ BaseWindow {
                             appSettings.setMonteCarloMaxNumOfBatches( number )
                         }
                     }
+                    onAccepted: { control.save() }
 
                     KeyNavigation.backtab: monteCarloBatchSizeField
                     KeyNavigation.tab: monteCarloMaxSimulationsField
@@ -703,6 +708,7 @@ BaseWindow {
                             appSettings.setMonteCarloMaxSimulations( value )
                         }
                     }
+                    onAccepted: { control.save() }
 
                     KeyNavigation.backtab: monteCarloMaxBatchesField
                     KeyNavigation.tab: saveButton

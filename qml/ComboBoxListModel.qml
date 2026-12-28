@@ -184,7 +184,6 @@ ComboBox {
         maximumLength: control.maximumLength
         readOnly: !control.editable
         validator: control.validator
-        autoScroll: control.editable
         showUnacceptableInputMessage: false
         showContextMenu: control.editable
 

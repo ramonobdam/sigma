@@ -383,6 +383,7 @@ QJsonArray Correlation::acceptedFromJson(
     // the correlations in the model
     // The input parameter ids (A, B) of the accepted correlations
     QList<QPair<QUuid, QUuid>> acceptedInputIds {};
+    QSet<QUuid> acceptedIds {};
     QJsonArray accepted {};
     for ( const QJsonValue &value : jsonArray ) {
         const QJsonObject json { value.toObject() };
@@ -410,8 +411,16 @@ QJsonArray Correlation::acceptedFromJson(
         }
         acceptedInputIds.append( { idA, idB } );
 
+        // Without 'Id' in the accepted JSON, the object that is created from
+        // it gets a new id
+        const bool duplicateId { acceptedIds.contains( correlation.getId() ) };
+        if ( duplicateId && logErrors ) {
+            qCritical().noquote() << sDuplicateIdString;
+        }
+        acceptedIds.insert( correlation.getId() );
+
         QJsonObject acceptedJson { correlation.toJson() };
-        if ( !json[ sIdString ].isString() ) {
+        if ( duplicateId || !json[ sIdString ].isString() ) {
             acceptedJson.remove( sIdString );
         }
         accepted.append( acceptedJson );

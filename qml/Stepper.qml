@@ -11,13 +11,18 @@ import Sigma
 SpinBox {
     id: control
 
-    property int inputFieldWidth: 30
+    // Two digits fit in the default width
+    property int inputFieldWidth: 34
     property string unacceptableInputMessage:
         Properties.unacceptableInputValueText
     property bool showUnacceptableInputMessage: true   
     property string backgroundColor: Properties.colorElevated
     property alias acceptableInput: textField.acceptableInput
     property alias text: textField.text
+
+    // Return or Enter is pressed and the text is acceptable, like the signal of
+    // a TextField. The value is updated before it's emitted.
+    signal accepted()
 
     function valueText() {
         // The text of the current value
@@ -36,6 +41,19 @@ SpinBox {
         }
         if ( control.value !== previous ) {
             control.valueModified()
+        }
+    }
+
+    function commitText() {
+        // Set the value to the typed text, like the SpinBox does itself when
+        // the key is released. It's set with one step: assigning the value
+        // would remove a binding to it, e.g. to the stored setting.
+        const typed = control.valueFromText( textField.text, control.locale )
+        if ( typed !== control.value ) {
+            const previousStepSize = control.stepSize
+            control.stepSize = Math.abs( typed - control.value )
+            control.step( typed > control.value )
+            control.stepSize = previousStepSize
         }
     }
 
@@ -77,7 +95,10 @@ SpinBox {
         text: control.valueText()
         radius: 0
         dropShadow: false
-        horizontalAlignment: Qt.AlignHCenter
+        // Centered text that is longer than the field is cut off on both sides
+        horizontalAlignment: contentWidth > width - leftPadding - rightPadding ?
+                                 Qt.AlignLeft :
+                                 Qt.AlignHCenter
         verticalAlignment: Qt.AlignVCenter
         readOnly: !control.editable
         validator: control.validator
@@ -88,7 +109,12 @@ SpinBox {
         KeyNavigation.right: KeyNavigation.tab
         Keys.onDownPressed: control.step( false )
         Keys.onUpPressed: control.step( true )
-        Keys.onEnterPressed: control.Keys.onEnterPressed
+        onAccepted: {
+            if ( control.editable ) {
+                control.commitText()
+            }
+            control.accepted()
+        }
     }
 
     up.indicator: RoundedRectangle {
@@ -198,6 +224,7 @@ SpinBox {
 
     Item {
         // Unacceptable input message
+        objectName: "stepperMessage"
         anchors {
             top: control.top
             topMargin: ( control.height - icon.height ) / 2
@@ -205,6 +232,7 @@ SpinBox {
             leftMargin: Properties.spacingM
         }
 
+        width: childrenRect.width
         visible: control.showUnacceptableInputMessage &&
                  !control.acceptableInput
 

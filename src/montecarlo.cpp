@@ -33,7 +33,7 @@ MonteCarlo::MonteCarlo( OutputParameter *outputParameter, QObject *parent )
         mStdDeviation {},
         mLowerBound {},
         mHigherBound {},
-        mStatus {},
+        mStatus { sMonteNotCarloStarted },
         mValid { false },
         mOutputStat {},
         mConvergenceFactor { 0. },
@@ -131,6 +131,7 @@ QJsonObject MonteCarlo::toJson() const {
     json[ sHigherBoundString ] = getHigherBound();
     json[ sStatusString ] = getStatus();
     json[ sValidString ] = getValid();
+    json[ sConvergenceFactorString ] = getConvergenceFactor();
     json[ sHistogramXMinString ] = getHistogramXMin();
     json[ sHistogramXMaxString ] = getHistogramXMax();
     json[ sHistogramYMaxString ] = getHistogramYMax();
@@ -416,7 +417,7 @@ void MonteCarlo::run() {
             );
         }
 
-        while ( !converged && !mRequestStop && mValid && h <= hMax ) {
+        while ( !converged && !mRequestStop && mValid && h < hMax ) {
             // Perform a batch of M function evaluations for random values
             // of the input parameters (i.e. components)
             statBatch.clearSamples();
@@ -630,7 +631,10 @@ void MonteCarlo::run() {
                 mValid = false;
                 setStatus(
                     sNotConvergedString.arg(
-                        QLocale().toString( nSamples )
+                        QLocale().toString( nSamples ),
+                        StringUtils::convergenceFactorToString(
+                            getConvergenceFactor()
+                        )
                     )
                 );
             }
@@ -804,11 +808,25 @@ MonteCarlo MonteCarlo::fromJson( const QJsonObject &json ) {
     if ( const QJsonValue v = json[ sHigherBoundString ]; v.isDouble() ) {
         monteCarlo.setHigherBound( v.toDouble() );
     }
-    if ( const QJsonValue v = json[ sStatusString ]; v.isString() ) {
-        monteCarlo.setStatus( v.toString() );
+    // When the status is not defined in json the default status is kept
+    if (
+        const QString status { json[ sStatusString ].toString() };
+        !status.isEmpty()
+    ) {
+        monteCarlo.setStatus( status );
     }
     if ( const QJsonValue v = json[ sValidString ]; v.isBool() ) {
         monteCarlo.setValid( v.toBool() );
+    }
+    // Older versions didn't save the convergence factor: valid results are
+    // from a simulation that converged
+    if (
+        const QJsonValue v = json[ sConvergenceFactorString ]; v.isDouble()
+    ) {
+        monteCarlo.setConvergenceFactor( v.toDouble() );
+    }
+    else if ( monteCarlo.getValid() ) {
+        monteCarlo.setConvergenceFactor( 1. );
     }
     if ( const QJsonValue v = json[ sHistogramXMinString ]; v.isDouble() ) {
         monteCarlo.setHistogramXMin( v.toDouble() );

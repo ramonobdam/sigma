@@ -173,7 +173,8 @@ public:
     // Returns the JSON of the output parameters of jsonArray that the loader
     // accepts (in the same way as insertIntoModel(), after the corrections of
     // the setters), without changing the model. The 'Id' is left out when an
-    // element has none (a random one is created when loading).
+    // element has none, or the same one as an earlier element (a random one is
+    // created when loading).
     static QJsonArray acceptedFromJson(
         const QJsonArray &jsonArray,
         bool logErrors
@@ -302,6 +303,9 @@ private:
         "Combined uncertainty:"
     };
     static constexpr QLatin1StringView sConfidenceString { "confidence" };
+    static constexpr QLatin1StringView sDuplicateIdString {
+        "Output parameter '%1' has the same id as another one and got a new id"
+    };
     static constexpr QLatin1StringView sFormulaString { "formula" };
     static constexpr QLatin1StringView sInsertErrorString {
         "Invalid output parameter '%1' could not be inserted into the model"

@@ -177,7 +177,13 @@ BaseWindow {
                     distributionCombo.forceActiveFocus( focusReason )
                     break
                 case 5:
-                    dofCheckBox.forceActiveFocus( focusReason )
+                    // The stepper is only visible for finite degrees of freedom
+                    if ( control.dofInfinite ) {
+                        dofCheckBox.forceActiveFocus( focusReason )
+                    }
+                    else {
+                        dofStepper.forceActiveFocus( focusReason )
+                    }
                     break
                 default:
                     nameField.forceActiveFocus( focusReason )
@@ -206,7 +212,7 @@ BaseWindow {
                                       )
     }
 
-    width: 800
+    width: 840
     height: container.childrenRect.height +
             titleBar.height +
             container.anchors.margins * 2
@@ -588,7 +594,8 @@ BaseWindow {
                     left: dofCheckBox.right
                     leftMargin: Properties.spacingL
                 }
-                inputFieldWidth: 50
+                // Wide enough for the largest value: 1,000,000
+                inputFieldWidth: 80
 
                 visible: !control.dofInfinite
 
@@ -615,6 +622,7 @@ BaseWindow {
                         return dofStepper.value
                     }
                 }
+                onAccepted: { control.saveAndReturn( 5 ) }
 
                 KeyNavigation.backtab: dofCheckBox
                 KeyNavigation.tab: calculateButton

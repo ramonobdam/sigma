@@ -149,6 +149,8 @@ add_executable( tst_qml
     qml/tst_setup.qml
     qml/tst_sigmatabbar.qml
     qml/tst_sigmatextarea.qml
+    qml/tst_sigmatextfield.qml
+    qml/tst_stepper.qml
     qml/tst_symbolcombobox.qml
     qml/tst_symbolfield.qml
     qml/tst_tables.qml
@@ -206,3 +208,29 @@ target_compile_definitions( tst_commandlineinterface PRIVATE
     SIGMA_EXECUTABLE="$<TARGET_FILE:Sigma>"
 )
 add_test( NAME tst_commandlineinterface COMMAND tst_commandlineinterface )
+
+# The tests of the Python module in python/, which run the Sigma executable of
+# this build. They're only added when Python 3.10 or later is found: set
+# Python3_EXECUTABLE to use another Python installation.
+find_package( Python3 3.10 COMPONENTS Interpreter )
+set( SIGMA_PYTHON_DIR ${CMAKE_SOURCE_DIR}/python )
+if ( Python3_Interpreter_FOUND )
+    add_test(
+        NAME python_module
+        COMMAND ${Python3_EXECUTABLE} -m unittest discover
+            -s ${SIGMA_PYTHON_DIR}/tests -v
+    )
+    # The module is imported from the source folder, without writing
+    # __pycache__ folders in it
+    set( SIGMA_PYTHON_TEST_ENVIRONMENT
+        "SIGMA_EXECUTABLE=$<TARGET_FILE:Sigma>"
+        "PYTHONPATH=${SIGMA_PYTHON_DIR}/src"
+        "PYTHONDONTWRITEBYTECODE=1"
+    )
+    set_tests_properties( python_module PROPERTIES
+        ENVIRONMENT "${SIGMA_PYTHON_TEST_ENVIRONMENT}"
+    )
+else()
+    message( STATUS "Python 3.10 or later not found: the tests of the Python "
+        "module are not added. Set Python3_EXECUTABLE to add them." )
+endif()

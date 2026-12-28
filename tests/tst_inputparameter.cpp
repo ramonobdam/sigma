@@ -29,6 +29,9 @@ private slots:
     void getDOFAsString_infiniteVersusFinite();
 
     void jsonRoundTrip();
+    void updateFromJson_invalidDOF_data();
+    void updateFromJson_invalidDOF();
+    void acceptedFromJson_duplicateId_isLeftOut();
 
     void validName_rejectsReservedAndDuplicateNames();
     void appendToModel_addsToModelAndSymbolTable();
@@ -199,6 +202,71 @@ void tst_inputparameter::jsonRoundTrip() {
     QCOMPARE( restored.getDOF(), original.getDOF() );
     QCOMPARE( restored.getId(), original.getId() );
     QVERIFY( restored == original );
+}
+
+
+void tst_inputparameter::updateFromJson_invalidDOF_data() {
+    QTest::addColumn<double>( "dof" );
+    QTest::addColumn<QString>( "value" );
+    QTest::addColumn<int>( "corrected" );
+
+    QTest::newRow( "decimals" ) << 2.5 << "2.5" << 2;
+    QTest::newRow( "below 1" ) << 0.5 << "0.5" << 1;
+    QTest::newRow( "negative" ) << -3. << "-3" << 1;
+    QTest::newRow( "above maximum" ) << 1000000.5 << "1000000.5" << 1000000;
+    QTest::newRow( "too large for int" ) << 1e10 << "1e+10" << 1000000;
+}
+
+
+void tst_inputparameter::updateFromJson_invalidDOF() {
+    // The message has the value in the JSON data
+    QFETCH( double, dof );
+    QFETCH( QString, value );
+    QFETCH( int, corrected );
+
+    InputParameter parameter {};
+    const QString message {
+        QString( "Invalid degrees of freedom value of '%1' is set to '%2'" )
+            .arg( value )
+            .arg( corrected )
+    };
+    QTest::ignoreMessage( QtCriticalMsg, qPrintable( message ) );
+    parameter.updateFromJson( QJsonObject { { "DOF", dof } } );
+    QCOMPARE( parameter.getDOF(), corrected );
+}
+
+
+void tst_inputparameter::acceptedFromJson_duplicateId_isLeftOut() {
+    // The first input parameter keeps its id. A new one is created for the
+    // others when they are loaded.
+    InputParameter parameter {};
+    parameter.setName( "X1" );
+    const QJsonObject first { parameter.toJson() };
+    QJsonObject second { first };
+    second[ "name" ] = "X2";
+    QJsonArray json {};
+    json.append( first );
+    json.append( second );
+
+    QTest::ignoreMessage(
+        QtCriticalMsg,
+        "Input parameter 'X2' has the same id as another one and got a new id"
+    );
+    QSet<QUuid> ids {};
+    const QJsonArray accepted (
+        InputParameter::acceptedFromJson( json, true, ids )
+    );
+    QCOMPARE( accepted.size(), 2 );
+    QCOMPARE( accepted[ 0 ].toObject(), first );
+    QVERIFY( !accepted[ 1 ].toObject().contains( "Id" ) );
+    QCOMPARE( ids, QSet<QUuid> { parameter.getId() } );
+
+    InputParameter::parametersFromJson( accepted );
+    QCOMPARE( InputParameter::getAll().size(), 2 );
+    QCOMPARE( InputParameter::getByName( "X1" )->getId(), parameter.getId() );
+    const QUuid newId { InputParameter::getByName( "X2" )->getId() };
+    QVERIFY( !newId.isNull() );
+    QVERIFY( newId != parameter.getId() );
 }
 
 
