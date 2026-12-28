@@ -16,6 +16,7 @@ Arbitrary measurement functions can be evaluated, and both independent and corre
   - [UI layer](#ui-layer)
   - [Orchestration layer (C++)](#orchestration-layer-c)
   - [Core layer (C++)](#core-layer-c)
+  - [Python module (sigma_uncertainty)](#python-module-sigma_uncertainty)
 - [Installation](#installation)
 - [Concepts](#concepts)
   - [Properties of an input parameter](#properties-of-an-input-parameter)
@@ -72,7 +73,7 @@ Why a tool for interactive measurement uncertainty analysis?
 - Uncertainty budget calculations can be integrated into an existing calculation pipeline using *Sigma*'s [command-line interface](#command-line-interface) or [Python module](#python-module)
 
 ## Architecture
-For maintainability and reusability, *Sigma* is structured into separate UI, Orchestration, and Core layers. The UI layer contains a graphical user interface (GUI) and a command-line interface (CLI). The GUI provides an interactive environment for defining parameters and immediate visualization of results. The Orchestration layer acts as the interface between the GUI/CLI and the Core systems. It orchestrates the execution of calculations, manages data flow between components, and handles file I/O. The Core layer handles the data storage and numerical computations.
+For maintainability and reusability, *Sigma* is structured into separate UI, Orchestration, and Core layers. The UI layer contains a graphical user interface (GUI) and a command-line interface (CLI). The GUI provides an interactive environment for defining parameters and immediate visualization of results. The Orchestration layer acts as the interface between the GUI/CLI and the Core systems. It orchestrates the execution of calculations, manages data flow between components, and handles file I/O. The Core layer handles the data storage and numerical computations. The Python module is a separate package that uses *Sigma* through the CLI.
 
 ### UI layer
 - #### GUI (Qt Quick)
@@ -98,6 +99,13 @@ For maintainability and reusability, *Sigma* is structured into separate UI, Orc
 - Correlated sampler
 - Monte Carlo simulation
 - Statistics
+
+### Python module (sigma_uncertainty)
+- Python objects for the parameters, correlations and results
+- Measurement functions as Python expressions or as text
+- Runs *Sigma* in the background via the CLI
+- Data exchange in the JSON format
+- All results come from the Core layer and are equal to those of the application
 
 ## Installation 
 Installers for Windows and macOS are bundled with the release. See the [latest release](https://github.com/ramonobdam/sigma/releases) on GitHub. 
