@@ -1,0 +1,2 @@
+# GitHub takes .sig files for Standard ML, but Sigma projects are JSON
+*.sig linguist-language=JSON
