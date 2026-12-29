@@ -54,7 +54,7 @@ Arbitrary measurement functions can be evaluated, and both independent and corre
 - [License](#license)
 
 ## Demo video
-Watch a short demo video on [YouTube](https://youtu.be/E05iEmj3GHA)
+Watch a short demo video on [YouTube](https://youtu.be/0e6tj4JJM_U)
 
 ## Design considerations
 Why a tool for interactive measurement uncertainty analysis?
