@@ -1,5 +1,5 @@
 {
-    "Sigma version": "2.0.0",
+    "Sigma version": "2.0.1",
     "correlations": [
         {
             "Id": "{b0638a3e-cde5-4794-8c06-6c2d0d6725db}",
