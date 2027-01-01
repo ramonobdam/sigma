@@ -1,5 +1,5 @@
 # Sigma – Measurement Uncertainty Toolkit
-# Copyright (c) 2025–2026 Ramon Obdam
+# Copyright (c) 2025–2027 Ramon Obdam
 # Licensed under the MIT License. See LICENSE file for details.
 
 """Tests of the project"""
@@ -671,7 +671,7 @@ class TestMonteCarlo(SigmaTestCase):
 
     def test_correlation(self):
         # The variance is 0.1^2 + 0.2^2 + 2 * 0.5 * 0.1 * 0.2
-        result = self.y.run_monte_carlo(digits=2)
+        result = self.y.run_monte_carlo(digits=2, max_batches=1_000)
         self.assertAlmostEqual(
             result.standard_uncertainty, math.sqrt(0.07), delta=0.01
         )

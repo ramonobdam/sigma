@@ -1,10 +1,10 @@
 # Sigma – Measurement Uncertainty Toolkit
-# Copyright (c) 2025–2026 Ramon Obdam
+# Copyright (c) 2025–2027 Ramon Obdam
 # Licensed under the MIT License. See LICENSE file for details.
 
 cmake_minimum_required( VERSION 3.16 )
 
-project( Sigma VERSION 2.0.0 LANGUAGES CXX )
+project( Sigma VERSION 2.0.1 LANGUAGES CXX )
 
 set( CMAKE_CXX_STANDARD 17 )
 

@@ -38,6 +38,7 @@ Arbitrary measurement functions can be evaluated, and both independent and corre
   - [Exit codes](#exit-codes)
   - [Examples](#examples)
 - [Python module](#python-module)
+- [AI agents](#ai-agents)
 - [JSON format](#json-format)
   - [Structure](#structure)
   - [Input parameters](#input-parameters)
@@ -380,6 +381,15 @@ project.export_csv("results.csv")
 ```
 
 A saved project can be opened in the application. The module requires Python 3.10 or later and an installed *Sigma* 2.0.0 or later. See the [README of the Python module](python/README.md) for the installation and a description of all functions.
+
+## AI agents
+With the [skill for AI agents](skills/sigma-uncertainty/SKILL.md), you can describe a measurement in your own words and let an AI agent calculate its uncertainty with *Sigma*. The agent asks for missing information, shows the input data (input parameters, correlations and output parameters) for you to confirm, runs the calculations with the [Python module](#python-module) and saves a project file.
+
+1. Install *Sigma* and the [Python module](python/README.md#installation).
+2. Copy the folder `skills/sigma-uncertainty` to the skills folder of your agent, e.g. `.claude/skills`, `.codex/skills`, `.github/skills` or `.agents/skills`. The folder is in the installation folder of *Sigma* and in this repository ('Code > Download ZIP' on GitHub). Copy it again after an update. The agent must be able to run programs on your computer.
+3. Describe your measurement, for example: "I measured a voltage of 5.007, 4.994, 5.005, 4.990 and 4.999 V over a resistor with a current of 19.66 mA. What is the uncertainty of the resistance?"
+
+An AI agent can make mistakes, such as a wrong measurement function or a missing source of uncertainty. Open the project file in *Sigma* and check the input parameters, correlations and measurement function before you use the results.
 
 ## JSON Format
 *Sigma* projects (.sig) are loaded and saved in JSON format and can also be imported and exported using the `--from-json` and `--to-json` command-line options. `--results-json` also exports the [GUM results](#gum-results). The JSON format can be used to create projects programmatically or integrate *Sigma* with other tools.

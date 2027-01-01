@@ -1,5 +1,5 @@
 # Sigma – Measurement Uncertainty Toolkit
-# Copyright (c) 2025–2026 Ramon Obdam
+# Copyright (c) 2025–2027 Ramon Obdam
 # Licensed under the MIT License. See LICENSE file for details.
 
 """The expressions of input parameters, for the formula of an output parameter

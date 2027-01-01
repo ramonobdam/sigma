@@ -1,5 +1,5 @@
 # Sigma – Measurement Uncertainty Toolkit
-# Copyright (c) 2025–2026 Ramon Obdam
+# Copyright (c) 2025–2027 Ramon Obdam
 # Licensed under the MIT License. See LICENSE file for details.
 
 """GUM (JCGM 101:2008) example 9.4.2: Comparison loss in microwave power meter
@@ -30,7 +30,7 @@ X2 = sigma.InputParameter("X2", 0, 0.005)
 δY1 = sigma.OutputParameter("δY1", X11**2 + X2**2, confidence=0.95)
 δY2 = sigma.OutputParameter("δY2", X15**2 + X2**2, confidence=0.95)
 
-project = sigma.Project(sigma.Settings(mc_digits=3, mc_max_batches=100_000))
+project = sigma.Project(sigma.Settings(mc_digits=2, mc_max_batches=100_000))
 project.add(X10, X11, X15, X2, δY0, δY1, δY2)
 project.run_monte_carlo()
 

@@ -1,5 +1,5 @@
 # Sigma – Measurement Uncertainty Toolkit
-# Copyright (c) 2025–2026 Ramon Obdam
+# Copyright (c) 2025–2027 Ramon Obdam
 # Licensed under the MIT License. See LICENSE file for details.
 
 """GUM (JCGM 100:2008) example H.2: Simultaneous resistance and reactance
@@ -31,7 +31,7 @@ R = sigma.OutputParameter("R", V / I * sigma.cos(Φ), unit="Ω", confidence=0.95
 X = sigma.OutputParameter("X", V / I * sigma.sin(Φ), unit="Ω", confidence=0.95)
 Z = sigma.OutputParameter("Z", V / I, unit="Ω", confidence=0.95)
 
-project = sigma.Project(sigma.Settings(mc_digits=3, mc_max_batches=100_000))
+project = sigma.Project(sigma.Settings(mc_digits=2, mc_max_batches=100_000))
 project.add(V, I, Φ, r_VI, r_VΦ, r_IΦ, R, X, Z)
 project.run_monte_carlo()
 

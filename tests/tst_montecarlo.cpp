@@ -1,5 +1,5 @@
 // Sigma – Measurement Uncertainty Toolkit
-// Copyright (c) 2025–2026 Ramon Obdam
+// Copyright (c) 2025–2027 Ramon Obdam
 // Licensed under the MIT License. See LICENSE file for details.
 
 #include "correlation.h"
@@ -44,6 +44,8 @@ private slots:
     void run_withoutOutputParameter_doesNothing();
     void run_resultsDoNotDependOnThreadCount();
     void run_convergesAfterMinimumNumberOfBatches();
+    void run_numericalTolerance_followsSignificantDigits_data();
+    void run_numericalTolerance_followsSignificantDigits();
     void run_perfectCorrelation_matchesGumFramework();
     void run_inconsistentCorrelations_isNotPossible();
     void run_notConverged_reportsConvergenceFactor();
@@ -272,6 +274,52 @@ void tst_montecarlo::run_convergesAfterMinimumNumberOfBatches() {
     QCOMPARE( mc.getConvergenceFactor(), 1. );
     QCOMPARE( mc.getMean(), 5. );
     QCOMPARE( mc.getStdDeviation(), 0. );
+}
+
+
+void tst_montecarlo::run_numericalTolerance_followsSignificantDigits_data() {
+    // Half a unit of the last significant digit of the standard uncertainty
+    // (JCGM 101 section 7.9.2)
+    QTest::addColumn<double>( "stdUncertainty" );
+    QTest::addColumn<int>( "digits" );
+    QTest::addColumn<double>( "tolerance" );
+
+    QTest::newRow( "0.00035, 1 digit" ) << 0.00035 << 1 << 0.00005;
+    QTest::newRow( "0.128, 1 digit" ) << 0.128 << 1 << 0.05;
+    QTest::newRow( "0.128, 2 digits" ) << 0.128 << 2 << 0.005;
+    QTest::newRow( "1.28, 1 digit" ) << 1.28 << 1 << 0.5;
+    QTest::newRow( "1.28, 2 digits" ) << 1.28 << 2 << 0.05;
+    QTest::newRow( "12.8, 2 digits" ) << 12.8 << 2 << 0.5;
+}
+
+
+void tst_montecarlo::run_numericalTolerance_followsSignificantDigits() {
+    // Regression test: the tolerance was 10 times too large for a standard
+    // uncertainty below 1, so the simulation could stop too early
+    QFETCH( double, stdUncertainty );
+    QFETCH( int, digits );
+    QFETCH( double, tolerance );
+
+    const int initialDigits { Settings::getMonteCarloDigits() };
+    const auto restoreSettings = qScopeGuard( [ = ]() {
+        Settings::setMonteCarloDigits( initialDigits );
+    } );
+    QVERIFY( Settings::setMonteCarloDigits( digits ) );
+
+    InputParameter parameter {};
+    parameter.setName( "X1" );
+    parameter.setStdUncertainty( stdUncertainty );
+    parameter.appendToModel();
+
+    OutputParameter output {};
+    output.setFormula( "X1" );
+    output.compile();
+    QVERIFY( output.getValid() );
+
+    MonteCarlo mc { &output };
+    mc.run();
+    QVERIFY2( mc.getValid(), qPrintable( mc.getStatus() ) );
+    QCOMPARE( mc.getNumericalTolerance(), tolerance );
 }
 
 

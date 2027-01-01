@@ -1,5 +1,5 @@
 // Sigma – Measurement Uncertainty Toolkit
-// Copyright (c) 2025–2026 Ramon Obdam
+// Copyright (c) 2025–2027 Ramon Obdam
 // Licensed under the MIT License. See LICENSE file for details.
 
 #include "montecarlo.h"
@@ -895,14 +895,15 @@ QString MonteCarlo::getHistogramValuesAsString() const {
 
 
 void MonteCarlo::calculateNumericalTolerance( double value, int digits ) {
-    // Calculate the numerical tolerance according to section 7.9.2 oj JCGM:101
+    // Calculate the numerical tolerance according to section 7.9.2 of JCGM:101:
+    // half a unit of the last significant digit of the value. The floor makes
+    // the exponent valid for values below 1 as well (0.128 gives -1).
     if ( std::abs( value ) > 0. ) {
 
-        int exponent {
+        const int exponent {
             static_cast<int> ( std::floor( std::log10( std::abs( value ) ) ) )
         };
-        exponent = exponent < 0 ? exponent + 2 : exponent + 1;
-        mNumericalTolerance =  0.5 * std::pow( 10, exponent - digits );
+        mNumericalTolerance = 0.5 * std::pow( 10, exponent + 1 - digits );
     }
 }
 

@@ -1,5 +1,5 @@
 # Sigma – Measurement Uncertainty Toolkit
-# Copyright (c) 2025–2026 Ramon Obdam
+# Copyright (c) 2025–2027 Ramon Obdam
 # Licensed under the MIT License. See LICENSE file for details.
 
 """GUM (JCGM 101:2008) example 9.3: Mass calibration
@@ -44,7 +44,7 @@ m_nom = sigma.InputParameter(
     confidence=0.95,
 )
 
-project = sigma.Project(sigma.Settings(mc_digits=3, mc_max_batches=100_000))
+project = sigma.Project(sigma.Settings(mc_digits=2, mc_max_batches=100_000))
 project.add(m_Rc, δm_Rc, ρ_a, ρ_w, ρ_R, ρ_a0, m_nom, δ_m)
 project.run_monte_carlo()
 

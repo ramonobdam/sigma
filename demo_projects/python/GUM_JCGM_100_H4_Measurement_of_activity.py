@@ -1,5 +1,5 @@
 # Sigma – Measurement Uncertainty Toolkit
-# Copyright (c) 2025–2026 Ramon Obdam
+# Copyright (c) 2025–2027 Ramon Obdam
 # Licensed under the MIT License. See LICENSE file for details.
 
 """GUM (JCGM 100:2008) example H.4: Measurement of activity
@@ -32,7 +32,7 @@ A_x = sigma.OutputParameter(
     "A_x", A_S * (m_S / m_X) * (R_x / R_S), unit="Bq/g", confidence=0.95
 )
 
-project = sigma.Project(sigma.Settings(mc_digits=3, mc_max_batches=100_000))
+project = sigma.Project(sigma.Settings(mc_digits=2, mc_max_batches=100_000))
 project.add(A_S, m_S, m_X, R_x, R_S, r, A_x)
 project.run_monte_carlo()
 
