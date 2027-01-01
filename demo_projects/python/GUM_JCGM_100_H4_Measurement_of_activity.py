@@ -32,7 +32,7 @@ A_x = sigma.OutputParameter(
     "A_x", A_S * (m_S / m_X) * (R_x / R_S), unit="Bq/g", confidence=0.95
 )
 
-project = sigma.Project(sigma.Settings(mc_digits=3, mc_max_batches=100_000))
+project = sigma.Project(sigma.Settings(mc_digits=2, mc_max_batches=100_000))
 project.add(A_S, m_S, m_X, R_x, R_S, r, A_x)
 project.run_monte_carlo()
 

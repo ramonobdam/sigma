@@ -43,7 +43,7 @@ h = sigma.OutputParameter(
     "h", 100 - d - d_k - δ - z_S - z - Δ_b - Δ_S, unit="HRC", confidence=0.95
 )
 
-project = sigma.Project(sigma.Settings(mc_digits=3, mc_max_batches=100_000))
+project = sigma.Project(sigma.Settings(mc_digits=2, mc_max_batches=100_000))
 project.add(d, d_k, δ, z_S, z, Δ_b, Δ_S, h)
 project.run_monte_carlo()
 

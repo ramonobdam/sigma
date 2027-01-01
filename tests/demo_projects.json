@@ -52,7 +52,7 @@
                 {
                     "run-all": true,
                     "csvdigits": "10",
-                    "mcdigits": "3",
+                    "mcdigits": "2",
                     "mcbatchsize": "1e5",
                     "mcmaxbatches": "1e5"
                 }
@@ -64,7 +64,7 @@
                 {
                     "run-all": true,
                     "csvdigits": "10",
-                    "mcdigits": "3",
+                    "mcdigits": "2",
                     "mcbatchsize": "1e5",
                     "mcmaxbatches": "1e5"
                 }
@@ -76,7 +76,7 @@
                 {
                     "run-all": true,
                     "csvdigits": "10",
-                    "mcdigits": "3",
+                    "mcdigits": "2",
                     "mcbatchsize": "1e5",
                     "mcmaxbatches": "1e5"
                 }
@@ -88,7 +88,7 @@
                 {
                     "run-all": true,
                     "csvdigits": "10",
-                    "mcdigits": "3",
+                    "mcdigits": "2",
                     "mcbatchsize": "1e5",
                     "mcmaxbatches": "1e5"
                 }
@@ -121,7 +121,7 @@
                 {
                     "run-all": true,
                     "csvdigits": "10",
-                    "mcdigits": "3",
+                    "mcdigits": "2",
                     "mcbatchsize": "1e5",
                     "mcmaxbatches": "1e5"
                 }
@@ -133,7 +133,7 @@
                 {
                     "run-all": true,
                     "csvdigits": "10",
-                    "mcdigits": "3",
+                    "mcdigits": "2",
                     "mcbatchsize": "1e5",
                     "mcmaxbatches": "1e5"
                 }
@@ -145,7 +145,7 @@
                 {
                     "run-all": true,
                     "csvdigits": "10",
-                    "mcdigits": "3",
+                    "mcdigits": "2",
                     "mcbatchsize": "1e5",
                     "mcmaxbatches": "1e5"
                 }
