@@ -1,5 +1,5 @@
 Sigma – Measurement Uncertainty Toolkit
-Copyright © 2025-2026 Ramon Obdam
+Copyright © 2025-2027 Ramon Obdam
 
 This product includes third-party software components. The respective
 licenses and notices are provided below.
